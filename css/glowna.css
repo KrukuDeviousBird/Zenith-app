@@ -1,0 +1,719 @@
+/* Strona główna: najpierw mechanika (układ widoków, menu Widok, tryb Dostosuj, okienko, słupki),
+   potem wygląd w kolorach aplikacji (tło #080A0F, tekst #E5E7EB, akcent #A7A7E1, pola #423B49).
+   Wygląd napisał Claude, możesz go dowolnie zmieniać. */
+
+/* ===================== MECHANIKA ===================== */
+
+#glowna [hidden] { display: none; }
+
+#glPasek {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#glPrawa {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+#glWidok {
+  position: relative;
+}
+
+#glWidokBtn {
+  white-space: nowrap;
+}
+
+#glWidokMenu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+}
+
+.glWidokOpcja {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.glWidokWybrany {
+  margin-left: auto;
+}
+
+#glDostosujPanel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* --- widoki --- */
+#glBloki {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 12px auto 0;
+}
+
+#glBloki[data-widok="dzien"] { max-width: 760px; }
+#glBloki[data-widok="liczby"] { max-width: 1000px; }
+#glBloki[data-widok="minimalny"] { max-width: 560px; }
+
+#glBloki[data-widok="kafelki"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  align-items: start;
+  max-width: 1100px;
+}
+
+/* w kafelkach powitanie i wyszukiwarka zajmują cały wiersz */
+#glBloki[data-widok="kafelki"] .glBlok[data-blok="powitanie"],
+#glBloki[data-widok="kafelki"] .glBlok[data-blok="szukaj"] {
+  grid-column: 1 / -1;
+}
+
+#glBloki[data-widok="minimalny"] .glBlok[data-blok="powitanie"] {
+  text-align: center;
+}
+
+.glSterowanie {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.glSterNazwa {
+  margin-right: auto;
+}
+
+/* --- elementy --- */
+#glSzukaj {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+#glSzybkie,
+.glPlany,
+.glDzisTrening {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.glZadaniaLista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.glZadanie {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.glZadanieTytul {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.glLiczniki {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+}
+
+.glLicznik {
+  display: flex;
+  flex-direction: column;
+}
+
+.glWynik {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+}
+
+.glWynikTekst {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+/* słupki treningów */
+.glSlupki {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  height: 120px;
+}
+
+.glSlupekKol {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  min-width: 0;
+}
+
+.glSlupek {
+  width: 100%;
+  max-width: 34px;
+  min-height: 2px;
+}
+
+#glOkno label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.glOknoPrzyciski {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+/* ===================== WYGLĄD ===================== */
+
+#glowna {
+  background-color: #080A0F;
+  color: #E5E7EB;
+  padding: 8px;
+}
+
+/* globalne * { background-color } ze style.css: :where = zerowa waga, więc hover i menu wygrywają */
+:where(#glowna) :where(*:not(button):not(input):not(select):not(textarea):not(dialog)) {
+  background-color: transparent;
+}
+
+#glTytul {
+  margin: 8px 0;
+}
+
+#glPasek .btn {
+  padding: 0 12px;
+}
+
+#glInfo {
+  margin: 0;
+  color: #45FD3E;
+  font-size: 0.9em;
+}
+
+#glDostosujBtn[aria-pressed="true"] {
+  background-color: #A7A7E1;
+  color: black;
+}
+
+#glDostosujPanel {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border: 1px dashed #A7A7E1;
+  border-radius: 8px;
+  color: #A7A7E1;
+  font-size: 0.9em;
+}
+
+#glDostosujPanel .btn {
+  padding: 0 12px;
+}
+
+/* menu Widok */
+#glWidokMenu {
+  background-color: #080A0F;
+  border: 1px solid #A7A7E1;
+  border-radius: 8px;
+  padding: 4px;
+  gap: 2px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+}
+
+.glWidokOpcja.btn {
+  border-color: transparent;
+}
+
+.glWidokOpcja.btn.aktywna {
+  color: #A7A7E1;
+}
+
+.glWidokOpcja.btn:hover,
+.glWidokOpcja.btn:focus-visible {
+  background-color: #A7A7E1;
+  color: black;
+  outline: none;
+}
+
+.glWidokOpcja *,
+#glWidokBtn * {
+  background-color: transparent;
+}
+
+/* bloki */
+.glBlok {
+  padding: 12px 16px;
+  border: 1px solid #423B49;
+  border-radius: 10px;
+}
+
+.glBlokTytul {
+  margin: 0 0 10px;
+  color: #A7A7E1;
+  font-size: 1.05em;
+}
+
+#glBloki.glEdycja .glBlok {
+  border-style: dashed;
+  border-color: #A7A7E1;
+}
+
+.glBlok.glUkryty {
+  opacity: 0.4;
+}
+
+.glSterowanie {
+  margin: -4px 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #423B49;
+  font-size: 0.85em;
+  color: #9CA3AF;
+}
+
+.glSterowanie .btn {
+  width: 32px;
+  padding: 0;
+}
+
+.glSterowanie .btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* powitanie */
+.glBlok[data-blok="powitanie"] p {
+  margin: 0;
+}
+
+#glZegar {
+  font-size: 2em;
+  color: #A7A7E1;
+  letter-spacing: 0.05em;
+}
+
+#glWitaj {
+  font-size: 1.2em;
+}
+
+#glData {
+  color: #9CA3AF;
+}
+
+#glBloki[data-widok="minimalny"] .glBlok[data-blok="powitanie"] {
+  border: none;
+  padding: 24px 0 8px;
+}
+
+#glBloki[data-widok="minimalny"] #glZegar {
+  font-size: 4em;
+}
+
+#glBloki[data-widok="minimalny"] #glWitaj {
+  font-size: 1.5em;
+}
+
+#glBloki[data-widok="minimalny"] .glBlokTytul {
+  display: none;
+}
+
+#glBloki[data-widok="minimalny"] #glSzybkie,
+#glBloki[data-widok="minimalny"] .glPlany,
+#glBloki[data-widok="minimalny"] .glDzisTrening {
+  justify-content: center;
+}
+
+#glBloki[data-widok="minimalny"] .glBlok {
+  text-align: center;
+}
+
+/* wyszukiwarka */
+#glSzukaj {
+  padding: 8px 12px;
+  background-color: #423B49;
+  color: #E5E7EB;
+  border: 1px solid #A7A7E1;
+  border-radius: 8px;
+  font-size: 1em;
+}
+
+#glSzukaj:focus {
+  outline: 2px solid #A7A7E1;
+  outline-offset: 1px;
+}
+
+#glSzukajInfo:empty {
+  display: none;   /* bez napisu nie zostawia pustego miejsca pod polem */
+}
+
+#glSzukajInfo {
+  margin: 6px 0 0;
+  font-size: 0.8em;
+  color: #9CA3AF;
+}
+
+.glWynikiGrupa {
+  margin-top: 8px;
+}
+
+.glWynik,
+.glWynik.btn {
+  height: auto;
+  margin: 2px 0;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background-color: transparent;
+  color: #E5E7EB;
+  text-decoration: none;
+  font-family: inherit;
+  font-size: 0.95em;
+}
+
+.glWynik:hover,
+.glWynik:focus-visible {
+  border-color: #A7A7E1;
+  background-color: #423B49;
+  outline: none;
+}
+
+.glWynik * {
+  background-color: transparent;
+}
+
+.glWynikTekst {
+  font-size: 0.8em;
+  color: #9CA3AF;
+}
+
+.glWiecej {
+  margin: 2px 10px;
+  font-size: 0.8em;
+  color: #9CA3AF;
+}
+
+/* zadania */
+.glGrupaTytul {
+  margin: 10px 0 4px;
+  font-size: 0.8em;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #9CA3AF;
+}
+
+.glZadaniaGrupa.poTerminie .glGrupaTytul {
+  color: #F87171;
+}
+
+.glZadanie {
+  padding: 3px 0;
+  border-bottom: 1px solid #1A1D26;
+}
+
+.glZadanieCheck {
+  accent-color: #A7A7E1;
+  width: 16px;
+  height: 16px;
+}
+
+.glZadanieCudze {
+  width: 16px;
+  text-align: center;
+  color: #9CA3AF;
+}
+
+.glZadanieTytul.btn {
+  height: auto;
+  padding: 2px 4px;
+  border: none;
+  background-color: transparent;
+  color: #E5E7EB;
+  font-size: 1em;
+}
+
+.glZadanieTytul.btn:hover,
+.glZadanieTytul.btn:focus-visible {
+  color: #A7A7E1;
+  text-decoration: underline;
+  background-color: transparent;
+}
+
+.glZadanie.zrobione .glZadanieTytul {
+  color: #6B7280;
+  text-decoration: line-through;
+}
+
+.glZadanieTermin {
+  font-size: 0.8em;
+  color: #9CA3AF;
+  white-space: nowrap;
+}
+
+.glZadanieTermin.poTerminie {
+  color: #F87171;
+}
+
+.glWkrotce,
+.glOstatni {
+  font-size: 0.9em;
+  color: #9CA3AF;
+}
+
+.glPusto {
+  color: #9CA3AF;
+}
+
+.glBlad {
+  color: #F87171;
+}
+
+.glAlarm {
+  color: #F87171;
+  font-size: 0.6em;
+}
+
+.glPodsumowanie {
+  margin: 0 0 8px;
+  font-size: 1.05em;
+}
+
+.glDuzaLiczba {
+  margin: 0 0 6px;
+  font-size: 1.1em;
+}
+
+.glDuzaLiczba b {
+  font-size: 2em;
+  color: #A7A7E1;
+}
+
+.glDalej.btn {
+  margin-top: 4px;
+  padding: 0 12px;
+  border-color: transparent;
+  background-color: transparent;
+  color: #A7A7E1;
+}
+
+.glDalej.btn:hover {
+  border-color: #A7A7E1;
+}
+
+/* trening */
+.glPlanBtn.btn,
+.glKontynuuj.btn,
+.glSzybkiBtn.btn {
+  padding: 0 14px;
+}
+
+.glKontynuuj.btn {
+  background-color: #A7A7E1;
+  color: black;
+}
+
+.glDzisTrening {
+  margin: 8px 0;
+  font-size: 1.05em;
+}
+
+/* liczniki */
+.glLiczniki {
+  margin-bottom: 10px;
+}
+
+.glLicznik {
+  padding: 8px 10px;
+  border: 1px solid #423B49;
+  border-radius: 8px;
+}
+
+.glLicznikLiczba {
+  font-size: 1.8em;
+  color: #A7A7E1;
+}
+
+.glLicznik.alarm .glLicznikLiczba {
+  color: #F87171;
+}
+
+.glLicznikOpis {
+  font-size: 0.8em;
+  color: #9CA3AF;
+}
+
+/* słupki */
+.glWykres {
+  margin: 6px 0 10px;
+}
+
+.glSlupek {
+  border-radius: 4px 4px 0 0;
+  background-color: #A7A7E1;
+}
+
+.glSlupek.zero {
+  background-color: #423B49;
+}
+
+.glSlupekLiczba,
+.glSlupekPodpis {
+  font-size: 0.7em;
+  color: #9CA3AF;
+}
+
+/* notatka znaleziona w wyszukiwarce (podświetlenie na chwilę w sekcji Notatki) */
+.glPodswietlona {
+  outline: 2px solid #A7A7E1;
+  outline-offset: 4px;
+  transition: outline-color 0.4s;
+}
+
+/* okienko szybkiego dodawania */
+#glOkno {
+  width: min(460px, 92vw);
+  padding: 16px 18px;
+  border: 1px solid #A7A7E1;
+  border-radius: 10px;
+  background-color: #080A0F;
+  color: #E5E7EB;
+}
+
+#glOkno::backdrop {
+  background-color: rgba(0, 0, 0, 0.6);
+}
+
+#glOknoTytul {
+  margin: 0 0 12px;
+  color: #A7A7E1;
+}
+
+#glOkno label {
+  font-size: 0.9em;
+  color: #9CA3AF;
+}
+
+#glOkno input,
+#glOkno textarea {
+  padding: 6px 8px;
+  background-color: #423B49;
+  color: #E5E7EB;
+  border: 1px solid #A7A7E1;
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 1em;
+}
+
+#glOknoBlad {
+  color: #F87171;
+}
+
+.glOknoPrzyciski .btn {
+  padding: 0 14px;
+}
+
+#glZapisz.btn {
+  background-color: #A7A7E1;
+  color: black;
+}
+
+/* ===================== BLOK KALENDARZA ===================== */
+/* mechanika: nagłówek z zakresem w jednym wierszu (zawija się na wąskim ekranie), węższa kolumna godzin;
+   wiersze .kalPozycja mają wygląd z kalendarz.css */
+
+.glKalGora {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 10px;
+}
+
+.glKalGora .glBlokTytul {
+  flex: 1 0 100%;
+  margin: 0;
+}
+
+#glKalZakres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+#glKalendarz .kalPozycja {
+  grid-template-columns: 110px 10px minmax(0, 1fr);
+}
+
+#glBloki[data-widok="kafelki"] #glKalendarz .kalPozycja {
+  grid-template-columns: 1fr;
+  grid-template-areas: "godz" "tytul" "meta";
+  border-left: 4px solid var(--kal-kolor, #6B7280);
+}
+
+#glBloki[data-widok="kafelki"] #glKalendarz .kalPozKolor {
+  display: none;
+}
+
+/* w minimalnym tylko podsumowanie i przycisk */
+#glBloki[data-widok="minimalny"] #glKalZakres,
+#glBloki[data-widok="minimalny"] #glKalNowy {
+  display: none;
+}
+
+.glKalDzien + .glKalDzien {
+  margin-top: 10px;
+}
+
+@media (max-width: 520px) {
+  #glKalendarz .kalPozycja { grid-template-columns: 80px 8px minmax(0, 1fr); }
+}
+
+/* wygląd */
+#glKalZakres .btn,
+#glKalNowy.btn {
+  padding: 0 10px;
+  font-size: 0.9em;
+}
+
+.glKalZakresBtn.btn[aria-pressed="true"] {
+  background-color: #A7A7E1;
+  color: black;
+}
+
+.glKalDzien.dzis .glKalDzienTytul {
+  color: #A7A7E1;
+  font-weight: bold;
+}
+
+.glKalProsby {
+  margin: 0 0 8px;
+  font-size: 0.9em;
+}

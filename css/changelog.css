@@ -459,3 +459,26 @@
 .chOknoPrzyciski .btn {
   padding: 0 14px;
 }
+
+/* usuwanie pozycji GitHuba z changeloga (admin) */
+.chCommit .chUsunGithub,
+.chCommit .chPrzywroc {
+  flex: none;
+  align-self: center;
+  padding: 0 6px;
+  line-height: 1.4;
+}
+
+.chUsuniety {
+  opacity: 0.45;
+}
+
+.chUsuniety .chTytul,
+.chUsuniety .chCommitTytul {
+  text-decoration: line-through;
+}
+
+#chUsunieteBtn[aria-pressed="true"] {
+  border-color: #A7A7E1;
+  color: #A7A7E1;
+}

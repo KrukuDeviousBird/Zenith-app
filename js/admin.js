@@ -32,6 +32,10 @@ try {
   if (zapisany && adPoprawnyPrefiks(zapisany)) adPrefiks = zapisany;
 } catch (e) { /* brak localStorage: zostaje / */ }
 let adEd = { tabela: null, kolumny: [], pk: [], wiersze: [], strona: 0, ile: 0, zmiany: new Map(), nowe: [] };
+let adOstatniWynik = null;                   // wiersze ostatniego wyniku (do /eksport)
+const AD_CZAS_KLUCZ = 'zenithAdminCzas';
+let adCzasPelny = false;                     // /czas wł: czas razem z siecią i godzina pod wynikiem
+try { adCzasPelny = localStorage.getItem(AD_CZAS_KLUCZ) === '1'; } catch (e) { /* domyślnie wył. */ }
 
 // ===== pomocniki =====
 
@@ -245,6 +249,7 @@ function adOdnowSesje() {
 // czyści stan odblokowania w przeglądarce (bez wołania bazy)
 function adZablokujLokalnie() {
   adToken = null;
+  adZatrzymajMatrix();
   clearTimeout(adZegar);
   clearInterval(adOdliczanie);
   adZegar = null;
@@ -537,11 +542,20 @@ async function adPoOdblokowaniu() {
 // wywołanie admin_sql; null = błąd połączenia albo wygasła sesja
 async function adZapytanie(sql, tylkoOdczyt, dziennik) {
   if (!adToken) return null;
+  const start = performance.now();
   const { data, error } = await db.rpc('admin_sql', { p_token: adToken, p_sql: sql, p_tylko_odczyt: tylkoOdczyt, p_dziennik: dziennik });
   if (error) { adDopisz('Błąd połączenia: ' + error.message, 'adBlad'); return null; }
   if (!data || data.sesja === false) { adSesjaWygasla(); return null; }
+  data.msRazem = Math.round(performance.now() - start);
   adOdnowSesje();
   return data;
+}
+
+// opis czasu pod wynikiem: sam czas w bazie, a po /czas wł też czas z siecią i godzina
+function adOpisCzasu(w) {
+  if (!adCzasPelny) return w.ms + ' ms';
+  return w.ms + ' ms w bazie, ' + (w.msRazem === undefined ? '?' : w.msRazem) + ' ms razem, ' +
+    new Date().toLocaleTimeString('pl-PL');
 }
 
 function adPokazWynik(w) {
@@ -554,11 +568,14 @@ function adPokazWynik(w) {
   }
   if (w.zwraca) {
     const wiersze = w.wiersze || [];
-    if (wiersze.length) adTabelaTekst(wiersze).forEach((l) => adDopisz(l, 'adTabelaWynik'));
-    adDopisz('(' + w.ile + ' ' + adOdmiana(w.ile) + (w.wiecej ? ', pokazano pierwsze 500' : '') + ', ' + w.ms + ' ms)', 'adSzary');
+    if (wiersze.length) {
+      adTabelaTekst(wiersze).forEach((l) => adDopisz(l, 'adTabelaWynik'));
+      adOstatniWynik = wiersze;
+    }
+    adDopisz('(' + w.ile + ' ' + adOdmiana(w.ile) + (w.wiecej ? ', pokazano pierwsze 500' : '') + ', ' + adOpisCzasu(w) + ')', 'adSzary');
   } else {
     const zIloscia = ['INSERT', 'UPDATE', 'DELETE', 'MERGE'].includes(w.komenda);
-    adDopisz((w.komenda || 'OK') + (zIloscia ? ' ' + w.ile : '') + '  (' + w.ms + ' ms)', 'adOk');
+    adDopisz((w.komenda || 'OK') + (zIloscia ? ' ' + w.ile : '') + '  (' + adOpisCzasu(w) + ')', 'adOk');
   }
 }
 
@@ -599,6 +616,23 @@ async function adWykonajWejscie() {
   const pole = el('adWejscie');
   const tekst = pole.value;
   if (!tekst.trim()) return;
+  // !n / !! wpisuje polecenie z historii do pola (bez wykonania: Enter wykonuje)
+  const zHistorii = tekst.trim().match(/^!(!|\d+)$/);
+  if (zHistorii) {
+    adEcho(tekst.trim());
+    const nr = zHistorii[1] === '!' ? adKomendy.length : Number(zHistorii[1]);
+    if (!adKomendy.length || nr < 1 || nr > adKomendy.length) {
+      pole.value = '';
+      adDopisz(adKomendy.length ? 'Nie ma polecenia nr ' + nr + ' (historia: 1–' + adKomendy.length + ').' : 'Historia jest pusta.', 'adBlad');
+    } else {
+      pole.value = adKomendy[nr - 1];
+      adDopisz('Wpisano polecenie nr ' + nr + '. Enter wykonuje, Esc czyści.', 'adSzary');
+    }
+    adDopasujWejscie();
+    adKomendaNr = adKomendy.length;
+    pole.focus({ preventScroll: true });
+    return;
+  }
   pole.value = '';
   adDopasujWejscie();
   if (adKomendy[adKomendy.length - 1] !== tekst) adKomendy.push(tekst);
@@ -645,28 +679,604 @@ function adJestPolecenie(tekst) {
   return t.startsWith(adPrefiks);
 }
 
-async function adPolecenie(tekst) {
-  const [nazwa, ...arg] = tekst.split(/\s+/);
-  // nazwa polecenia bez prefiksu (clear i cls działają bez prefiksu)
-  const p = nazwa.startsWith(adPrefiks) ? nazwa.slice(adPrefiks.length).toLowerCase() : nazwa.toLowerCase();
-  const P = adPrefiks;
-  if (p === '?' || p === 'pomoc' || p === 'h') {
-    const linia = (polecenie, opis) => '  ' + polecenie.padEnd(18) + opis;
-    [
-      'Polecenia konsoli:',
-      linia(P + 'dt', 'lista tabel'),
-      linia(P + 'd tabela', 'kolumny tabeli'),
-      linia(P + 'dziennik [n]', 'ostatnie zapytania z dziennika (domyślnie 20)'),
-      linia(P + 'zapis / ' + P + 'odczyt', 'wyłącz / włącz tryb tylko do odczytu'),
-      linia(P + 'pin', 'zmiana obu PIN-ów (wymaga obecnego PIN-u)'),
-      linia(P + 'prefix [znak]', 'pokaż / zmień prefiks poleceń (teraz: ' + P + ')'),
-      linia(P + 'zablokuj', 'zablokuj konsolę'),
-      linia(P + 'wyczysc, clear', 'wyczyść ekran (Ctrl+L)'),
-      'Wszystko inne to SQL (kilka poleceń oddziel ;). Wynik pokazuje maks. 500 wierszy.',
-      'Konsola działa z prawami właściciela bazy: widzi i zmienia dane wszystkich użytkowników (bez RLS).',
-    ].forEach((l) => adDopisz(l, 'adInfo'));
+// ----- pomocniki nowych poleceń -----
+
+// zapytanie pomocnicze konsoli (tylko odczyt, bez dziennika); null = błąd (już wypisany)
+async function adInfoZapytanie(sql) {
+  const w = await adZapytanie(sql, true, false);
+  if (!w) return null;
+  if (!w.ok) { adPokazWynik(w); return null; }
+  return w;
+}
+
+// wiersze jako tabelka (z opisem pod spodem, jak wynik SQL)
+function adPokazWiersze(wiersze, opis) {
+  if (wiersze.length) {
+    adTabelaTekst(wiersze).forEach((l) => adDopisz(l, 'adTabelaWynik'));
+    adOstatniWynik = wiersze;
+  }
+  adDopisz('(' + (opis || wiersze.length + ' ' + adOdmiana(wiersze.length)) + ')', 'adSzary');
+}
+
+const adTak = (v) => v === true || v === 't' || v === 'true';
+const adCzasLokalny = (iso) => (iso ? new Date(iso).toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' }) : '');
+const adMB = (b) => (Number(b) / 1048576).toLocaleString('pl-PL', { maximumFractionDigits: 1 }) + ' MB';
+
+// polecenia zmieniające bazę działają tylko w trybie zapisu
+function adTylkoWZapisie() {
+  if (!adTylkoOdczyt) return true;
+  adDopisz('To polecenie zmienia bazę. Najpierw włącz tryb zapisu: ' + adPrefiks + 'zapis', 'adBlad');
+  return false;
+}
+
+// użytkownik po nazwie (z rolą i liczbą aktywnych administratorów poza nim)
+async function adZnajdzOsobe(nazwa) {
+  if (!nazwa) return null;
+  const w = await adInfoZapytanie("select p.user_id, p.username, coalesce(r.rola, 'uzytkownik') as rola, " +
+    'coalesce(r.zablokowany, false) as zablokowany, ' +
+    "(select count(*) from role_uzytkownikow x where x.rola = 'admin' and not x.zablokowany and x.user_id <> p.user_id) as inni_admini " +
+    'from profiles p left join role_uzytkownikow r on r.user_id = p.user_id ' +
+    'where p.username_lower = ' + adLit(nazwa.trim().toLowerCase()));
+  if (!w) return null;
+  if (!w.wiersze || !w.wiersze.length) { adDopisz('Nie ma użytkownika „' + nazwa + '”. ' + adPrefiks + 'uzytkownicy pokazuje listę.', 'adBlad'); return null; }
+  const o = w.wiersze[0];
+  return { ...o, zablokowany: adTak(o.zablokowany), inni_admini: Number(o.inni_admini) };
+}
+
+// zmiana z polecenia konsoli: zapis w dzienniku; zwraca liczbę zmienionych wierszy albo null (błąd)
+async function adZmianaZKonsoli(sql) {
+  const w = await adZapytanie(sql, false, true);
+  if (!w) return null;
+  if (!w.ok) { adPokazWynik(w); return null; }
+  return w.ile;
+}
+
+// po zmianie ról lub blokady: odśwież to, co pokazuje zakładka Użytkownicy, i moje uprawnienia
+function adPoZmianieRol() {
+  if (typeof sprawdzKontoUzytkownika === 'function') sprawdzKontoUzytkownika().catch((e) => console.error('Admin:', e));
+}
+
+function adPobierzPlik(nazwa, tresc, typ) {
+  const url = URL.createObjectURL(new Blob([tresc], { type: typ }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nazwa;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// CSV ze średnikiem (polski Excel) i BOM; tablice i JSON jako tekst JSON
+function adCsv(wiersze) {
+  const kolumny = Object.keys(wiersze[0]);
+  const pole = (v) => {
+    if (v === null || v === undefined) return '';
+    const t = typeof v === 'object' ? JSON.stringify(v) : String(v);
+    return /[";\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  };
+  return '﻿' + [kolumny.map(pole).join(';'), ...wiersze.map((w) => kolumny.map((k) => pole(w[k])).join(';'))].join('\r\n') + '\r\n';
+}
+
+async function adPolRozmiar() {
+  const w = await adInfoZapytanie('select c.relname as tabela, pg_size_pretty(pg_total_relation_size(c.oid)) as rozmiar, ' +
+    'pg_size_pretty(pg_indexes_size(c.oid)) as indeksy, greatest(c.reltuples, 0)::bigint as ok_wierszy, ' +
+    'pg_total_relation_size(c.oid) as bajty, pg_database_size(current_database()) as baza ' +
+    "from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' " +
+    'order by pg_total_relation_size(c.oid) desc');
+  if (!w) return;
+  const wiersze = w.wiersze || [];
+  const suma = wiersze.reduce((s, r) => s + Number(r.bajty || 0), 0);
+  const baza = wiersze.length ? Number(wiersze[0].baza) : 0;
+  adPokazWiersze(wiersze.map(({ bajty, baza: b, ...reszta }) => reszta), wiersze.length + ' ' + (wiersze.length === 1 ? 'tabela' : 'tabel') + ', ' + adOpisCzasu(w));
+  const limit = typeof LIMIT_BAZY_MB === 'number' ? LIMIT_BAZY_MB : 500;
+  const proc = baza / 1048576 / limit * 100;
+  adDopisz('Tabele public: ' + adMB(suma) + ' · cała baza: ' + adMB(baza) + ' (' +
+    proc.toLocaleString('pl-PL', { maximumFractionDigits: 1 }) + '% z ' + limit + ' MB)', proc >= 85 ? 'adOstrzezenie' : 'adInfo');
+}
+
+async function adPolPolityki(tabela) {
+  if (!tabela) {
+    const w = await adInfoZapytanie('select c.relname as tabela, c.relrowsecurity as rls, ' +
+      "(select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname) as polityk " +
+      "from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' " +
+      'order by c.relrowsecurity, c.relname');
+    if (!w) return;
+    const wiersze = (w.wiersze || []).map((r) => ({ tabela: r.tabela, rls: adTak(r.rls) ? 'tak' : 'NIE', polityk: r.polityk }));
+    adPokazWiersze(wiersze);
+    const bez = wiersze.filter((r) => r.rls === 'NIE').map((r) => r.tabela);
+    const pustych = wiersze.filter((r) => r.rls === 'tak' && Number(r.polityk) === 0).map((r) => r.tabela);
+    if (bez.length) adDopisz('⚠ Bez RLS: ' + bez.join(', ') + '. Każdy z dostępem do tabeli (GRANT) widzi wszystkie wiersze. ' +
+      'Włącz: alter table nazwa enable row level security;', 'adOstrzezenie');
+    else adDopisz('Wszystkie tabele mają włączone RLS.', 'adOk');
+    if (pustych.length) adDopisz('RLS bez polityk (dostęp tylko przez funkcje security definer): ' + pustych.join(', '), 'adSzary');
+    adDopisz('Szczegóły tabeli: ' + adPrefiks + 'polityki nazwa', 'adSzary');
     return;
   }
+  const t = await adInfoZapytanie('select c.relrowsecurity as rls, c.relforcerowsecurity as wymuszone from pg_class c ' +
+    "join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and c.relname = " + adLit(tabela));
+  if (!t) return;
+  if (!t.wiersze || !t.wiersze.length) { adDopisz('Nie ma tabeli „' + tabela + '”.', 'adBlad'); return; }
+  const w = await adInfoZapytanie("select policyname as polityka, cmd as operacja, permissive as rodzaj, array_to_string(roles, ', ') as role, " +
+    "qual as warunek, with_check as sprawdzenie from pg_policies where schemaname = 'public' and tablename = " + adLit(tabela) +
+    ' order by cmd, policyname');
+  if (!w) return;
+  const rls = adTak(t.wiersze[0].rls);
+  adDopisz('Tabela ' + tabela + ': RLS ' + (rls ? 'włączone' : 'WYŁĄCZONE') + (adTak(t.wiersze[0].wymuszone) ? ' (wymuszone także dla właściciela)' : ''), rls ? 'adInfo' : 'adOstrzezenie');
+  const polityki = w.wiersze || [];
+  if (!polityki.length) adDopisz(rls ? 'Brak polityk: zwykli użytkownicy nie mają dostępu do żadnego wiersza.' : 'Brak polityk.', 'adSzary');
+  polityki.forEach((p) => {
+    adDopisz('• ' + p.polityka + '  [' + p.operacja + ', ' + (p.rodzaj === 'RESTRICTIVE' ? 'restrykcyjna' : 'zezwalająca') + ', role: ' + (p.role || '-') + ']', 'adInfo');
+    if (p.warunek) adDopisz('    using: ' + p.warunek, 'adTabelaWynik');
+    if (p.sprawdzenie) adDopisz('    check: ' + p.sprawdzenie, 'adTabelaWynik');
+  });
+  adOstatniWynik = polityki.length ? polityki : adOstatniWynik;
+  adDopisz('(' + polityki.length + ' ' + (polityki.length === 1 ? 'polityka' : polityki.length >= 2 && polityki.length <= 4 ? 'polityki' : 'polityk') + ')', 'adSzary');
+}
+
+async function adPolIndeksy(tabela) {
+  const w = await adInfoZapytanie('select i.relname as indeks, t.relname as tabela, ' +
+    "substring(pg_get_indexdef(i.oid) from '\\((.*)\\)') as kolumny, ix.indisprimary as pk, ix.indisunique as unikalny, " +
+    'pg_size_pretty(pg_relation_size(i.oid)) as rozmiar, coalesce(s.idx_scan, 0) as uzyty ' +
+    'from pg_index ix join pg_class i on i.oid = ix.indexrelid join pg_class t on t.oid = ix.indrelid ' +
+    'join pg_namespace n on n.oid = t.relnamespace left join pg_stat_user_indexes s on s.indexrelid = i.oid ' +
+    "where n.nspname = 'public'" + (tabela ? ' and t.relname = ' + adLit(tabela) : '') + ' order by t.relname, i.relname');
+  if (!w) return;
+  const wiersze = (w.wiersze || []).map((r) => {
+    const o = { indeks: r.indeks };
+    if (!tabela) o.tabela = r.tabela;
+    o.kolumny = r.kolumny;
+    o.rodzaj = adTak(r.pk) ? 'klucz główny' : adTak(r.unikalny) ? 'unikalny' : '';
+    o.rozmiar = r.rozmiar;
+    o.uzyty = r.uzyty;
+    return o;
+  });
+  if (!wiersze.length) { adDopisz(tabela ? 'Brak indeksów albo tabeli „' + tabela + '”.' : 'Brak indeksów.', 'adSzary'); return; }
+  adPokazWiersze(wiersze);
+  const nieuzywane = wiersze.filter((r) => !r.rodzaj && Number(r.uzyty) === 0).map((r) => r.indeks);
+  if (nieuzywane.length) adDopisz('Nieużywane od ostatniego resetu statystyk: ' + nieuzywane.join(', ') +
+    '. Mogą być potrzebne rzadko (np. raz w miesiącu), sprawdź przed usunięciem.', 'adSzary');
+}
+
+async function adPolFunkcje() {
+  const w = await adInfoZapytanie('select p.proname as funkcja, pg_get_function_arguments(p.oid) as argumenty, ' +
+    'pg_get_function_result(p.oid) as zwraca, p.prosecdef as definer, ' +
+    "has_function_privilege('anon', p.oid, 'execute') as anon, has_function_privilege('authenticated', p.oid, 'execute') as zalogowani " +
+    "from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prokind in ('f', 'p') " +
+    'order by p.proname');
+  if (!w) return;
+  const wiersze = (w.wiersze || []).map((r) => ({
+    funkcja: r.funkcja,
+    argumenty: r.argumenty,
+    zwraca: r.zwraca,
+    prawa: adTak(r.definer) ? '★ definer' : 'invoker',
+    wywola: [adTak(r.anon) ? 'anon' : '', adTak(r.zalogowani) ? 'zalogowani' : ''].filter(Boolean).join(', ') || '-',
+  }));
+  adPokazWiersze(wiersze);
+  adDopisz('★ definer = działa z prawami właściciela (omija RLS), więc sama musi sprawdzać, kto ją wywołuje.', 'adSzary');
+  const ryzyko = wiersze.filter((r) => r.prawa !== 'invoker' && r.wywola.includes('anon') && r.zwraca !== 'trigger').map((r) => r.funkcja);
+  if (ryzyko.length) adDopisz('⚠ Security definer dostępne bez logowania (anon): ' + ryzyko.join(', ') +
+    '. Jeśli nie muszą: revoke execute on function nazwa from anon, public;', 'adOstrzezenie');
+}
+
+async function adPolUzytkownicy(fraza) {
+  const w = await adInfoZapytanie("select p.username as nazwa, coalesce(r.rola, 'uzytkownik') as rola, " +
+    'coalesce(r.zablokowany, false) as zablokowany, u.created_at as dolaczyl, u.last_sign_in_at as ostatnio ' +
+    'from profiles p left join role_uzytkownikow r on r.user_id = p.user_id left join auth.users u on u.id = p.user_id ' +
+    (fraza ? 'where position(' + adLit(fraza.toLowerCase()) + ' in p.username_lower) > 0 ' : '') + 'order by p.username_lower');
+  if (!w) return;
+  const wiersze = (w.wiersze || []).map((r) => ({
+    nazwa: r.nazwa,
+    rola: r.rola === 'admin' ? 'admin' : 'użytkownik',
+    zablokowany: adTak(r.zablokowany) ? 'TAK' : '',
+    'dołączył': r.dolaczyl ? new Date(r.dolaczyl).toLocaleDateString('pl-PL') : '',
+    ostatnio: adCzasLokalny(r.ostatnio),
+  }));
+  if (!wiersze.length) { adDopisz(fraza ? 'Nikt nie pasuje do „' + fraza + '”.' : 'Brak użytkowników.', 'adSzary'); return; }
+  const adminow = wiersze.filter((r) => r.rola === 'admin').length;
+  const blok = wiersze.filter((r) => r.zablokowany).length;
+  adPokazWiersze(wiersze, wiersze.length + ' ' + (wiersze.length === 1 ? 'konto' : wiersze.length <= 4 ? 'konta' : 'kont') +
+    ', administratorów: ' + adminow + ', zablokowanych: ' + blok);
+}
+
+async function adPolBlokada(nazwa, blokuj) {
+  if (!nazwa) { adDopisz('Podaj nazwę, np. ' + adPrefiks + (blokuj ? 'blokuj' : 'odblokuj') + ' ola', 'adBlad'); return; }
+  if (!adTylkoWZapisie()) return;
+  const o = await adZnajdzOsobe(nazwa);
+  if (!o) return;
+  if (o.user_id === mojeId && blokuj) { adDopisz('Nie możesz zablokować własnego konta.', 'adBlad'); return; }
+  if (o.zablokowany === blokuj) { adDopisz('Konto „' + o.username + '” jest już ' + (blokuj ? 'zablokowane.' : 'odblokowane.'), 'adSzary'); return; }
+  if (blokuj && o.rola === 'admin' && !o.inni_admini) { adDopisz('To ostatni aktywny administrator: nie można go zablokować.', 'adBlad'); return; }
+  const tak = await adPotwierdz(blokuj
+    ? '⚠ Zablokować konto „' + o.username + '”? Straci dostęp do aplikacji i danych, dopóki go nie odblokujesz.'
+    : 'Odblokować konto „' + o.username + '”?');
+  if (!tak) { adDopisz('Anulowano.', 'adSzary'); return; }
+  // warunek w SQL pilnuje też ostatniego administratora (gdyby ktoś zmienił role w międzyczasie)
+  const ile = await adZmianaZKonsoli('insert into role_uzytkownikow (user_id, zablokowany) values (' + adLit(o.user_id) + ', ' + blokuj + ') ' +
+    'on conflict (user_id) do update set zablokowany = excluded.zablokowany, updated_at = now() ' +
+    "where not excluded.zablokowany or role_uzytkownikow.rola <> 'admin' or exists (select 1 from role_uzytkownikow x " +
+    "where x.rola = 'admin' and not x.zablokowany and x.user_id <> excluded.user_id)");
+  if (ile === null) return;
+  if (!ile) { adDopisz('Nie zmieniono: to ostatni aktywny administrator.', 'adBlad'); return; }
+  adDopisz((blokuj ? 'Zablokowano' : 'Odblokowano') + ' konto „' + o.username + '”.', 'adOk');
+  adPoZmianieRol();
+}
+
+async function adPolRola(argumenty) {
+  const rolaTekst = (argumenty[argumenty.length - 1] || '').toLowerCase();
+  const rola = { admin: 'admin', administrator: 'admin', uzytkownik: 'uzytkownik', 'użytkownik': 'uzytkownik', user: 'uzytkownik' }[rolaTekst];
+  const nazwa = argumenty.slice(0, -1).join(' ');
+  if (!nazwa || !rola) { adDopisz('Użycie: ' + adPrefiks + 'rola nazwa admin|uzytkownik', 'adBlad'); return; }
+  if (!adTylkoWZapisie()) return;
+  const o = await adZnajdzOsobe(nazwa);
+  if (!o) return;
+  if (o.rola === rola) { adDopisz('„' + o.username + '” ma już rolę ' + rola + '.', 'adSzary'); return; }
+  if (rola === 'uzytkownik' && !o.inni_admini) { adDopisz('To ostatni aktywny administrator: nie można odebrać mu roli.', 'adBlad'); return; }
+  const ja = o.user_id === mojeId;
+  const tak = await adPotwierdz(rola === 'admin'
+    ? '⚠ Nadać „' + o.username + '” rolę administratora? Zobaczy konsolę Admin, Resources i dane wszystkich (po ustawieniu własnej sesji PIN-em).'
+    : '⚠ Odebrać „' + o.username + '” rolę administratora?' + (ja ? ' To Ty: stracisz dostęp do tej konsoli od razu.' : ''));
+  if (!tak) { adDopisz('Anulowano.', 'adSzary'); return; }
+  const ile = await adZmianaZKonsoli('insert into role_uzytkownikow (user_id, rola) values (' + adLit(o.user_id) + ', ' + adLit(rola) + ') ' +
+    'on conflict (user_id) do update set rola = excluded.rola, updated_at = now() ' +
+    "where excluded.rola = 'admin' or role_uzytkownikow.rola <> 'admin' or exists (select 1 from role_uzytkownikow x " +
+    "where x.rola = 'admin' and not x.zablokowany and x.user_id <> excluded.user_id)");
+  if (ile === null) return;
+  if (!ile) { adDopisz('Nie zmieniono: to ostatni aktywny administrator.', 'adBlad'); return; }
+  adDopisz('„' + o.username + '” ma teraz rolę ' + rola + '.', 'adOk');
+  adPoZmianieRol();
+}
+
+async function adPolSesje(zakoncz) {
+  if (zakoncz) {
+    if (!adTylkoWZapisie()) return;
+    const tak = await adPotwierdz('⚠ Zakończyć sesje konsoli wszystkich innych administratorów? Będą musieli podać PIN ponownie.');
+    if (!tak) { adDopisz('Anulowano.', 'adSzary'); return; }
+    const ile = await adZmianaZKonsoli('delete from admin_sesje where user_id <> auth.uid()');
+    if (ile !== null) adDopisz('Zakończono sesji: ' + ile + '. Twoja trwa dalej.', 'adOk');
+    return;
+  }
+  const w = await adInfoZapytanie('select coalesce(p.username, s.user_id::text) as kto, s.nr_pinu as pin, s.wygasa, ' +
+    '(s.user_id = auth.uid()) as ty from admin_sesje s left join profiles p on p.user_id = s.user_id ' +
+    'where s.wygasa > now() order by s.wygasa desc');
+  if (!w) return;
+  const sesje = (w.wiersze || []).map((r) => ({
+    kto: r.kto + (adTak(r.ty) ? ' (Ty)' : ''),
+    pin: r.pin === null || r.pin === undefined ? '' : 'PIN ' + r.pin,
+    ostatnio: adCzasLokalny(new Date(new Date(r.wygasa).getTime() - AD_SESJA_MS).toISOString()),
+    wygasa: adCzasLokalny(r.wygasa),
+  }));
+  adDopisz('Aktywne sesje konsoli:', 'adInfo');
+  adPokazWiersze(sesje, sesje.length + ' ' + (sesje.length === 1 ? 'sesja' : sesje.length <= 4 ? 'sesje' : 'sesji'));
+  const p = await adInfoZapytanie('select coalesce(pr.username, a.user_id::text) as kto, a.bledne, a.blokada_do, a.bypass_proby ' +
+    'from admin_proby a left join profiles pr on pr.user_id = a.user_id order by a.blokada_do desc nulls last, a.bledne desc');
+  if (!p) return;
+  const proby = (p.wiersze || []).filter((r) => Number(r.bledne) > 0 || r.blokada_do);
+  if (!proby.length) { adDopisz('Brak błędnych PIN-ów.', 'adSzary'); }
+  else {
+    adDopisz('Błędne PIN-y:', 'adOstrzezenie');
+    adPokazWiersze(proby.map((r) => ({
+      kto: r.kto,
+      bledne_piny: r.bledne,
+      blokada_do: r.blokada_do && new Date(r.blokada_do) > new Date() ? adCzasLokalny(r.blokada_do) : '',
+      proby_kodu: r.bypass_proby,
+    })));
+  }
+  if (sesje.length > 1) adDopisz('Zakończenie pozostałych: ' + adPrefiks + 'sesje zakoncz (w trybie zapisu)', 'adSzary');
+}
+
+async function adPolExplain(zapytanie) {
+  const sql = zapytanie.replace(/;\s*$/, '').trim();
+  if (!sql) { adDopisz('Użycie: ' + adPrefiks + 'explain select ...', 'adBlad'); return; }
+  if (adPodzielSql(sql).length > 1) { adDopisz('Podaj jedno zapytanie.', 'adBlad'); return; }
+  // ANALYZE naprawdę wykonuje zapytanie, dlatego zawsze w trybie tylko do odczytu (i z cofnięciem)
+  let w = await adZapytanie('explain analyze ' + sql, true, true);
+  if (!w) return;
+  let bezAnalyze = false;
+  if (!w.ok && w.kod === '25006') {
+    bezAnalyze = true;
+    w = await adZapytanie('explain ' + sql, true, true);
+    if (!w) return;
+  }
+  if (!w.ok) { adPokazWynik(w); return; }
+  if (bezAnalyze) adDopisz('Zapytanie zmienia dane, więc pokazuję plan bez wykonania (EXPLAIN bez ANALYZE).', 'adSzary');
+  (w.wiersze || []).forEach((r) => adDopisz(String(Object.values(r)[0]), 'adTabelaWynik'));
+  adDopisz('(' + adOpisCzasu(w) + (bezAnalyze ? '' : ', zmiany cofnięte') + ')', 'adSzary');
+}
+
+function adPolEksport(format) {
+  const f = (format || 'csv').toLowerCase();
+  if (f !== 'csv' && f !== 'json') { adDopisz('Użycie: ' + adPrefiks + 'eksport [csv|json]', 'adBlad'); return; }
+  if (!adOstatniWynik || !adOstatniWynik.length) { adDopisz('Brak wyniku do eksportu: najpierw wykonaj zapytanie, które zwraca wiersze.', 'adBlad'); return; }
+  const d = new Date();
+  const znacznik = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') +
+    '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
+  const nazwa = 'zenith-wynik-' + znacznik + '.' + f;
+  if (f === 'csv') adPobierzPlik(nazwa, adCsv(adOstatniWynik), 'text/csv;charset=utf-8');
+  else adPobierzPlik(nazwa, JSON.stringify(adOstatniWynik, null, 2), 'application/json');
+  adDopisz('Pobrano ' + nazwa + ' (' + adOstatniWynik.length + ' ' + adOdmiana(adOstatniWynik.length) + ').', 'adOk');
+}
+
+function adPolHistoria(n) {
+  if (!adKomendy.length) { adDopisz('Historia jest pusta.', 'adSzary'); return; }
+  const ile = Math.min(Math.max(parseInt(n, 10) || 30, 1), adKomendy.length);
+  const szer = String(adKomendy.length).length;
+  adKomendy.slice(-ile).forEach((k, i) => {
+    const nr = adKomendy.length - ile + i + 1;
+    adDopisz('  ' + String(nr).padStart(szer) + '  ' + k.replace(/\s+/g, ' ').slice(0, 160), 'adInfo');
+  });
+  adDopisz('!n wpisuje polecenie nr n, !! ostatnie (Enter wykonuje).', 'adSzary');
+}
+
+function adPolCzas(arg) {
+  const a = (arg || '').toLowerCase();
+  if (['wł', 'wl', 'on', '1', 'tak'].includes(a)) adCzasPelny = true;
+  else if (['wył', 'wyl', 'off', '0', 'nie'].includes(a)) adCzasPelny = false;
+  else if (a) { adDopisz('Użycie: ' + adPrefiks + 'czas wł|wył', 'adBlad'); return; }
+  else adCzasPelny = !adCzasPelny;
+  try { localStorage.setItem(AD_CZAS_KLUCZ, adCzasPelny ? '1' : '0'); } catch (e) { /* tylko do przeładowania */ }
+  adDopisz(adCzasPelny
+    ? 'Czas: wł. Pod wynikiem czas w bazie, czas razem z siecią i godzina.'
+    : 'Czas: wył. Pod wynikiem tylko czas w bazie.', 'adOk');
+}
+
+// ----- pomoc: kategorie i polecenia w tabelkach ASCII -----
+
+// angielskie (i zapasowe polskie) nazwy poleceń -> nazwa, którą obsługuje adPolecenie
+const AD_ALIASY = {
+  help: 'pomoc', h: 'pomoc', '?': 'pomoc',
+  size: 'rozmiar', policies: 'polityki', indexes: 'indeksy', indices: 'indeksy', functions: 'funkcje',
+  users: 'uzytkownicy', 'użytkownicy': 'uzytkownicy', block: 'blokuj', ban: 'blokuj', unblock: 'odblokuj', unban: 'odblokuj',
+  role: 'rola', sessions: 'sesje', export: 'eksport', history: 'historia', time: 'czas', timing: 'czas',
+  log: 'dziennik', journal: 'dziennik', write: 'zapis', read: 'odczyt', readonly: 'odczyt', lock: 'zablokuj',
+  clear: 'wyczysc', cls: 'wyczysc', 'wyczyść': 'wyczysc', kolor: 'color', prefiks: 'prefix',
+};
+
+// polecenia: [po polsku, po angielsku, opis]
+function adKategoriePomocy() {
+  const P = adPrefiks;
+  return [
+    { nazwa: 'Baza', en: ['database', 'db'], opis: 'tabele, rozmiar, RLS, indeksy, funkcje', polecenia: [
+      [P + 'dt', P + 'dt', 'lista tabel'],
+      [P + 'd tabela', P + 'd table', 'kolumny tabeli'],
+      [P + 'rozmiar', P + 'size', 'tabele od największej, rozmiar bazy względem limitu'],
+      [P + 'polityki [tabela]', P + 'policies [table]', 'RLS i polityki (bez nazwy: tabele bez RLS)'],
+      [P + 'indeksy [tabela]', P + 'indexes [table]', 'indeksy: kolumny, rozmiar, ile razy użyte'],
+      [P + 'funkcje', P + 'functions', 'funkcje public: security definer, kto może wywołać'],
+    ] },
+    { nazwa: 'Użytkownicy', en: ['users'], opis: 'konta, blokady, role, sesje konsoli', uwaga: 'Zmiany działają tylko w trybie zapisu, z potwierdzeniem, i trafiają do dziennika.', polecenia: [
+      [P + 'uzytkownicy [fraza]', P + 'users [text]', 'konta: rola, blokada, dołączenie, ostatnie logowanie'],
+      [P + 'blokuj nazwa', P + 'block name', 'zablokuj konto'],
+      [P + 'odblokuj nazwa', P + 'unblock name', 'odblokuj konto'],
+      [P + 'rola nazwa admin|uzytkownik', P + 'role name admin|user', 'zmiana roli (ostatni admin zostaje)'],
+      [P + 'sesje [zakoncz]', P + 'sessions [end]', 'sesje konsoli i błędne PIN-y / zakończ sesje innych'],
+    ] },
+    { nazwa: 'Narzędzia', en: ['tools'], opis: 'plan zapytania, eksport, historia, czas', polecenia: [
+      [P + 'explain zapytanie', P + 'explain query', 'plan zapytania (EXPLAIN ANALYZE, zmiany cofane)'],
+      [P + 'eksport [csv|json]', P + 'export [csv|json]', 'pobierz ostatni wynik jako plik'],
+      [P + 'historia [n]', P + 'history [n]', 'ponumerowane polecenia'],
+      ['!n  /  !!', '!n  /  !!', 'wpisz polecenie nr n / ostatnie (Enter wykonuje)'],
+      [P + 'czas [wł|wył]', P + 'time [on|off]', 'czas z siecią i godzina pod wynikiem (teraz: ' + (adCzasPelny ? 'wł.' : 'wył.') + ')'],
+      [P + 'dziennik [n]', P + 'log [n]', 'ostatnie zapytania z dziennika (domyślnie 20)'],
+    ] },
+    { nazwa: 'Konsola', en: ['console'], opis: 'tryb, PIN, prefiks, kolory, ekran, matrix', polecenia: [
+      [P + 'zapis / ' + P + 'odczyt', P + 'write / ' + P + 'read', 'wyłącz / włącz tryb tylko do odczytu'],
+      [P + 'pin', P + 'pin', 'zmiana obu PIN-ów (wymaga obecnego PIN-u)'],
+      [P + 'prefix [znak]', P + 'prefix [char]', 'pokaż / zmień prefiks poleceń (teraz: ' + P + ')'],
+      [P + 'color [tło][tekst]', P + 'color [bg][fg]', 'kolory terminala jak w cmd, np. ' + P + 'color 0A (' + P + 'color /? lista)'],
+      [P + 'matrix', P + 'matrix', 'deszcz znaków na ekranie konsoli; dowolny klawisz kończy'],
+      [P + 'zablokuj', P + 'lock', 'zablokuj konsolę'],
+      [P + 'wyczysc', P + 'clear, cls', 'wyczyść ekran (Ctrl+L)'],
+    ] },
+  ];
+}
+
+// tabelka ASCII: +---+ | a | (szerokość liczona w znakach, czcionka terminala jest stałej szerokości)
+function adTabelaAscii(naglowki, wiersze, wDoPrawej) {
+  const szer = naglowki.map((n, i) => Math.max(n.length, ...wiersze.map((w) => String(w[i]).length)));
+  const kreska = '+' + szer.map((s) => '-'.repeat(s + 2)).join('+') + '+';
+  const linia = (komorki) => '| ' + komorki.map((k, i) => (wDoPrawej && wDoPrawej.includes(i) ? String(k).padStart(szer[i]) : String(k).padEnd(szer[i]))).join(' | ') + ' |';
+  return [kreska, linia(naglowki), kreska, ...wiersze.map(linia), kreska];
+}
+
+const adBezZnakow = (t) => String(t || '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+function adPomoc(arg) {
+  const P = adPrefiks;
+  const kat = adKategoriePomocy();
+  const pokazKategorie = (k, nr) => {
+    adDopisz(nr + '. ' + k.nazwa + ' (' + k.en[0] + ')', 'adEcho');
+    adTabelaAscii(['Polecenie', 'English', 'Opis'], k.polecenia).forEach((l) => adDopisz(l, 'adTabelaWynik'));
+    if (k.uwaga) adDopisz(k.uwaga, 'adSzary');
+  };
+  const a = adBezZnakow(arg).trim();
+  if (!a) {
+    adTabelaAscii(['#', 'Kategoria', 'English', 'Poleceń', 'Zawartość'], kat.map((k, i) => [i + 1, k.nazwa, k.en[0], k.polecenia.length, k.opis]), [3])
+      .forEach((l) => adDopisz(l, 'adTabelaWynik'));
+    adDopisz('Polecenia kategorii: ' + P + '? numer albo ' + P + '? nazwa, np. ' + P + '? 1 lub ' + P + '? baza (albo ' + P + '? database). Wszystkie: ' + P + '? wszystko / all', 'adInfo');
+    adDopisz('Każde polecenie działa po polsku i po angielsku (kolumna English w kategorii).', 'adSzary');
+    adDopisz('Wszystko inne to SQL (kilka poleceń oddziel ;). Wynik pokazuje maks. 500 wierszy.', 'adSzary');
+    adDopisz('Konsola działa z prawami właściciela bazy: widzi i zmienia dane wszystkich użytkowników (bez RLS).', 'adSzary');
+    return;
+  }
+  if (['wszystko', 'all', '*'].includes(a)) { kat.forEach((k, i) => pokazKategorie(k, i + 1)); return; }
+  const nr = /^\d+$/.test(a) ? Number(a) : 0;
+  const i = nr ? nr - 1 : kat.findIndex((k) => [k.nazwa, ...k.en].some((n) => adBezZnakow(n).startsWith(a)));
+  if (i < 0 || i >= kat.length) {
+    adDopisz('Nie ma kategorii „' + arg.trim() + '”. Kategorie: ' + kat.map((k, j) => (j + 1) + ' ' + k.nazwa).join(', ') + '.', 'adBlad');
+    return;
+  }
+  pokazKategorie(kat[i], i + 1);
+}
+
+// ----- /color: jak COLOR w cmd (dwie cyfry szesnastkowe: tło, tekst; bez argumentu: kolory domyślne) -----
+
+// paleta Campbell (domyślna konsola Windows 10 i 11), nazwy jak w polskim cmd
+const AD_KOLORY = {
+  0: ['#0C0C0C', 'Czarny'], 1: ['#0037DA', 'Niebieski'], 2: ['#13A10E', 'Zielony'], 3: ['#3A96DD', 'Błękitny'],
+  4: ['#C50F1F', 'Czerwony'], 5: ['#881798', 'Purpurowy'], 6: ['#C19C00', 'Żółty'], 7: ['#CCCCCC', 'Biały'],
+  8: ['#767676', 'Szary'], 9: ['#3B78FF', 'Jasnoniebieski'], A: ['#16C60C', 'Jasnozielony'], B: ['#61D6D6', 'Jasnobłękitny'],
+  C: ['#E74856', 'Jasnoczerwony'], D: ['#B4009E', 'Jasnopurpurowy'], E: ['#F9F1A5', 'Jasnożółty'], F: ['#F2F2F2', 'Jasnobiały'],
+};
+const AD_KOLOR_KLUCZ = 'zenithAdminKolor';
+
+// ustawia kolory terminala ('0A' itd.); null = domyślne kolory aplikacji
+function adUstawKolor(kod) {
+  const t = el('adTerminal');
+  if (!kod) {
+    t.classList.remove('adKolor');
+    t.style.removeProperty('--ad-tlo');
+    t.style.removeProperty('--ad-tekst');
+    return;
+  }
+  t.style.setProperty('--ad-tlo', AD_KOLORY[kod[0]][0]);
+  t.style.setProperty('--ad-tekst', AD_KOLORY[kod[1]][0]);
+  t.classList.add('adKolor');
+}
+
+function adPolKolor(arg) {
+  const P = adPrefiks;
+  if (arg === '/?' || arg === '?' || arg === '-?') {
+    adDopisz('Ustawia kolory terminala: tło i tekst (jak COLOR w wierszu poleceń Windows).', 'adInfo');
+    adDopisz(P + 'color [atr]   atr = DWIE cyfry szesnastkowe: pierwsza to tło, druga tekst.', 'adInfo');
+    const pary = [];
+    for (let i = 0; i < 8; i++) {
+      const a = i.toString(16).toUpperCase();
+      const b = (i + 8).toString(16).toUpperCase();
+      pary.push([a, AD_KOLORY[a][1], b, AD_KOLORY[b][1]]);
+    }
+    adTabelaAscii(['Cyfra', 'Kolor', 'Cyfra', 'Kolor'], pary).forEach((l, nr) => {
+      const d = adDopisz(l, 'adTabelaWynik');
+      const p = pary[nr - 3];
+      if (!p) return;
+      // próbki kolorów za tabelką
+      [p[0], p[2]].forEach((c) => {
+        const s = document.createElement('span');
+        s.className = 'adProbka';
+        s.textContent = '    ';
+        s.style.backgroundColor = AD_KOLORY[c][0];
+        s.title = c + ' ' + AD_KOLORY[c][1];
+        d.append(' ', s);
+      });
+    });
+    adDopisz('Jedna cyfra ustawia sam tekst na czarnym tle. Bez argumentu wraca kolor domyślny.', 'adInfo');
+    adDopisz('Tło i tekst nie mogą być takie same. Przykład: ' + P + 'color FC = jasnoczerwony tekst na jasnobiałym tle.', 'adInfo');
+    adDopisz('Wybór jest zapamiętany w tej przeglądarce. Czerwone sygnały blokady konsoli zawsze mają pierwszeństwo.', 'adSzary');
+    return;
+  }
+  if (!arg) {
+    adUstawKolor(null);
+    try { localStorage.removeItem(AD_KOLOR_KLUCZ); } catch (e) { /* nic */ }
+    adDopisz('Przywrócono domyślne kolory.', 'adOk');
+    return;
+  }
+  const kod = (arg.length === 1 ? '0' + arg : arg).toUpperCase();
+  if (!/^[0-9A-F]{2}$/.test(kod)) { adDopisz('Podaj jedną albo dwie cyfry szesnastkowe (0–9, A–F), np. ' + P + 'color 0A. Lista: ' + P + 'color /?', 'adBlad'); return; }
+  if (kod[0] === kod[1]) { adDopisz('Tło i tekst nie mogą mieć tego samego koloru (' + AD_KOLORY[kod[0]][1].toLowerCase() + ').', 'adBlad'); return; }
+  adUstawKolor(kod);
+  try { localStorage.setItem(AD_KOLOR_KLUCZ, kod); } catch (e) { /* tylko do przeładowania */ }
+  adDopisz('Kolory: ' + AD_KOLORY[kod[1]][1].toLowerCase() + ' tekst na tle: ' + AD_KOLORY[kod[0]][1].toLowerCase() + '.', 'adOk');
+}
+
+// ----- /matrix: deszcz znaków na całym oknie terminala (dowolny klawisz albo klik kończy) -----
+
+const AD_MATRIX_ZNAKI = 'ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789ABCDEFZ:.=*+-<>¦|';
+const AD_MATRIX_PX = 16;          // wielkość znaku i szerokość kolumny
+const AD_MATRIX_KLATKA_MS = 50;   // ok. 20 klatek na sekundę
+let adMatrix = null;              // { canvas, zegar, koniec, dopasuj } gdy animacja trwa
+
+function adPolMatrix() {
+  if (adMatrix) return;
+  const t = el('adTerminal');
+  const styl = getComputedStyle(t);
+  const kolorowy = t.classList.contains('adKolor');
+  const tlo = kolorowy ? styl.getPropertyValue('--ad-tlo').trim() : '#000000';
+  const znak = kolorowy ? styl.getPropertyValue('--ad-tekst').trim() : '#45FD3E';
+
+  // canvas leży nad terminalem (w #admin), więc nie przewija się razem z tekstem
+  const c = document.createElement('canvas');
+  c.id = 'adMatrix';
+  c.setAttribute('aria-hidden', 'true');
+  c.title = 'Dowolny klawisz albo kliknięcie kończy';
+  el('admin').append(c);
+  const ctx = c.getContext('2d');
+  let kolumny = [];
+  const dopasuj = () => {
+    c.style.left = t.offsetLeft + 'px';
+    c.style.top = t.offsetTop + 'px';
+    c.width = t.offsetWidth;
+    c.height = t.offsetHeight;
+    // każda kolumna zaczyna na losowej wysokości nad ekranem, więc deszcz nie spada równą linią
+    kolumny = Array.from({ length: Math.ceil(c.width / AD_MATRIX_PX) }, () => -Math.floor(Math.random() * c.height / AD_MATRIX_PX));
+    ctx.fillStyle = tlo;
+    ctx.fillRect(0, 0, c.width, c.height);
+  };
+  dopasuj();
+
+  const losowy = () => AD_MATRIX_ZNAKI[Math.floor(Math.random() * AD_MATRIX_ZNAKI.length)];
+  const klatka = () => {
+    // półprzezroczyste tło zostawia za kroplami gasnący ślad
+    ctx.globalAlpha = 0.12;
+    ctx.fillStyle = tlo;
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.globalAlpha = 1;
+    ctx.font = AD_MATRIX_PX + 'px Consolas, "MS Gothic", monospace';
+    ctx.textBaseline = 'top';
+    kolumny.forEach((y, i) => {
+      const x = i * AD_MATRIX_PX;
+      if (y >= 0) {
+        ctx.fillStyle = znak;
+        ctx.fillText(losowy(), x, (y - 1) * AD_MATRIX_PX);
+        ctx.fillStyle = '#FFFFFF';                 // jasna głowa kropli
+        ctx.fillText(losowy(), x, y * AD_MATRIX_PX);
+      }
+      kolumny[i] = y * AD_MATRIX_PX > c.height && Math.random() > 0.975 ? 0 : y + 1;
+    });
+  };
+
+  // ograniczenie ruchu w systemie: jedna nieruchoma klatka zamiast animacji
+  const bezRuchu = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const koniec = (e) => {
+    if (e) { e.preventDefault(); e.stopPropagation(); }
+    adZatrzymajMatrix();
+  };
+  adMatrix = { canvas: c, zegar: null, koniec, dopasuj };
+  // klawisz kończy animację i nie trafia do pola polecenia
+  document.addEventListener('keydown', koniec, true);
+  c.addEventListener('click', koniec);
+  window.addEventListener('resize', dopasuj);
+
+  if (bezRuchu) {
+    kolumny = kolumny.map(() => Math.floor(Math.random() * c.height / AD_MATRIX_PX));
+    for (let n = 0; n < 40; n++) klatka();
+  } else {
+    klatka();
+    adMatrix.zegar = setInterval(klatka, AD_MATRIX_KLATKA_MS);   // w karcie w tle przeglądarka sama zwalnia zegar
+  }
+  adDopisz('Matrix: dowolny klawisz albo kliknięcie kończy.', 'adSzary');
+}
+
+function adZatrzymajMatrix() {
+  if (!adMatrix) return;
+  const m = adMatrix;
+  adMatrix = null;
+  clearInterval(m.zegar);
+  document.removeEventListener('keydown', m.koniec, true);
+  window.removeEventListener('resize', m.dopasuj);
+  m.canvas.remove();
+  if (adTryb === 'sql') el('adWejscie').focus({ preventScroll: true });
+}
+
+async function adPolecenie(tekst) {
+  const [nazwa, ...arg] = tekst.split(/\s+/);
+  const reszta = tekst.slice(nazwa.length).trim();   // argumenty z zachowanymi spacjami (np. /explain)
+  // nazwa polecenia bez prefiksu (clear i cls działają bez prefiksu)
+  const p0 = nazwa.startsWith(adPrefiks) ? nazwa.slice(adPrefiks.length).toLowerCase() : nazwa.toLowerCase();
+  const p = AD_ALIASY[p0] || p0;   // angielskie nazwy działają tak samo jak polskie
+  const P = adPrefiks;
+  if (p === '?' || p === 'pomoc' || p === 'h') return adPomoc(reszta);
+  if (p === 'color' || p === 'kolor') return adPolKolor(arg[0]);
+  if (p === 'matrix') return adPolMatrix();
   if (p === 'wyczysc' || p === 'wyczyść' || p === 'clear' || p === 'cls') { el('adWyjscie').replaceChildren(); return; }
   if (p === 'zablokuj') { adZablokuj('Zablokowano.'); adDopisz('Podaj PIN.', 'adInfo'); adUstawTryb('pin', 'PIN:'); return; }
   if (p === 'zapis') { if (adTylkoOdczyt) adPrzelaczTryb(); else adDopisz('Tryb zapisu jest już włączony.', 'adSzary'); return; }
@@ -731,6 +1341,22 @@ async function adPolecenie(tekst) {
       (w.ok ? '' : '  → ' + w.blad), w.ok ? 'adInfo' : 'adBlad'));
     return;
   }
+  if (p === 'rozmiar') return adPolRozmiar();
+  if (p === 'polityki') return adPolPolityki(arg[0]);
+  if (p === 'indeksy') return adPolIndeksy(arg[0]);
+  if (p === 'funkcje') return adPolFunkcje();
+  if (p === 'uzytkownicy' || p === 'użytkownicy') return adPolUzytkownicy(reszta);
+  if (p === 'blokuj') return adPolBlokada(reszta, true);
+  if (p === 'odblokuj') return adPolBlokada(reszta, false);
+  if (p === 'rola') return adPolRola(arg);
+  if (p === 'sesje') {
+    if (arg[0] && !/^(zako[nń]cz|end|kill|terminate)$/i.test(arg[0])) { adDopisz('Użycie: ' + P + 'sesje [zakoncz]', 'adBlad'); return; }
+    return adPolSesje(!!arg[0]);
+  }
+  if (p === 'explain') return adPolExplain(reszta);
+  if (p === 'eksport' || p === 'export') return adPolEksport(arg[0]);
+  if (p === 'historia') return adPolHistoria(arg[0]);
+  if (p === 'czas') return adPolCzas(arg[0]);
   adDopisz('Nieznane polecenie „' + nazwa + '”. ' + P + '? pokazuje listę.', 'adBlad');
 }
 
@@ -958,6 +1584,8 @@ function adDodajWiersz() {
 // ===== podpięcie zdarzeń =====
 (function () {
   const sekcja = el('admin');
+  // kolory z /color (zapamiętane w tej przeglądarce)
+  try { const k = localStorage.getItem(AD_KOLOR_KLUCZ); if (k && /^[0-9A-F]{2}$/.test(k) && k[0] !== k[1]) adUstawKolor(k); } catch (e) { /* domyślne */ }
   const app = el('aplikacja');
   if (!sekcja || !app) { console.error('Brak #admin w app.html'); return; }
 
@@ -998,6 +1626,13 @@ function adDodajWiersz() {
       return;
     }
     if (e.key === 'l' && e.ctrlKey) { e.preventDefault(); el('adWyjscie').replaceChildren(); return; }
+    if (e.key === 'Escape' && wejscie.value && !adPotwierdzenie) {
+      e.preventDefault();
+      wejscie.value = '';
+      adKomendaNr = adKomendy.length;
+      adDopasujWejscie();
+      return;
+    }
     const przed = wejscie.value.slice(0, wejscie.selectionStart);
     const po = wejscie.value.slice(wejscie.selectionEnd);
     if (e.key === 'ArrowUp' && !przed.includes('\n') && adKomendaNr > 0) {

@@ -1,5 +1,5 @@
-// 'zasoby' to sekcja budowana przez zasoby.js (Resources)
-const ZAKLADKI = ['zadania', 'notatki', 'trening', 'nauka', 'linki', 'uzytkownicy', 'hasla', 'admin', 'changelog', 'zasoby'];
+// 'glowna' to strona główna (glowna.js), pokazywana zawsze po zalogowaniu; 'zasoby' to sekcja budowana przez zasoby.js (Resources)
+const ZAKLADKI = ['glowna', 'kalendarz', 'zadania', 'notatki', 'trening', 'nauka', 'linki', 'uzytkownicy', 'hasla', 'admin', 'changelog', 'zasoby'];
 
 // pokazuje jedną zakładkę, chowa pozostałe (i ostrzega, gdy HTML jest źle ułożony)
 function pokaz(nazwa) {
@@ -38,12 +38,14 @@ async function start() {
     try { mozna = await sprawdzKontoUzytkownika(); } catch (e) { console.error('Sprawdzanie konta:', e); }
     if (!mozna) { el('kontoZablokowane').hidden = false; return; }
   }
+  pokaz('glowna');   // po zalogowaniu zawsze strona główna
   el('aplikacja').hidden = false;
 
   // każda zakładka ładuje się osobno: błąd w jednej nie zatrzymuje pozostałych
   // (sejf z hasłami wczytuje się dopiero po odblokowaniu hasłem głównym,
+  //  kalendarz od razu, bo przypomnienia działają w każdej sekcji;
   //  a trening sam się wczytuje, gdy #aplikacja staje się widoczna: patrz koniec trening.js)
-  ['wczytajZadania', 'wczytajNotatki', 'wczytajNauke', 'wczytajLinki'].forEach((nazwa) => {
+  ['wczytajZadania', 'wczytajNotatki', 'wczytajNauke', 'wczytajLinki', 'wczytajKalendarz'].forEach((nazwa) => {
     if (typeof window[nazwa] !== 'function') {
       console.error('Brak funkcji ' + nazwa + ' (plik z js/ się nie wczytał albo ma błąd składni)');
       return;

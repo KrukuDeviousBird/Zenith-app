@@ -57,3 +57,31 @@ end $$;
 drop trigger if exists changelog_autor on changelog;
 create trigger changelog_autor before insert or update on changelog
   for each row execute function changelog_autor();
+
+-- ===== pozycje z GitHuba usunięte z changeloga przez admina =====
+-- Commitów i wydań nie da się skasować z GitHuba, więc zapamiętujemy, których nie pokazywać
+-- (rodzaj 'commit' + pełny sha albo 'wydanie' + tag). Czytają wszyscy zalogowani, zmienia tylko admin.
+create table if not exists changelog_ukryte (
+  rodzaj text not null check (rodzaj in ('commit', 'wydanie')),
+  klucz text not null check (length(klucz) between 1 and 200),
+  ukryl uuid default auth.uid(),
+  created_at timestamptz not null default now(),
+  primary key (rodzaj, klucz)
+);
+
+alter table changelog_ukryte enable row level security;
+
+drop policy if exists "changelog_ukryte_czytaj" on changelog_ukryte;
+create policy "changelog_ukryte_czytaj" on changelog_ukryte for select to authenticated using (true);
+
+drop policy if exists "changelog_ukryte_dodaj" on changelog_ukryte;
+create policy "changelog_ukryte_dodaj" on changelog_ukryte for insert to authenticated
+  with check ((select czy_admin()));
+
+drop policy if exists "changelog_ukryte_usun" on changelog_ukryte;
+create policy "changelog_ukryte_usun" on changelog_ukryte for delete to authenticated
+  using ((select czy_admin()));
+
+drop policy if exists "zablokowani_stop" on changelog_ukryte;
+create policy "zablokowani_stop" on changelog_ukryte as restrictive for all to authenticated
+  using (not (select czy_zablokowany())) with check (not (select czy_zablokowany()));

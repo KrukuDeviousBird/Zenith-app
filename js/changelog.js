@@ -1,7 +1,8 @@
 // Changelog: wpisy administratora (tabela changelog, sql/changelog.sql) oraz wydania (Releases) i commity
 // z GitHuba (publiczne API bez tokenu; repozytorium i zapytania biorą funkcje repoGithub() i zapytanieGithub()
 // z zasoby.js). Trzy wyglądy do wyboru przyciskiem Widok ▾: oś czasu (z filtrem), dwie kolumny, zakładki.
-// Czytać mogą wszyscy zalogowani; przycisk „+ Nowy wpis”, Edytuj i Usuń widzi tylko admin (jestemAdminem
+// Czytać mogą wszyscy zalogowani; przycisk „+ Nowy wpis”, Edytuj i Usuń (też przy commitach i wydaniach:
+// usuwa je tylko z changeloga, tabela changelog_ukryte) widzi tylko admin (jestemAdminem
 // z uzytkownicy.js), a bazę i tak chronią polityki RLS. Dane z GitHuba pobierane najwyżej co 10 min
 // (zapamiętane też w localStorage, żeby przeładowanie strony nie zjadało limitu 60 zapytań na godzinę).
 
@@ -24,6 +25,8 @@ let chAutorzy = {};                          // user_id -> nazwa
 let chGithub = null;                         // { commity: [], wydania: [], czas, blad }
 let chEdytowany = null;                      // id edytowanego wpisu (null = nowy)
 let chWczytano = false;
+let chUkryte = new Set();                    // usunięte z changeloga pozycje GitHuba: 'commit:sha', 'wydanie:tag'
+let chPokazUsuniete = false;                 // admin: pokaż usunięte (przygaszone, z Przywróć)
 
 // ===== pomocniki =====
 
@@ -107,6 +110,41 @@ async function chWczytajWpisy() {
   chAutorzy = await nazwyUzytkownikow(chWpisy.map((w) => w.autor).filter(Boolean));
 }
 
+// pozycje GitHuba usunięte przez admina (tabela changelog_ukryte; bez niej nic nie jest ukryte)
+async function chWczytajUkryte() {
+  const { data, error } = await db.from('changelog_ukryte').select('rodzaj, klucz');
+  if (error) { chUkryte = new Set(); console.warn('changelog_ukryte:', error.message); return; }
+  chUkryte = new Set((data || []).map((u) => u.rodzaj + ':' + u.klucz));
+}
+
+const chKluczGithub = (rodzaj, poz) => rodzaj + ':' + (rodzaj === 'commit' ? poz.sha : poz.tag);
+
+// admin: usuń pozycję GitHuba z changeloga (na GitHubie zostaje) albo ją przywróć
+async function chUstawUkrycie(rodzaj, poz, ukryj) {
+  const klucz = rodzaj === 'commit' ? poz.sha : poz.tag;
+  if (ukryj) {
+    const nazwa = rodzaj === 'commit' ? 'commit ' + poz.sha.slice(0, 7) + ' „' + poz.tytul + '”' : 'wydanie „' + poz.nazwa + '”';
+    if (!confirm('Usunąć ' + nazwa + ' z changeloga? Na GitHubie zostaje, a usunięte możesz przywrócić przyciskiem „Usunięte”.')) return;
+  }
+  const { error } = ukryj
+    ? await db.from('changelog_ukryte').insert({ rodzaj, klucz })
+    : await db.from('changelog_ukryte').delete().eq('rodzaj', rodzaj).eq('klucz', klucz);
+  if (error && error.code !== '23505') { alert('Błąd: ' + error.message + (error.code === '42P01' ? ' (uruchom ponownie sql/changelog.sql)' : '')); return; }
+  await chWczytajUkryte();
+  rysujChangelog();
+}
+
+// przycisk Usuń / Przywróć przy pozycji GitHuba (tylko admin)
+function chPrzyciskUkrycia(rodzaj, poz, ukryta) {
+  const b = chEl('button', ukryta ? 'btn chPrzywroc' : 'btn-usun chUsunGithub', ukryta ? 'Przywróć' : (rodzaj === 'commit' ? '✕' : 'Usuń'));
+  b.type = 'button';
+  const opis = ukryta ? 'Przywróć do changeloga' : 'Usuń z changeloga';
+  b.title = opis;
+  b.setAttribute('aria-label', opis + ': ' + (rodzaj === 'commit' ? poz.tytul : poz.nazwa));
+  b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); chUstawUkrycie(rodzaj, poz, !ukryta); };
+  return b;
+}
+
 // GitHub: commity i wydania; najwyżej co CH_GITHUB_CO_MS, chyba że "wymus"
 async function chWczytajGithub(wymus) {
   if (!chGithub) {
@@ -162,7 +200,7 @@ async function chWczytajGithub(wymus) {
 async function wczytajChangelog(wymus) {
   el('chNowyBtn').hidden = !chJestemAdminem();
   el('chLista').setAttribute('aria-busy', 'true');
-  await Promise.all([chWczytajWpisy(), chWczytajGithub(wymus)]);
+  await Promise.all([chWczytajWpisy(), chWczytajGithub(wymus), chWczytajUkryte()]);
   chWczytano = true;
   el('chLista').removeAttribute('aria-busy');
   rysujChangelog();
@@ -218,11 +256,20 @@ function chWydanieEl(w) {
   gora.append(tytul, chEl('span', 'chMeta', 'GitHub · ' + chDataKrotka(w.data)));
   art.append(gora);
   if (w.tresc) art.append(chTresc(w.tresc));
+  const ukryta = chUkryte.has(chKluczGithub('wydanie', w));
+  if (ukryta) art.classList.add('chUsuniety');
+  if (chJestemAdminem() && w.tag) {
+    const akcje = chEl('div', 'chAkcje');
+    akcje.append(chPrzyciskUkrycia('wydanie', w, ukryta));
+    art.append(akcje);
+  }
   return art;
 }
 
 function chCommitEl(c) {
   const div = chEl('div', 'chCommit');
+  const ukryty = chUkryte.has(chKluczGithub('commit', c));
+  if (ukryty) div.classList.add('chUsuniety');
   div.append(chEl('span', 'chZnak', '⎇'), chLink(c.url, 'chSha', c.sha.slice(0, 7)));
   if (c.opis) {
     const szcz = chEl('details', 'chCommitSzczegoly');
@@ -232,6 +279,7 @@ function chCommitEl(c) {
     div.append(chEl('span', 'chCommitTytul', c.tytul));
   }
   div.append(chEl('span', 'chMeta', c.autor + ' · ' + chGodzina(c.data)));
+  if (chJestemAdminem() && c.sha) div.append(chPrzyciskUkrycia('commit', c, ukryty));
   return div;
 }
 
@@ -244,8 +292,10 @@ function chElementy(wpisy, github) {
   const lista = [];
   if (wpisy) chWpisy.forEach((w) => lista.push({ data: w.created_at, el: () => chWpisEl(w) }));
   if (github && chGithub) {
-    chGithub.wydania.forEach((w) => lista.push({ data: w.data, el: () => chWydanieEl(w) }));
-    chGithub.commity.forEach((c) => lista.push({ data: c.data, el: () => chCommitEl(c) }));
+    // usunięte przez admina pomijamy (admin może je pokazać przyciskiem „Usunięte”)
+    const widac = (rodzaj, poz) => (chPokazUsuniete && chJestemAdminem()) || !chUkryte.has(chKluczGithub(rodzaj, poz));
+    chGithub.wydania.filter((w) => widac('wydanie', w)).forEach((w) => lista.push({ data: w.data, el: () => chWydanieEl(w) }));
+    chGithub.commity.filter((c) => widac('commit', c)).forEach((c) => lista.push({ data: c.data, el: () => chCommitEl(c) }));
   }
   return lista.sort((a, b) => new Date(b.data) - new Date(a.data));
 }
@@ -277,6 +327,15 @@ function rysujChangelog() {
   lista.replaceChildren();
   lista.dataset.widok = chWidok;
   chInfoGithub();
+  // przycisk „Usunięte (N)”: tylko admin, gdy coś jest usunięte (albo widok jest włączony)
+  const ileUsunietych = chGithub ? chGithub.commity.filter((c) => chUkryte.has(chKluczGithub('commit', c))).length +
+    chGithub.wydania.filter((w) => chUkryte.has(chKluczGithub('wydanie', w))).length : 0;
+  if (!ileUsunietych) chPokazUsuniete = false;
+  const usBtn = el('chUsunieteBtn');
+  usBtn.hidden = !chJestemAdminem() || !ileUsunietych;
+  usBtn.textContent = 'Usunięte (' + ileUsunietych + ')';
+  usBtn.setAttribute('aria-pressed', chPokazUsuniete ? 'true' : 'false');
+  usBtn.title = chPokazUsuniete ? 'Ukryj usunięte pozycje GitHuba' : 'Pokaż usunięte pozycje GitHuba (można je przywrócić)';
   el('chFiltr').hidden = chWidok !== 'os';
   el('chZakladki').hidden = chWidok !== 'zakladki';
   if (!chWczytano) return;
@@ -428,6 +487,7 @@ async function chUsunWpis(w) {
 
   el('chOdswiez').addEventListener('click', () => wczytajChangelog(true));
   el('chNowyBtn').addEventListener('click', () => chOtworzOkno(null));
+  el('chUsunieteBtn').addEventListener('click', () => { chPokazUsuniete = !chPokazUsuniete; rysujChangelog(); });
   el('chFiltr').querySelectorAll('.chFiltrBtn').forEach((b) => b.addEventListener('click', () => ustawFiltrChangelog(b.dataset.filtr)));
 
   // zakładki: klik, strzałki lewo/prawo, Home/End

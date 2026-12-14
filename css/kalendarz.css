@@ -1,0 +1,919 @@
+/* Kalendarz: najpierw mechanika (siatka miesiąca, tydzień z godzinami, lista, układ obok, okienko,
+   przypomnienia), potem wygląd w kolorach aplikacji (tło #080A0F, tekst #E5E7EB, akcent #A7A7E1, pola #423B49).
+   Kolor wydarzenia przychodzi z JS jako zmienna --kal-kolor. Wygląd napisał Claude, możesz go zmieniać. */
+
+/* ===================== MECHANIKA ===================== */
+
+#kalendarz [hidden],
+#kalOkno [hidden],
+#kalPowiadomienie[hidden] { display: none; }
+
+#kalPasek {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+#kalNawigacja,
+#kalPrawa {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#kalPrawa {
+  margin-left: auto;
+}
+
+#kalWidok {
+  position: relative;
+}
+
+#kalWidokBtn {
+  white-space: nowrap;
+}
+
+#kalWidokMenu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+}
+
+.kalWidokOpcja {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.kalWidokWybrany {
+  margin-left: auto;
+}
+
+#kalFiltry,
+#kalKategorie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* --- miesiąc --- */
+.kalDniTygodnia,
+.kalSiatka {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.kalKomorka {
+  display: flex;
+  flex-direction: column;
+  min-height: 92px;
+  min-width: 0;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.kalChipy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kalChip {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kalDzienPanelGora {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.kalPozycja {
+  display: grid;
+  grid-template-columns: 150px 10px minmax(0, 1fr);
+  grid-template-areas: "godz kolor tytul" "godz kolor meta";
+  align-items: center;
+  column-gap: 10px;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kalPozGodzina { grid-area: godz; }
+.kalPozKolor { grid-area: kolor; align-self: stretch; }
+.kalPozTytul { grid-area: tytul; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kalPozMeta { grid-area: meta; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* --- tydzień --- */
+.kalTydzienGlowa,
+.kalCalodniowe,
+.kalTydzienSiatka {
+  display: grid;
+  grid-template-columns: 56px repeat(7, minmax(0, 1fr));
+}
+
+.kalCalyDzien {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 2px;
+}
+
+.kalTydzienPrzewijanie {
+  max-height: 560px;
+  overflow-y: auto;
+}
+
+.kalGodziny,
+.kalTKolumna {
+  height: calc(24 * var(--kal-godzina, 44px));
+}
+
+.kalGodzinaEtykieta {
+  display: block;
+  height: var(--kal-godzina, 44px);
+  box-sizing: border-box;
+}
+
+.kalTKolumna {
+  position: relative;
+  cursor: copy;
+}
+
+.kalBlok {
+  position: absolute;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.kalTeraz {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* --- miesiąc + lista --- */
+.kalObok {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.kalMini {
+  flex: 0 0 280px;
+}
+
+.kalMiniSiatka {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.kalMiniDzien {
+  position: relative;
+  aspect-ratio: 1;
+}
+
+.kalObokPrawa {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+/* --- okienko --- */
+#kalOknoGora {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#kalOknoTytul {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#kalSzczegoly {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+}
+
+#kalSzczegoly dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.kalOsoba {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.kalOsobaNazwa {
+  margin-right: auto;
+}
+
+#kalDodajOsobe,
+#kalOknoPrzyciski,
+#kalProsba,
+.kalOknoPrzyciskiEd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.kalOknoPrzyciskiEd {
+  justify-content: flex-end;
+}
+
+.kalPole {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+  flex: 1;
+}
+
+.kalPoleCheck {
+  flex-direction: row;
+  align-items: center;
+  align-self: flex-end;
+  flex: 0 0 auto;
+}
+
+.kalWiersz {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+#kalEdKolory {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kalKolor {
+  position: relative;
+  cursor: pointer;
+}
+
+.kalKolor input {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+
+.kalKolorProbka {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+
+/* --- przypomnienia (poza sekcją, widoczne wszędzie) --- */
+#kalPowiadomienie {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(380px, calc(100vw - 32px));
+}
+
+.kalPowiadomienieWpis {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.kalPowiadomienieTekst {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 700px) {
+  .kalKomorka { min-height: 64px; }
+  .kalPozycja { grid-template-columns: 96px 8px minmax(0, 1fr); }
+  .kalMini { flex-basis: 100%; }
+}
+
+/* ===================== WYGLĄD ===================== */
+
+#kalendarz {
+  background-color: #080A0F;
+  color: #E5E7EB;
+  padding: 8px;
+}
+
+/* globalne * { background-color } ze style.css: :where = zerowa waga, więc hover i menu wygrywają */
+:where(#kalendarz, #kalOkno, #kalPowiadomienie) :where(*:not(button):not(input):not(select):not(textarea):not(dialog)) {
+  background-color: transparent;
+}
+
+#kalNaglowek {
+  margin: 8px 0;
+}
+
+#kalTytul {
+  margin-left: 6px;
+  font-size: 1.25em;
+  color: #A7A7E1;
+}
+
+#kalPasek .btn,
+#kalFiltry .btn {
+  padding: 0 12px;
+}
+
+#kalNowyBtn.btn {
+  border-color: #A7A7E1;
+  color: #A7A7E1;
+}
+
+#kalNowyBtn.btn:hover {
+  background-color: #A7A7E1;
+  color: black;
+}
+
+#kalFiltry {
+  margin: 10px 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #423B49;
+}
+
+.kalFiltrBtn.btn {
+  height: auto;
+  padding: 3px 10px;
+  border-color: var(--kal-kolor, #423B49);
+  border-radius: 999px;
+  font-size: 0.85em;
+}
+
+.kalFiltrBtn.btn[aria-pressed="true"] {
+  background-color: var(--kal-kolor, #A7A7E1);
+  color: black;
+}
+
+#kalZadaniaPrzelacznik {
+  margin-left: auto;
+  font-size: 0.9em;
+  color: #9CA3AF;
+}
+
+#kalZadaniaPrzelacznik.wylaczony {
+  opacity: 0.45;
+}
+
+#kalPokazZadania {
+  accent-color: #A7A7E1;
+}
+
+#kalBlad {
+  color: #F87171;
+}
+
+/* menu Widok */
+#kalWidokMenu {
+  background-color: #080A0F;
+  border: 1px solid #A7A7E1;
+  border-radius: 8px;
+  padding: 4px;
+  gap: 2px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+}
+
+.kalWidokOpcja.btn {
+  border-color: transparent;
+}
+
+.kalWidokOpcja.btn.aktywna {
+  color: #A7A7E1;
+}
+
+.kalWidokOpcja.btn:hover,
+.kalWidokOpcja.btn:focus-visible {
+  background-color: #A7A7E1;
+  color: black;
+  outline: none;
+}
+
+.kalWidokOpcja *,
+#kalWidokBtn * {
+  background-color: transparent;
+}
+
+/* wspólne: chip i pozycja listy */
+.kalChip {
+  padding: 1px 6px;
+  border: none;
+  border-left: 3px solid var(--kal-kolor, #A7A7E1);
+  border-radius: 3px;
+  background-color: #14161F;
+  color: #E5E7EB;
+  font-family: inherit;
+  font-size: 0.78em;
+}
+
+.kalChip:hover,
+.kalChip:focus-visible {
+  background-color: #423B49;
+  outline: none;
+}
+
+.kalChip.zadanie {
+  border-left: 3px dashed #9CA3AF;
+  color: #C4C8D0;
+}
+
+.kalChip.zrobione {
+  text-decoration: line-through;
+  color: #6B7280;
+}
+
+.kalChip.wspolne::after {
+  content: " 👥";
+}
+
+.kalDoUsuniecia {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
+.kalPusto {
+  color: #9CA3AF;
+}
+
+.kalWiecej {
+  font-size: 0.72em;
+  color: #9CA3AF;
+  padding-left: 6px;
+}
+
+/* miesiąc */
+.kalDzienNazwa {
+  padding: 4px 6px;
+  font-size: 0.8em;
+  text-transform: uppercase;
+  color: #9CA3AF;
+  text-align: center;
+}
+
+.kalSiatka {
+  border-top: 1px solid #423B49;
+  border-left: 1px solid #423B49;
+}
+
+.kalKomorka {
+  padding: 4px;
+  border-right: 1px solid #423B49;
+  border-bottom: 1px solid #423B49;
+  gap: 3px;
+}
+
+.kalKomorka:hover {
+  background-color: #10131B;
+}
+
+.kalKomorka:focus-visible {
+  outline: 2px solid #A7A7E1;
+  outline-offset: -2px;
+}
+
+.kalKomorka.weekend {
+  background-color: #0C0E15;
+}
+
+.kalKomorka.innyMiesiac .kalNumer {
+  color: #4B5563;
+}
+
+.kalNumer {
+  align-self: flex-end;
+  min-width: 22px;
+  padding: 1px 4px;
+  border-radius: 999px;
+  text-align: center;
+  font-size: 0.85em;
+  color: #C4C8D0;
+}
+
+.kalKomorka.dzis .kalNumer {
+  background-color: #A7A7E1;
+  color: black;
+  font-weight: bold;
+}
+
+.kalKomorka.wybrany {
+  box-shadow: inset 0 0 0 2px #A7A7E1;
+}
+
+.kalDzienPanel,
+.kalWkrotce {
+  margin-top: 14px;
+}
+
+.kalDzienTytul,
+.kalAgendaData {
+  margin: 0 0 6px;
+  color: #A7A7E1;
+}
+
+.kalNoweDnia.btn {
+  padding: 0 12px;
+}
+
+.kalLista {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kalPozycja {
+  height: auto;
+  padding: 6px 10px;
+  border: 1px solid #1E2130;
+  border-radius: 6px;
+  background-color: #0E1118;
+  color: #E5E7EB;
+  font-family: inherit;
+  font-size: 0.95em;
+}
+
+.kalPozycja:hover,
+.kalPozycja:focus-visible {
+  border-color: #A7A7E1;
+  background-color: #14161F;
+  outline: none;
+}
+
+.kalPozycja * {
+  background-color: transparent;
+}
+
+.kalPozGodzina {
+  font-size: 0.85em;
+  color: #9CA3AF;
+}
+
+.kalPozKolor {
+  width: 4px;
+  border-radius: 2px;
+  background-color: var(--kal-kolor, #A7A7E1) !important;
+}
+
+.kalPozycja.zadanie .kalPozKolor {
+  background-color: #6B7280 !important;
+}
+
+.kalPozycja.zrobione .kalPozTytul {
+  text-decoration: line-through;
+  color: #6B7280;
+}
+
+.kalPozMeta {
+  font-size: 0.78em;
+  color: #9CA3AF;
+}
+
+/* tydzień */
+.kalTydzien {
+  border: 1px solid #423B49;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.kalTDzien.btn {
+  height: auto;
+  padding: 6px 0;
+  border: none;
+  border-left: 1px solid #423B49;
+  border-radius: 0;
+  background-color: #0C0E15;
+  font-size: 0.85em;
+}
+
+.kalTDzien.btn.dzis {
+  color: #A7A7E1;
+  font-weight: bold;
+}
+
+.kalTDzien.btn.wybrany {
+  box-shadow: inset 0 -2px 0 #A7A7E1;
+}
+
+.kalRog {
+  font-size: 0.65em;
+  color: #6B7280;
+  padding: 4px;
+  align-self: center;
+}
+
+.kalCalodniowe {
+  border-top: 1px solid #423B49;
+  border-bottom: 1px solid #423B49;
+}
+
+.kalCalyDzien {
+  border-left: 1px solid #423B49;
+  min-height: 22px;
+}
+
+.kalGodzinaEtykieta {
+  padding: 0 6px;
+  font-size: 0.7em;
+  color: #6B7280;
+  text-align: right;
+}
+
+.kalTKolumna {
+  border-left: 1px solid #423B49;
+  background-image: repeating-linear-gradient(to bottom, #1A1D26 0, #1A1D26 1px, transparent 1px, transparent var(--kal-godzina, 44px)) !important;
+}
+
+.kalTKolumna.dzis {
+  background-color: #0E1220 !important;
+}
+
+.kalBlok.kalChip {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background-color: #1B1E2C;
+  font-size: 0.75em;
+  line-height: 1.2;
+}
+
+.kalTeraz {
+  border-top: 2px solid #F87171;
+}
+
+/* lista */
+.kalAgendaDzien {
+  margin-bottom: 14px;
+}
+
+.kalAgendaDzien.dzis .kalAgendaData {
+  color: #45FD3E;
+}
+
+.kalWiecejBtn.btn {
+  padding: 0 14px;
+}
+
+/* miesiąc + lista */
+.kalMini {
+  padding: 10px;
+  border: 1px solid #423B49;
+  border-radius: 10px;
+}
+
+.kalMiniTytul {
+  margin: 0 0 6px;
+  text-align: center;
+  color: #A7A7E1;
+}
+
+.kalMiniDzien.btn {
+  height: auto;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background-color: transparent;
+  font-size: 0.85em;
+}
+
+.kalMiniDzien.btn:hover {
+  background-color: #423B49;
+}
+
+.kalMiniDzien.innyMiesiac {
+  color: #4B5563;
+}
+
+.kalMiniDzien.maWpisy::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background-color: #A7A7E1;
+}
+
+.kalMiniDzien.dzis {
+  color: #A7A7E1;
+  font-weight: bold;
+}
+
+.kalMiniDzien.btn.wybrany {
+  background-color: #A7A7E1;
+  color: black;
+}
+
+.kalMiniDzien.wybrany.maWpisy::after {
+  background-color: black;
+}
+
+/* okienko */
+#kalOkno {
+  width: min(560px, 94vw);
+  max-height: 90vh;
+  padding: 16px 18px;
+  border: 1px solid #A7A7E1;
+  border-radius: 10px;
+  background-color: #080A0F;
+  color: #E5E7EB;
+}
+
+#kalOkno::backdrop {
+  background-color: rgba(0, 0, 0, 0.6);
+}
+
+#kalOknoKolor {
+  flex: 0 0 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+
+#kalOknoTytul {
+  margin: 0;
+  padding: 0;
+  border: none;
+  color: #E5E7EB;
+}
+
+#kalOknoZamknij.btn {
+  width: 32px;
+  padding: 0;
+}
+
+#kalProsba {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border: 1px solid #F59E0B;
+  border-radius: 8px;
+  color: #F59E0B;
+}
+
+#kalSzczegoly {
+  margin: 14px 0;
+}
+
+#kalSzczegoly dt {
+  color: #9CA3AF;
+  font-size: 0.85em;
+}
+
+.kalMapa {
+  color: #A7A7E1;
+  font-size: 0.85em;
+}
+
+.kalOsobyTytul {
+  margin: 0 0 6px;
+  color: #A7A7E1;
+  font-size: 0.95em;
+}
+
+#kalOsobyLista {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.kalOsoba {
+  padding: 4px 0;
+  border-bottom: 1px solid #1A1D26;
+}
+
+.kalOsobaPrawa,
+.kalPrawo {
+  font-size: 0.85em;
+  color: #9CA3AF;
+}
+
+.kalPrawo input,
+#kalDodajOsobe input[type="checkbox"],
+#kalEdCalyDzien {
+  accent-color: #A7A7E1;
+}
+
+.kalUsunOsobe.btn-usun {
+  width: 28px;
+  padding: 0;
+}
+
+#kalDodajOsobe {
+  font-size: 0.9em;
+}
+
+#kalOknoInfo {
+  min-height: 1.1em;
+  color: #45FD3E;
+  font-size: 0.9em;
+}
+
+#kalOknoPrzyciski .btn,
+#kalOknoPrzyciski .btn-usun,
+#kalProsba .btn,
+#kalProsba .btn-usun,
+#kalDodajOsobe .btn,
+.kalOknoPrzyciskiEd .btn {
+  padding: 0 12px;
+}
+
+#kalEdZapisz.btn {
+  background-color: #A7A7E1;
+  color: black;
+}
+
+#kalOkno input[type="text"],
+#kalOkno input[type="date"],
+#kalOkno input[type="time"],
+#kalOkno select,
+#kalOkno textarea {
+  padding: 6px 8px;
+  background-color: #423B49;
+  color: #E5E7EB;
+  border: 1px solid #A7A7E1;
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 1em;
+}
+
+.kalPole {
+  font-size: 0.9em;
+  color: #9CA3AF;
+}
+
+.kalPomoc {
+  margin: -4px 0 10px;
+  font-size: 0.75em;
+  color: #6B7280;
+}
+
+.kalKolorProbka {
+  border: 2px solid transparent;
+  border-radius: 50%;
+}
+
+.kalKolor input:checked + .kalKolorProbka {
+  border-color: #E5E7EB;
+  box-shadow: 0 0 0 2px #080A0F inset;
+}
+
+.kalKolor input:focus-visible + .kalKolorProbka {
+  outline: 2px solid #A7A7E1;
+  outline-offset: 2px;
+}
+
+#kalEdBlad {
+  color: #F87171;
+}
+
+/* przypomnienie */
+.kalPowiadomienieWpis {
+  padding: 10px 12px;
+  border: 1px solid var(--kal-kolor, #A7A7E1);
+  border-left-width: 5px;
+  border-radius: 8px;
+  background-color: #0E1118 !important;
+  color: #E5E7EB;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+}
+
+.kalPowiadomienieWpis .btn {
+  padding: 0 10px;
+}

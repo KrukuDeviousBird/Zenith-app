@@ -1,12 +1,25 @@
 # Zenith
 
-Osobista aplikacja webowa „wszystko w jednym": **zadania**, **notatki**, **trening** (plany, wyniki, statystyki progresu), **nauka**, **linki**, **użytkownicy** (profile, statystyki, udostępnianie) i **sejf na hasła**. Napisana w czystym HTML, CSS i JavaScript, bez frameworków i bez kroku budowania. Dane trzyma w Supabase, a stronę można hostować za darmo na GitHub Pages.
+Osobista aplikacja webowa „wszystko w jednym": **strona główna** z planem dnia, **kalendarz**, **zadania**, **notatki**, **trening** (plany, wyniki, statystyki progresu), **nauka**, **linki**, **użytkownicy** (profile, statystyki, udostępnianie) i **sejf na hasła**. Napisana w czystym HTML, CSS i JavaScript, bez frameworków i bez kroku budowania. Dane trzyma w Supabase, a stronę można hostować za darmo na GitHub Pages.
 
 ## Funkcje
 
 ### Logowanie
 - osobna strona logowania (`index.html`), konto zakładane z nazwą użytkownika i hasłem (Supabase Auth),
 - aplikacja (`app.html`) jest dostępna tylko po zalogowaniu.
+
+### Strona główna
+- otwiera się zawsze po zalogowaniu: powitanie z zegarem i datą, zadania na dziś (z odhaczaniem, po terminie i wkrótce), **najbliższe wydarzenia z kalendarza** (zakres: dziś, tydzień, 2 tygodnie albo miesiąc, z przyciskiem + Wydarzenie) oraz trening (kontynuacja dzisiejszego albo start z planu),
+- **wyszukiwarka** po zadaniach, notatkach, linkach i ściągach (skrót `/`),
+- **szybkie dodawanie** zadania, notatki i linku w okienku,
+- cztery widoki do wyboru przyciskiem **Widok ▾**: plan dnia (domyślny), kafelki, panel z liczbami, minimalny,
+- **Dostosuj**: kolejność bloków i ukrywanie niepotrzebnych (zapamiętane w przeglądarce).
+
+### Kalendarz
+- wydarzenia z datą i godzinami (albo na cały dzień), miejscem, kategorią i kolorem, powtarzaniem (co dzień, tydzień, miesiąc, rok) i przypomnieniem na stronie,
+- **wspólne wydarzenia**: dodajesz osoby po nazwie i nadajesz im prawa (edycja, zapraszanie innych); usunąć wydarzenie może tylko właściciel, a pozostali mogą poprosić o usunięcie, które właściciel zatwierdza albo odrzuca,
+- w kalendarzu widać też terminy zadań,
+- cztery widoki przyciskiem **Widok ▾**: miesiąc (domyślny), tydzień z godzinami, lista, miesiąc + lista; filtr po kategoriach.
 
 ### Zadania
 - zadania z terminem i opisem, oznaczanie jako zrobione,
@@ -46,7 +59,8 @@ Osobista aplikacja webowa „wszystko w jednym": **zadania**, **notatki**, **tre
 ### Admin
 - tylko dla administratora: **terminal SQL** i pod nim **edytor tabel** (podgląd, edycja komórek, dodawanie i usuwanie wierszy),
 - przy każdym wejściu konsola prosi o jeden z dwóch PIN-ów (zapisanych w bazie jako bcrypt); sesja wygasa po 15 min bez zapytań, 5 błędnych PIN-ów blokuje konsolę na 15 min,
-- domyślnie tryb tylko do odczytu, w trybie zapisu każda zmiana wymaga potwierdzenia, wszystkie zapytania trafiają do dziennika.
+- domyślnie tryb tylko do odczytu, w trybie zapisu każda zmiana wymaga potwierdzenia, wszystkie zapytania trafiają do dziennika,
+- polecenia konsoli w 4 kategoriach (`/?` pokazuje kategorie, `/? 1` albo `/? baza` ich polecenia, w tabelkach ASCII): rozmiar tabel, polityki RLS, indeksy, funkcje, lista użytkowników, blokada i role kont, sesje konsoli, plan zapytania (`/explain`), eksport wyniku do CSV/JSON, historia poleceń (`!n`), pomiar czasu , `/color` do zmiany kolorów terminala jak w cmd Windowsa i `/matrix`; każde polecenie działa po polsku i po angielsku (np. `/rozmiar` = `/size`, `/uzytkownicy` = `/users`).
 
 ### Changelog
 - historia zmian aplikacji: wpisy administratora (wersja, typ: nowość, poprawka, zmiana, tytuł, treść) oraz commity i wydania (Releases) z GitHuba, pobierane z publicznego API najwyżej co 10 minut,
@@ -62,7 +76,7 @@ Osobista aplikacja webowa „wszystko w jednym": **zadania**, **notatki**, **tre
 > **Uwaga:** hasła głównego nie da się odzyskać. Jeśli je zgubisz, zaszyfrowanych wpisów nie da się odczytać.
 
 ### Interfejs
-- boczne menu wysuwane z lewej strony, z sekcjami Zadania, Notatki, Trening, Nauka, Linki, Użytkownicy, Hasła, Admin, Changelog i Resources,
+- boczne menu wysuwane z lewej strony, z sekcjami Strona główna, Kalendarz, Zadania, Notatki, Trening, Nauka, Linki, Użytkownicy, Hasła, Admin, Changelog i Resources,
 - „Trening" rozwija w menu cztery opcje: Plany, Treningi, Statystyki, Nowe osiągi,
 - „Nauka" rozwija sześć opcji: Talie i fiszki, Powtórka, Ściągi, Sesje nauki, Statystyki, Przedmioty i egzaminy.
 
@@ -93,7 +107,8 @@ zenith-app/
 │   ├── linki.sql         # SQL dla sekcji Linki
 │   ├── uzytkownicy.sql   # SQL dla sekcji Użytkownicy (role, blokada, udostępnienia, statystyki)
 │   ├── admin.sql         # SQL dla sekcji Admin (PIN-y, sesje, dziennik, konsola)
-│   └── changelog.sql     # SQL dla sekcji Changelog (wpisy administratora)
+│   ├── changelog.sql     # SQL dla sekcji Changelog (wpisy administratora)
+│   └── kalendarz.sql     # SQL dla sekcji Kalendarz (wydarzenia i osoby)
 ├── index.html            # strona logowania
 ├── app.html              # aplikacja (dostępna po zalogowaniu)
 ├── css/
@@ -108,6 +123,8 @@ zenith-app/
 │   ├── uzytkownicy.css   # sekcja Użytkownicy
 │   ├── admin.css         # sekcja Admin (terminal, edytor tabel)
 │   ├── changelog.css     # sekcja Changelog
+│   ├── glowna.css        # strona główna
+│   ├── kalendarz.css     # kalendarz
 │   ├── hasla.css         # sekcja Hasła
 │   └── zasoby.css        # paski w zakładce Resources
 ├── img/
@@ -129,16 +146,18 @@ zenith-app/
     ├── uzytkownicy.js    # profile, lista użytkowników, udostępnianie, role
     ├── admin.js          # konsola Admin: terminal SQL, PIN, edytor tabel
     ├── changelog.js      # Changelog: wpisy administratora, commity i wydania z GitHuba
+    ├── glowna.js         # strona główna: plan dnia, wyszukiwarka, szybkie dodawanie
+    ├── kalendarz.js      # kalendarz: widoki, wydarzenia, osoby, przypomnienia
     ├── hasla.js          # sejf: szyfrowanie i karty z hasłami
     └── zasoby.js         # zakładka Resources (baza danych i GitHub Pages)
 ```
 
-Kolejność skryptów w `app.html` ma znaczenie: najpierw biblioteki (Supabase, Chart.js), potem `baza.js`, moduły sekcji, `zasoby.js` i `changelog.js` przed `menu.js`, a na końcu `app.js`.
+Kolejność skryptów w `app.html` ma znaczenie: najpierw biblioteki (Supabase, Chart.js), potem `baza.js`, moduły sekcji, `zasoby.js`, `changelog.js`, `glowna.js` i `kalendarz.js` przed `menu.js`, a na końcu `app.js`.
 
 ## Uruchomienie
 
 1. **Utwórz projekt w Supabase** (darmowy plan wystarczy).
-2. **Utwórz tabele** w SQL Editor (patrz sekcja „Baza danych"): wklej i uruchom po kolei pliki z folderu `sql/`: `schema.sql` (trening, osiągi), `nauka.sql` (Nauka), `linki.sql` (Linki) , `uzytkownicy.sql` (Użytkownicy; potem odkomentuj i uruchom jego ostatni fragment ze swoją nazwą, żeby zostać administratorem) `admin.sql` (konsola Admin; PIN-y ustawisz przy pierwszym wejściu do sekcji) i na końcu `changelog.sql` (Changelog). Skrypty same włączają Row Level Security; dla pozostałych tabel włącz je ręcznie.
+2. **Utwórz tabele** w SQL Editor (patrz sekcja „Baza danych"): wklej i uruchom po kolei pliki z folderu `sql/`: `schema.sql` (trening, osiągi), `nauka.sql` (Nauka), `linki.sql` (Linki) , `uzytkownicy.sql` (Użytkownicy; potem odkomentuj i uruchom jego ostatni fragment ze swoją nazwą, żeby zostać administratorem) `admin.sql` (konsola Admin; PIN-y ustawisz przy pierwszym wejściu do sekcji) `changelog.sql` (Changelog) i `kalendarz.sql` (Kalendarz). Skrypty same włączają Row Level Security; dla pozostałych tabel włącz je ręcznie.
 3. **Wyłącz potwierdzanie e-maili**: *Authentication → Sign In / Providers → Email → Confirm email* (logowanie używa nazwy użytkownika zamiast prawdziwego adresu).
 4. **Wpisz dane projektu** w `js/baza.js`: adres projektu (Project URL) i klucz publiczny (`anon` / publishable key).
 5. **Otwórz `index.html`** (strona logowania) lokalnie (najlepiej przez prosty serwer, np. rozszerzenie Live Server w VS Code albo `python -m http.server`). Szyfrowanie haseł wymaga bezpiecznego kontekstu, więc działa na `localhost` i na HTTPS, ale nie z adresu `file://` w niektórych przeglądarkach.
@@ -164,6 +183,7 @@ Aplikacja korzysta z tabel (wszystkie z włączonym RLS, każdy użytkownik widz
 | `talie`, `fiszki`, `powtorki` | fiszki ze stanem powtórek i historia odpowiedzi |
 | `sesje_nauki`, `sciagi` | czas nauki i ściągi |
 | `changelog` | wpisy changelogu (czytają wszyscy zalogowani, dodaje i zmienia tylko administrator) |
+| `wydarzenia`, `wydarzenia_osoby` | wydarzenia kalendarza i osoby w nich (widzi je właściciel i dodane osoby) |
 
 <details>
 <summary>Skrypt SQL dla modułu Trening i osiągów</summary>
@@ -255,7 +275,8 @@ create policy "osiagi_usun" on osiagi for delete to authenticated using (user_id
 
 ## Plany rozwoju
 
-- [ ] kalendarz (terminy zadań i zaplanowane treningi),
+- [x] kalendarz (wydarzenia, wspólne wydarzenia, terminy zadań, przypomnienia),
+- [ ] treningi i egzaminy w kalendarzu,
 - [ ] bot na Discordzie (JavaScript), np. powiadomienia o osiągach i terminach,
 - [ ] zmiana kolejności ćwiczeń w planie,
 - [ ] eksport historii treningów do CSV,

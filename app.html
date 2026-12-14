@@ -18,6 +18,8 @@
   <link rel="stylesheet" href="./css/uzytkownicy.css">
   <link rel="stylesheet" href="./css/admin.css">
   <link rel="stylesheet" href="./css/changelog.css">
+  <link rel="stylesheet" href="./css/glowna.css">
+  <link rel="stylesheet" href="./css/kalendarz.css">
 </head>
 
 <body>
@@ -41,6 +43,8 @@
         <button id="menuZamknij" class="btn" aria-label="Zamknij menu">&times;</button>
       </div>
       <ul id="menuLista">
+        <li><button class="btn menu-pozycja" data-sekcja="glowna">Strona główna</button></li>
+        <li><button class="btn menu-pozycja" data-sekcja="kalendarz">Kalendarz</button></li>
         <li><button class="btn menu-pozycja" data-sekcja="zadania">Zadania</button></li>
         <li><button class="btn menu-pozycja" data-sekcja="notatki">Notatki</button></li>
         <li>
@@ -94,8 +98,227 @@
     </nav>
 
 
+    <!-- ===================== STRONA GŁÓWNA ===================== -->
+    <!-- obsługa w js/glowna.js; widok (dzien | kafelki | liczby | minimalny), kolejność i ukryte bloki pamięta przeglądarka -->
+    <div id="glowna">
+      <div id="glPasek">
+        <h2 id="glTytul">Strona główna</h2>
+        <p id="glInfo" aria-live="polite"></p>
+        <div id="glPrawa">
+          <button id="glDostosujBtn" class="btn" type="button" aria-pressed="false">Dostosuj</button>
+          <button id="glOdswiez" class="btn" type="button">Odśwież</button>
+          <div id="glWidok">
+            <button id="glWidokBtn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false"
+                    aria-controls="glWidokMenu"><span id="glWidokIkona" aria-hidden="true">☰</span> Widok ▾</button>
+            <div id="glWidokMenu" role="menu" aria-label="Wygląd strony głównej" hidden>
+              <button class="btn glWidokOpcja" type="button" role="menuitemradio" data-widok="dzien"><span class="glWidokZnak" aria-hidden="true">☰</span> Plan dnia<span class="glWidokWybrany" aria-hidden="true"></span></button>
+              <button class="btn glWidokOpcja" type="button" role="menuitemradio" data-widok="kafelki"><span class="glWidokZnak" aria-hidden="true">▦</span> Kafelki<span class="glWidokWybrany" aria-hidden="true"></span></button>
+              <button class="btn glWidokOpcja" type="button" role="menuitemradio" data-widok="liczby"><span class="glWidokZnak" aria-hidden="true">▤</span> Panel z liczbami<span class="glWidokWybrany" aria-hidden="true"></span></button>
+              <button class="btn glWidokOpcja" type="button" role="menuitemradio" data-widok="minimalny"><span class="glWidokZnak" aria-hidden="true">○</span> Minimalny<span class="glWidokWybrany" aria-hidden="true"></span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- tryb „Dostosuj”: przy każdym bloku pojawiają się ↑ ↓ i „Widoczny” (dokleja je glowna.js) -->
+      <div id="glDostosujPanel" hidden>
+        <span>Ustaw kolejność strzałkami i odznacz bloki, których nie chcesz widzieć.</span>
+        <button id="glDomyslne" class="btn" type="button">Przywróć domyślne</button>
+        <button id="glGotowe" class="btn" type="button">Gotowe</button>
+      </div>
+
+      <div id="glBloki" data-widok="dzien">
+        <section class="glBlok" data-blok="powitanie" data-nazwa="Powitanie">
+          <p id="glZegar"></p>
+          <p id="glWitaj"></p>
+          <p id="glData"></p>
+        </section>
+
+        <section class="glBlok" data-blok="szukaj" data-nazwa="Wyszukiwarka">
+          <input id="glSzukaj" type="search" autocomplete="off"
+                 placeholder="Szukaj w zadaniach, notatkach, linkach i ściągach…  ( / )"
+                 aria-label="Szukaj we wszystkim" aria-controls="glWyniki">
+          <p id="glSzukajInfo" aria-live="polite"></p>
+          <div id="glWyniki"></div>
+        </section>
+
+        <section class="glBlok" data-blok="szybkie" data-nazwa="Szybkie dodawanie">
+          <h3 class="glBlokTytul">Szybkie dodawanie</h3>
+          <div id="glSzybkie">
+            <button class="btn glSzybkiBtn" type="button" data-rodzaj="zadanie">+ Zadanie</button>
+            <button class="btn glSzybkiBtn" type="button" data-rodzaj="notatka">+ Notatka</button>
+            <button class="btn glSzybkiBtn" type="button" data-rodzaj="link">+ Link</button>
+          </div>
+        </section>
+
+        <section class="glBlok" data-blok="zadania" data-nazwa="Zadania na dziś">
+          <h3 class="glBlokTytul">Zadania na dziś</h3>
+          <div id="glZadania"></div>
+        </section>
+
+        <section class="glBlok" data-blok="kalendarz" data-nazwa="Kalendarz">
+          <div class="glKalGora">
+            <h3 class="glBlokTytul">Kalendarz</h3>
+            <div id="glKalZakres" role="group" aria-label="Zakres dni">
+              <button class="btn glKalZakresBtn" type="button" data-dni="1" aria-pressed="false">Dziś</button>
+              <button class="btn glKalZakresBtn" type="button" data-dni="7" aria-pressed="true">Tydzień</button>
+              <button class="btn glKalZakresBtn" type="button" data-dni="14" aria-pressed="false">2 tygodnie</button>
+              <button class="btn glKalZakresBtn" type="button" data-dni="30" aria-pressed="false">Miesiąc</button>
+            </div>
+            <button id="glKalNowy" class="btn" type="button">+ Wydarzenie</button>
+          </div>
+          <div id="glKalendarz"></div>
+        </section>
+
+        <section class="glBlok" data-blok="trening" data-nazwa="Trening">
+          <h3 class="glBlokTytul">Trening</h3>
+          <div id="glTrening"></div>
+        </section>
+      </div>
+
+      <!-- okienko szybkiego dodawania (zadanie / notatka / link) -->
+      <dialog id="glOkno" aria-labelledby="glOknoTytul">
+        <div id="glOknoZawartosc">
+          <h3 id="glOknoTytul">Nowe zadanie</h3>
+          <div class="glFormularz" data-rodzaj="zadanie">
+            <label>Tytuł <input id="glZadTytul" type="text" maxlength="200"></label>
+            <label>Termin <input id="glZadTermin" type="date"></label>
+            <label>Opis <textarea id="glZadOpis" rows="3"></textarea></label>
+          </div>
+          <div class="glFormularz" data-rodzaj="notatka" hidden>
+            <label>Tytuł <input id="glNotTytul" type="text" maxlength="200"></label>
+            <label>Treść <textarea id="glNotTresc" rows="5"></textarea></label>
+          </div>
+          <div class="glFormularz" data-rodzaj="link" hidden>
+            <label>Adres <input id="glLinkUrl" type="text" placeholder="np. youtube.com"></label>
+            <label>Nazwa (opcjonalnie) <input id="glLinkNazwa" type="text" maxlength="100"></label>
+          </div>
+          <p id="glOknoBlad" hidden></p>
+          <p class="glOknoPrzyciski">
+            <button id="glAnuluj" class="btn" type="button">Anuluj</button>
+            <button id="glZapisz" class="btn" type="button">Dodaj</button>
+          </p>
+        </div>
+      </dialog>
+    </div>
+
+    <!-- ===================== KALENDARZ ===================== -->
+    <!-- obsługa w js/kalendarz.js, baza: sql/kalendarz.sql; widok (miesiac | tydzien | lista | obok) pamięta przeglądarka -->
+    <div id="kalendarz" hidden>
+      <div id="kalPasek">
+        <h2 id="kalNaglowek">Kalendarz</h2>
+        <div id="kalNawigacja">
+          <button id="kalPoprzedni" class="btn" type="button" aria-label="Poprzedni okres">◀</button>
+          <button id="kalDzis" class="btn" type="button">Dziś</button>
+          <button id="kalNastepny" class="btn" type="button" aria-label="Następny okres">▶</button>
+          <span id="kalTytul" aria-live="polite"></span>
+        </div>
+        <div id="kalPrawa">
+          <button id="kalNowyBtn" class="btn" type="button">+ Wydarzenie</button>
+          <button id="kalOdswiez" class="btn" type="button">Odśwież</button>
+          <div id="kalWidok">
+            <button id="kalWidokBtn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false"
+                    aria-controls="kalWidokMenu"><span id="kalWidokIkona" aria-hidden="true">▦</span> Widok ▾</button>
+            <div id="kalWidokMenu" role="menu" aria-label="Wygląd kalendarza" hidden>
+              <button class="btn kalWidokOpcja" type="button" role="menuitemradio" data-widok="miesiac"><span class="kalWidokZnak" aria-hidden="true">▦</span> Miesiąc<span class="kalWidokWybrany" aria-hidden="true"></span></button>
+              <button class="btn kalWidokOpcja" type="button" role="menuitemradio" data-widok="tydzien"><span class="kalWidokZnak" aria-hidden="true">▥</span> Tydzień<span class="kalWidokWybrany" aria-hidden="true"></span></button>
+              <button class="btn kalWidokOpcja" type="button" role="menuitemradio" data-widok="lista"><span class="kalWidokZnak" aria-hidden="true">☰</span> Lista<span class="kalWidokWybrany" aria-hidden="true"></span></button>
+              <button class="btn kalWidokOpcja" type="button" role="menuitemradio" data-widok="obok"><span class="kalWidokZnak" aria-hidden="true">◧</span> Miesiąc + lista<span class="kalWidokWybrany" aria-hidden="true"></span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- filtry kategorii (przyciski dokleja kalendarz.js) i przełącznik terminów zadań -->
+      <div id="kalFiltry">
+        <div id="kalKategorie" role="group" aria-label="Kategoria"></div>
+        <label id="kalZadaniaPrzelacznik"><input id="kalPokazZadania" type="checkbox" checked> Terminy zadań</label>
+      </div>
+      <p id="kalBlad" hidden></p>
+      <div id="kalTresc" data-widok="miesiac"></div>
+    </div>
+
+    <!-- przypomnienia z kalendarza (widoczne w każdej sekcji, nie jest sekcją) -->
+    <div id="kalPowiadomienie" role="status" aria-live="polite" hidden></div>
+
+    <!-- okienko wydarzenia: podgląd albo formularz; poza sekcją, bo otwiera się też ze strony głównej i z przypomnień -->
+    <dialog id="kalOkno" aria-labelledby="kalOknoTytul">
+      <div id="kalOknoGora">
+        <span id="kalOknoKolor" aria-hidden="true"></span>
+        <h3 id="kalOknoTytul"></h3>
+        <button id="kalOknoZamknij" class="btn" type="button" aria-label="Zamknij">✕</button>
+      </div>
+
+      <div id="kalOknoWidok">
+        <div id="kalProsba" hidden></div>
+        <dl id="kalSzczegoly"></dl>
+        <div id="kalOsoby">
+          <h4 class="kalOsobyTytul">Osoby</h4>
+          <ul id="kalOsobyLista"></ul>
+          <div id="kalDodajOsobe" hidden>
+            <input id="kalOsobaNazwa" type="text" placeholder="Nazwa użytkownika" autocomplete="off">
+            <label><input id="kalOsobaEdycja" type="checkbox"> może edytować</label>
+            <label id="kalOsobaZapraszanieL"><input id="kalOsobaZapraszanie" type="checkbox"> może zapraszać</label>
+            <button id="kalOsobaDodaj" class="btn" type="button">Dodaj osobę</button>
+          </div>
+        </div>
+        <p id="kalOknoInfo" aria-live="polite"></p>
+        <div id="kalOknoPrzyciski"></div>
+      </div>
+
+      <div id="kalOknoEdycja" hidden>
+        <label class="kalPole">Tytuł <input id="kalEdTytul" type="text" maxlength="200"></label>
+        <div class="kalWiersz">
+          <label class="kalPole">Data <input id="kalEdData" type="date"></label>
+          <label class="kalPole kalPoleCheck"><input id="kalEdCalyDzien" type="checkbox"> cały dzień</label>
+        </div>
+        <div class="kalWiersz" id="kalEdGodziny">
+          <label class="kalPole">Od <input id="kalEdOd" type="time"></label>
+          <label class="kalPole">Do <input id="kalEdDo" type="time"></label>
+        </div>
+        <label class="kalPole">Miejsce <input id="kalEdMiejsce" type="text" maxlength="200" placeholder="np. siłownia, ul. Długa 5"></label>
+        <div class="kalWiersz">
+          <label class="kalPole">Kategoria <input id="kalEdKategoria" type="text" maxlength="30" list="kalKategorieLista" placeholder="np. sport"></label>
+          <datalist id="kalKategorieLista"></datalist>
+        </div>
+        <div class="kalPole">Kolor
+          <div id="kalEdKolory" role="radiogroup" aria-label="Kolor wydarzenia"></div>
+        </div>
+        <div class="kalWiersz">
+          <label class="kalPole">Powtarzanie
+            <select id="kalEdPowtarzanie">
+              <option value="brak">nie powtarzaj</option>
+              <option value="dzien">co dzień</option>
+              <option value="tydzien">co tydzień</option>
+              <option value="miesiac">co miesiąc</option>
+              <option value="rok">co rok</option>
+            </select>
+          </label>
+          <label class="kalPole" id="kalEdPowtarzanieDoL">do dnia (opcjonalnie) <input id="kalEdPowtarzanieDo" type="date"></label>
+        </div>
+        <label class="kalPole">Przypomnienie
+          <select id="kalEdPrzypomnienie">
+            <option value="">bez przypomnienia</option>
+            <option value="0">w chwili rozpoczęcia</option>
+            <option value="5">5 min wcześniej</option>
+            <option value="15">15 min wcześniej</option>
+            <option value="30">30 min wcześniej</option>
+            <option value="60">1 godz. wcześniej</option>
+            <option value="1440">1 dzień wcześniej</option>
+          </select>
+        </label>
+        <p class="kalPomoc">Przypomnienie pojawia się, gdy Zenith jest otwarty w przeglądarce (dla wydarzeń całodniowych liczone od 9:00).</p>
+        <label class="kalPole">Opis <textarea id="kalEdOpis" rows="3"></textarea></label>
+        <p id="kalEdBlad" hidden></p>
+        <p class="kalOknoPrzyciskiEd">
+          <button id="kalEdAnuluj" class="btn" type="button">Anuluj</button>
+          <button id="kalEdZapisz" class="btn" type="button">Zapisz</button>
+        </p>
+      </div>
+    </dialog>
+
     <!-- ===================== ZADANIA ===================== -->
-    <div id="zadania">
+    <div id="zadania" hidden>
 
       <!-- lista zadań -->
       <div id="zadaniaLista">
@@ -720,7 +943,7 @@
           <input id="adPin" type="password" inputmode="numeric" autocomplete="off" aria-label="PIN" hidden>
         </div>
       </div>
-      <p id="adSkroty">Enter: wykonaj · Shift+Enter: nowa linia · ↑/↓: historia poleceń · Ctrl+L: wyczyść · \? pomoc</p>
+      <p id="adSkroty">Enter: wykonaj · Shift+Enter: nowa linia · ↑/↓ albo !n: historia poleceń · Esc: wyczyść pole · Ctrl+L: wyczyść ekran · /? pomoc</p>
 
       <div id="adEdytor" hidden>
         <h3>Edytor tabel</h3>
@@ -757,6 +980,7 @@
         </div>
         <div id="chPrawa">
           <button id="chNowyBtn" class="btn" type="button" hidden>+ Nowy wpis</button>
+          <button id="chUsunieteBtn" class="btn" type="button" aria-pressed="false" hidden>Usunięte (0)</button>
           <button id="chOdswiez" class="btn" type="button">Odśwież</button>
           <div id="chWidok">
             <button id="chWidokBtn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false"
@@ -824,6 +1048,8 @@
   <script src="js/admin.js"></script>
   <script src="js/zasoby.js"></script> <!-- przed menu.js: dopisuje pozycję do menu -->
   <script src="js/changelog.js"></script>
+  <script src="js/glowna.js"></script>
+  <script src="js/kalendarz.js"></script>
   <script src="js/menu.js"></script>
   <script src="js/app.js"></script> <!-- app.js zawsze ostatni -->
 </body>

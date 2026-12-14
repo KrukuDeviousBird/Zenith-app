@@ -350,3 +350,36 @@
     #adTerminal.adZablokowana.adGlitchMocny #adWyjscie,
     #adTerminal.adZablokowana.adGlitchMocny #adLinia { animation: none; }
 }
+
+/* /color (admin.js: adPolKolor): kolory wybrane jak COLOR w cmd, z JS jako --ad-tlo i --ad-tekst.
+   Cały tekst konsoli ma jeden kolor (jak w cmd); czerwone sygnały blokady i mrugania mają pierwszeństwo. */
+#adTerminal.adKolor:not(.adZablokowana) {
+    background-color: var(--ad-tlo);
+    color: var(--ad-tekst);
+    scrollbar-color: var(--ad-tekst) var(--ad-tlo);
+}
+
+#adTerminal.adKolor:not(.adZablokowana) .adWiersz,
+#adTerminal.adKolor:not(.adZablokowana) #adLinia:not(.adOstatnie) #adZacheta,
+#adTerminal.adKolor:not(.adZablokowana) #adLinia:not(.adOstatnie) #adWejscie,
+#adTerminal.adKolor:not(.adZablokowana) #adLinia:not(.adOstatnie) #adPin {
+    color: var(--ad-tekst);
+    caret-color: var(--ad-tekst);
+}
+
+/* próbki kolorów w /color /? */
+.adProbka {
+    display: inline-block;
+    border: 1px solid #767676;
+    line-height: 1;
+}
+
+/* /matrix (admin.js: adPolMatrix): canvas nad oknem terminala; pozycję i rozmiar ustawia JS */
+#admin { position: relative; }
+
+#adMatrix {
+    position: absolute;
+    z-index: 5;
+    border-radius: 8px;   /* jak #adTerminal */
+    cursor: pointer;
+}
