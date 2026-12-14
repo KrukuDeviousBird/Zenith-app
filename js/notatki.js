@@ -1,5 +1,6 @@
 async function wczytajNotatki() {
-  const { data, error } = await db.from('notes').select('*').order('created_at', { ascending: false });
+  // tylko moje: udostępnione mi notatki są w Użytkownicy → Udostępnione
+  const { data, error } = await db.from('notes').select('*').eq('user_id', mojeId).order('created_at', { ascending: false });
   if (error) { alert('Błąd: ' + error.message); return; }
 
   const lista = el('listaNotatek');

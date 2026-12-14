@@ -17,7 +17,7 @@ function usunBtn(tabela, id, odswiez) {
   return b;
 }
 
-// wywołaj po zalogowaniu (w app.js)
+// wywoływane automatycznie po zalogowaniu (obserwator na końcu tego pliku)
 async function wczytajTrening() {
   await wczytajZgode();
   await wczytajPlany();
@@ -47,8 +47,9 @@ function liczbaCwiczen(n) {
 }
 
 async function wczytajPlany() {
+  // tylko moje plany (udostępnione są w Użytkownicy → Udostępnione)
   const { data, error } = await db.from('plany')
-    .select('id, nazwa, plan_cwiczenia(id, nazwa, serie)')
+    .select('id, nazwa, plan_cwiczenia(id, nazwa, serie)').eq('user_id', mojeId)
     .order('nazwa');
   if (error) return alert('Błąd: ' + error.message);
 
@@ -841,7 +842,7 @@ let zgodaNazwa = '';       // nazwa, pod jaką pokazują się jego osiągi
 
 function zaokr(x) { return Math.round(x * 10) / 10; }
 
-// buduje panel zakładki "Nowe osiągi" (przycisk wejścia jest w menu bocznym, w index.html)
+// buduje panel zakładki "Nowe osiągi" (przycisk wejścia jest w menu bocznym, w app.html)
 function zbudujOsiagiUI() {
   const trening = document.getElementById('trening');
   if (!trening || document.getElementById('trOsiagi')) return;
@@ -973,7 +974,7 @@ async function aktualizujOsiagi(trening_id, cwiczenie, rekordy) {
 
 zbudujOsiagiUI();
 
-// ===== dopasowanie układu z index.html (sam HTML zostaje bez zmian) =====
+// ===== dopasowanie układu z app.html (sam HTML zostaje bez zmian) =====
 (function () {
   // przycisk powrotu do treningu obok listy historii
   const wybor = document.getElementById('trWybor');
@@ -996,10 +997,10 @@ zbudujOsiagiUI();
   });
 })();
 
-// przycisk "Usuń trening" jest w index.html, klasa dodawana tutaj
+// przycisk "Usuń trening" jest w app.html, klasa dodawana tutaj
 document.querySelectorAll('button[onclick="usunTrening()"]').forEach(b => b.classList.add('btn-usun'));
 
-// pozostałe przyciski z index.html w sekcji Trening dostają klasę btn
+// pozostałe przyciski z app.html w sekcji Trening dostają klasę btn
 document.querySelectorAll('#trening button:not(.btn-usun)').forEach(b => b.classList.add('btn'));
 
 // ===== automatyczne wczytanie po zalogowaniu =====

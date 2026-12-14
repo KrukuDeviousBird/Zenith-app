@@ -179,5 +179,5 @@ async function wczytajHasla() {
   });
 }
 
-// przyciski z index.html w sekcji Hasła (Odblokuj, Zablokuj sejf, Zapisz) dostają klasę btn
+// przyciski z app.html w sekcji Hasła (Odblokuj, Zablokuj sejf, Zapisz) dostają klasę btn
 document.querySelectorAll('#hasla button:not(.btn-usun)').forEach(b => b.classList.add('btn'));

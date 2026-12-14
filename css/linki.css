@@ -1,0 +1,1005 @@
+/* Linki: tylko mechanika (układ siatki, stały rozmiar ikonek, okienko).
+   Kolory, czcionki i odstępy dopisz sam. Klasy i id: patrz KONTEKST_PROJEKTU.md, sekcja Linki. */
+
+#linki [hidden] { display: none; }
+
+/* siatka kafelków jak ikony na pulpicie */
+#listaLinkow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1em;
+}
+
+.link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 96px;
+}
+
+.linkIkona {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+  text-decoration: none;
+}
+
+/* każda ikonka ma ten sam rozmiar, niezależnie od wgranego obrazka */
+.linkObraz,
+.linkLitera {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.linkLitera {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* długi podpis (np. adres) obcinany wielokropkiem */
+.linkPodpis {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* podgląd ikonki w formularzach i w okienku */
+.linkPodglad {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  vertical-align: middle;
+}
+
+/* okienko: kliknięcie w samo <dialog> (poza zawartością) zamyka je, więc padding jest na zawartości */
+#linkOkno {
+  padding: 0;
+  width: min(420px, 90vw);
+}
+
+#linkOkno > div { padding: 1em; }
+
+.linkOknoGora {
+  display: flex;
+  align-items: center;
+  gap: .5em;
+}
+
+.linkOknoGora h3 {
+  flex: 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+#linkOknoAdres {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+#linkOknoEdycja input[type="text"],
+#linkOknoEdycja textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* panel kategorii z lewej, wyszukiwarka i siatka z prawej */
+#linkUklad {
+  display: flex;
+  align-items: flex-start;
+  gap: 1em;
+}
+
+#linkPanelKategorii {
+  flex: none;
+  position: sticky;
+  top: 8px;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* tabelka z ramek: czcionka o stałej szerokości, białe znaki zachowane, wiersze bez odstępów */
+.linkAscii {
+  font-family: Consolas, "Courier New", monospace;
+  white-space: pre;
+  line-height: 1.17;            /* tyle zajmują znaki ramek: pionowe kreski łączą się bez przerw */
+}
+
+.linkAscii * {
+  font-family: inherit;
+}
+
+#linkListaKategorii {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.linkTabLinia,
+.linkTabNaglowek {
+  display: block;
+}
+
+/* wiersz-przycisk wygląda jak zwykła linia tabelki */
+.linkAscii .linkKategoria {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  height: auto;
+  font-size: inherit;
+  line-height: inherit;
+  white-space: pre;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* znacznik ▸ i wielokropek mogą nie mieć szerokości znaku w czcionce: wymuszone 1 znak */
+.linkTabZnacznik {
+  display: inline-block;
+  width: 1ch;
+  text-align: center;
+}
+
+#linkPrawa {
+  flex: 1;
+  min-width: 0;
+}
+
+#linkSzukaj {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* pasek: wyszukiwarka + przycisk Widok ▾ z rozwijanym menu */
+#linkPasek {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#linkPasek #linkSzukaj {
+  flex: 1;
+  min-width: 0;
+}
+
+#linkWidok {
+  position: relative;
+  flex-shrink: 0;
+}
+
+#linkWidokBtn {
+  white-space: nowrap;
+}
+
+#linkWidokMenu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+}
+
+#linkWidokMenu[hidden] { display: none; }
+
+.linkWidokOpcja {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.linkWidokWybrany {
+  margin-left: auto;
+}
+
+/* ===== widoki listy (#listaLinkow[data-widok]) ===== */
+
+/* poza siatką: podpis bez limitu 96 px, przycisk ⋮ w normalnym układzie (nie w rogu) */
+#listaLinkow:not([data-widok="siatka"]) .linkPodpis {
+  max-width: none;
+  text-align: left;
+}
+
+#listaLinkow:not([data-widok="siatka"]) .linkMenu.btn {
+  position: static;
+  flex-shrink: 0;
+}
+
+.linkAdres,
+.linkTagi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Lista: wiersze jeden pod drugim, ikonka 24 px */
+#listaLinkow[data-widok="lista"] {
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+
+.linkWiersz {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.linkWierszLink {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 24px minmax(80px, 1.2fr) minmax(60px, 1fr) minmax(40px, 1fr);
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+}
+
+.linkWierszLink .linkPodpis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linkWiersz .linkObraz,
+.linkWiersz .linkLitera {
+  width: 24px;
+  height: 24px;
+}
+
+/* Kafelki z opisem: karty ok. 260 px, ikonka 48 px, opis ucięty do 2 linii */
+#listaLinkow[data-widok="kafelki"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+
+.linkKarta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.linkKartaGora {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.linkKartaLink {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+}
+
+.linkKartaTeksty {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.linkKartaTeksty .linkPodpis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linkKarta .linkObraz,
+.linkKarta .linkLitera {
+  width: 48px;
+  height: 48px;
+}
+
+.linkKartaOpis {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* Kompaktowa: kolumny z mini-ikonką 16 px, ⋮ widoczne po najechaniu / fokusie */
+#listaLinkow[data-widok="kompakt"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+}
+
+.linkMini {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.linkMiniLink {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+
+.linkMiniLink .linkPodpis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linkMini .linkObraz,
+.linkMini .linkLitera {
+  width: 16px;
+  height: 16px;
+}
+
+#listaLinkow[data-widok="kompakt"] .linkMenu.btn {
+  visibility: hidden;
+}
+
+.linkMini:hover .linkMenu.btn,
+.linkMini:focus-within .linkMenu.btn {
+  visibility: visible;
+}
+
+/* Tabela: pełna szerokość, długie teksty ucinane, na wąskim ekranie przewijana w poziomie */
+#listaLinkow[data-widok="tabela"] {
+  display: block;
+  overflow-x: auto;
+}
+
+.linkTabela {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  min-width: 560px;
+}
+
+.linkTabela th,
+.linkTabela td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.linkTabela .linkTabIkona { width: 32px; }
+.linkTabela .linkTabAkcje { width: 36px; }
+.linkTabela th[data-kol="dodano"] { width: 90px; }
+
+.linkTabela .linkObraz,
+.linkTabela .linkLitera {
+  width: 20px;
+  height: 20px;
+}
+
+.linkSortuj.btn {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.linkPodpowiedzi,
+#linkOknoKategorie {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* wąski ekran: kategorie jako przewijany pasek nad siatką */
+@media (max-width: 700px) {
+  #linkUklad {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  #linkPanelKategorii {
+    position: static;
+  }
+}
+
+/* =====================================================================
+   WYGLĄD (jak Hasła i Nauka: tło #080A0F, tekst #E5E7EB,
+   akcent #A7A7E1, pola #423B49). Możesz dowolnie zmieniać.
+   ===================================================================== */
+
+#linki {
+    background-color: #080A0F;
+    padding: 8px;
+    color: #E5E7EB;
+}
+
+#linki h2 {
+    margin: 8px 0;
+}
+
+#linki h3 {
+    margin-top: 9px;
+}
+
+/* POLA */
+#linki input[type="text"],
+#linki textarea {
+    background-color: #423B49;
+    border: 1px solid #A7A7E1;
+    border-radius: 3px;
+    color: #E5E7EB;
+}
+
+#linki input[type="text"] {
+    height: 3vh;
+}
+
+#linkUrl {
+    width: 22vw;
+    min-width: 200px;
+}
+
+#linki textarea {
+    padding: 6px;
+    width: 40vw;
+    min-width: 240px;
+    min-height: 5em;
+    resize: vertical;
+}
+
+#linki input::placeholder,
+#linki textarea::placeholder {
+    color: #9A93A3;
+}
+
+#linki input[type="file"] {
+    color: #E5E7EB;
+}
+
+#linki input[type="file"]::file-selector-button {
+    background-color: #423B49;
+    border: 1px solid black;
+    border-radius: 5px;
+    color: white;
+    padding: 4px 10px;
+    margin-right: 8px;
+    cursor: pointer;
+    transition: 0.4s;
+}
+
+#linki input[type="file"]::file-selector-button:hover {
+    background-color: #A7A7E1;
+    color: black;
+}
+
+.linkIkonaWybor {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.linkPodglad {
+    border: 1px solid #A7A7E1;
+    border-radius: 6px;
+    padding: 2px;
+}
+
+/* SIATKA */
+#listaLinkow {
+    gap: 14px;
+    padding: 6px 0;
+}
+
+.linkPusty {
+    opacity: 0.8;
+    font-style: italic;
+}
+
+/* KAFELEK */
+.link {
+    position: relative;
+    padding: 10px 6px 8px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    transition: 0.4s;
+}
+
+/* elementy w kafelku przejmują jego tło (bez ciemnych "łatek" z * w style.css) */
+.link *:not(button) {
+    background-color: transparent;
+}
+
+.link:hover,
+.link:focus-within {
+    background-color: #423B49;
+    border-color: #A7A7E1;
+}
+
+.linkIkona {
+    color: #E5E7EB;
+    gap: 6px;
+    outline: none;
+}
+
+.linkIkona:focus-visible .linkObraz,
+.linkIkona:focus-visible .linkLitera {
+    outline: 2px solid #A7A7E1;
+    outline-offset: 2px;
+}
+
+.linkObraz {
+    border-radius: 12px;
+}
+
+.link .linkLitera {
+    background-color: #423B49;
+    border: 1px solid #A7A7E1;
+    border-radius: 14px;
+    box-sizing: border-box;
+    color: #A7A7E1;
+    font-size: 30px;
+    font-weight: 600;
+}
+
+.link:hover .linkLitera,
+.link:focus-within .linkLitera {
+    background-color: #080A0F;
+}
+
+.linkPodpis {
+    font-size: 0.85em;
+    text-align: center;
+}
+
+.link:hover .linkPodpis {
+    color: #A7A7E1;
+}
+
+/* przycisk ⋮ w prawym górnym rogu kafelka */
+.linkMenu.btn {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    line-height: 20px;
+    font-size: 15px;
+    border-radius: 50%;
+    opacity: 0.55;
+}
+
+.link:hover .linkMenu,
+.linkMenu:focus-visible {
+    opacity: 1;
+}
+
+/* OKIENKO */
+#linkOkno {
+    background-color: #080A0F;
+    color: #E5E7EB;
+    border: 1px solid #A7A7E1;
+    border-radius: 10px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7);
+}
+
+#linkOkno::backdrop {
+    background-color: rgba(0, 0, 0, 0.65);
+}
+
+#linkOkno h3 {
+    color: #A7A7E1;
+}
+
+.linkOknoGora {
+    border-bottom: 1px solid #A7A7E1;
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+}
+
+.linkOknoGora h3 {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+
+#linkOknoZamknij {
+    width: 4vh;
+    min-width: 28px;
+}
+
+#linkOknoAdres {
+    color: #A7A7E1;
+    font-size: 0.9em;
+}
+
+#linkOknoAdres:hover {
+    color: #E5E7EB;
+}
+
+.linkOknoPrzyciski {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* przyciski na dole okienka, pod opisem */
+#linkOknoWidok .linkOknoPrzyciski {
+    margin: 18px 0 0;
+}
+
+#linkOknoOpis {
+    margin-top: 14px;
+    padding: 8px 10px;
+    border-left: 3px solid #A7A7E1;
+    background-color: #423B49;
+    border-radius: 0 5px 5px 0;
+}
+
+#linkOknoEdycja h3 {
+    margin-top: 0;
+}
+
+#linkOknoEdycja textarea {
+    width: 100%;
+    min-width: 0;
+}
+
+/* PANEL KATEGORII: tabelka z ramek (ramki lawendowe, tekst jasny) */
+#linkPanelKategorii {
+    font-size: 14px;
+}
+
+.linkRamka {
+    color: #A7A7E1;
+}
+
+.linkTabTytul {
+    color: #A7A7E1;
+    font-weight: 600;
+}
+
+.linkAscii .linkKategoria.btn {
+    background-color: transparent;
+    color: #E5E7EB;
+    transition: 0.2s;
+}
+
+.linkAscii .linkKategoria * {
+    background-color: transparent;
+}
+
+.linkAscii .linkKategoria.btn:hover {
+    background-color: transparent;
+}
+
+/* podświetlane są tylko komórki, ramki zostają na tle strony */
+.linkAscii .linkKategoria.btn:hover > :not(.linkRamka) {
+    background-color: #423B49;
+    color: white;
+}
+
+.linkAscii .linkKategoria.btn:focus-visible {
+    outline: 1px dashed #A7A7E1;
+    outline-offset: -1px;
+}
+
+/* wybrana kategoria: podświetlony wiersz, ramki w nim ciemne, żeby były widoczne */
+.linkAscii .linkKategoria.btn.aktywna {
+    background-color: transparent;
+    font-weight: 600;
+}
+
+.linkAscii .linkKategoria.btn.aktywna > :not(.linkRamka) {
+    background-color: #A7A7E1;
+    color: black;
+}
+
+.linkKategoria.wszystkie .linkKatNazwa {
+    font-weight: 600;
+}
+
+.linkKategoria.bezKategorii .linkKatNazwa {
+    font-style: italic;
+}
+
+.linkKategoria.pusta:not(.aktywna) .linkKatNazwa,
+.linkKategoria.pusta:not(.aktywna) .linkKatLicznik {
+    opacity: 0.45;
+}
+
+.linkKatLicznik {
+    color: #A7A7E1;
+}
+
+.linkKategoria.aktywna .linkKatLicznik {
+    color: black;
+}
+
+/* WYSZUKIWARKA */
+#linki input[type="search"] {
+    background-color: #423B49;
+    border: 1px solid #A7A7E1;
+    border-radius: 5px;
+    color: #E5E7EB;
+    height: 4vh;
+    padding: 0 10px;
+}
+
+#linkWynikInfo {
+    margin: 6px 0 0;
+    min-height: 1.2em;
+    font-size: 0.85em;
+    opacity: 0.8;
+}
+
+/* KATEGORIE W FORMULARZACH I OKIENKU */
+.linkKatPodpowiedz.btn,
+.linkKat.btn {
+    height: auto;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 0.85em;
+}
+
+.linkKatPodpowiedz.btn {
+    border: 1px dashed #A7A7E1;
+    background-color: transparent;
+    color: #A7A7E1;
+}
+
+.linkKatPodpowiedz.btn:hover {
+    background-color: #A7A7E1;
+    color: black;
+}
+
+.linkKat.btn {
+    border: 1px solid #A7A7E1;
+    color: #A7A7E1;
+}
+
+.linkKat.btn:hover {
+    color: black;
+}
+
+#linkOknoKategorie {
+    margin: 10px 0 0;
+}
+
+#linkKat {
+    width: 40vw;
+    min-width: 240px;
+}
+
+
+/* pasek przewijania kategorii na wąskim ekranie */
+#linkPanelKategorii {
+    scrollbar-width: thin;
+    scrollbar-color: #A7A7E1 transparent;
+}
+
+/* =====================================================================
+   WYGLĄD WIDOKÓW (przycisk Widok ▾): te same kolory co reszta Linków.
+   Możesz dowolnie zmieniać.
+   ===================================================================== */
+
+/* przycisk i menu */
+#linkWidokBtn.btn {
+    padding: 0 12px;
+}
+
+#linkWidokMenu {
+    background-color: #080A0F;
+    border: 1px solid #A7A7E1;
+    border-radius: 8px;
+    padding: 4px;
+    gap: 2px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+}
+
+.linkWidokOpcja.btn {
+    border-color: transparent;
+    padding: 0 10px;
+}
+
+.linkWidokOpcja.btn.aktywna {
+    color: #A7A7E1;
+}
+
+.linkWidokOpcja.btn:hover,
+.linkWidokOpcja.btn:focus-visible {
+    background-color: #A7A7E1;
+    color: black;
+    outline: none;
+}
+
+.linkWidokOpcja *,
+#linkWidokBtn * {
+    background-color: transparent;
+}
+
+/* wspólne: elementy w wierszach/kartach bez ciemnych "łatek" z * w style.css */
+.linkWiersz *:not(button),
+.linkKarta *:not(button),
+.linkMini *:not(button),
+.linkTabela *:not(button) {
+    background-color: transparent;
+}
+
+.linkWierszLink,
+.linkKartaLink,
+.linkMiniLink,
+.linkTabNazwa {
+    color: #E5E7EB;
+}
+
+.linkAdres {
+    color: #9CA3AF;
+    font-size: 0.85em;
+}
+
+.linkTagi {
+    color: #A7A7E1;
+    font-size: 0.85em;
+}
+
+/* litera zamiast ikonki w mniejszych rozmiarach */
+.linkWiersz .linkLitera,
+.linkKarta .linkLitera,
+.linkMini .linkLitera,
+.linkTabela .linkLitera {
+    background-color: #423B49;
+    border: 1px solid #A7A7E1;
+    box-sizing: border-box;
+    color: #A7A7E1;
+    font-weight: 600;
+}
+
+.linkWiersz .linkLitera { border-radius: 6px; font-size: 13px; }
+.linkKarta .linkLitera { border-radius: 11px; font-size: 22px; }
+.linkMini .linkLitera { border-radius: 4px; font-size: 10px; }
+.linkTabela .linkLitera { border-radius: 5px; font-size: 11px; }
+
+.linkWiersz .linkObraz { border-radius: 5px; }
+.linkKarta .linkObraz { border-radius: 10px; }
+.linkMini .linkObraz { border-radius: 3px; }
+.linkTabela .linkObraz { border-radius: 4px; }
+
+/* Lista */
+#listaLinkow[data-widok="lista"] {
+    gap: 2px;
+}
+
+.linkWiersz {
+    padding: 6px 8px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    transition: 0.3s;
+}
+
+.linkWiersz:hover,
+.linkWiersz:focus-within,
+.linkKarta:hover,
+.linkKarta:focus-within,
+.linkMini:hover,
+.linkMini:focus-within {
+    background-color: #423B49;
+    border-color: #A7A7E1;
+}
+
+.linkWiersz:hover .linkPodpis,
+.linkKarta:hover .linkPodpis,
+.linkMini:hover .linkPodpis {
+    color: #A7A7E1;
+}
+
+.linkWierszLink:focus-visible,
+.linkKartaLink:focus-visible,
+.linkMiniLink:focus-visible,
+.linkTabNazwa:focus-visible {
+    outline: 2px solid #A7A7E1;
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+/* Kafelki z opisem */
+#listaLinkow[data-widok="kafelki"] {
+    gap: 12px;
+}
+
+.linkKarta {
+    padding: 12px;
+    border: 1px solid #423B49;
+    border-radius: 10px;
+    transition: 0.3s;
+}
+
+.linkKarta .linkPodpis {
+    font-weight: 600;
+}
+
+.linkKartaOpis {
+    font-size: 0.9em;
+    line-height: 1.35;
+    min-height: 2.7em;
+}
+
+.linkKartaOpis.pusty {
+    opacity: 0.5;
+    font-style: italic;
+}
+
+/* Kompaktowa */
+#listaLinkow[data-widok="kompakt"] {
+    gap: 2px 10px;
+}
+
+.linkMini {
+    padding: 3px 4px 3px 6px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    transition: 0.2s;
+}
+
+.linkMini .linkPodpis {
+    font-size: 0.9em;
+}
+
+/* Tabela */
+.linkTabela th,
+.linkTabela td {
+    padding: 6px 8px;
+    border-bottom: 1px solid #423B49;
+}
+
+.linkTabela thead th {
+    border-bottom: 2px solid #A7A7E1;
+}
+
+.linkSortuj.btn {
+    background-color: transparent;
+    height: auto;
+    border: none;
+    padding: 0;
+    color: #A7A7E1;
+    font: inherit;
+    font-weight: 600;
+}
+
+.linkSortuj.btn:hover,
+.linkSortuj.btn:focus-visible {
+    color: #E5E7EB;
+    outline: none;
+    text-decoration: underline;
+}
+
+.linkTabela tbody tr {
+    transition: 0.2s;
+}
+
+.linkTabela tbody tr:hover {
+    background-color: #423B49;
+}
+
+.linkTabNazwa {
+    text-decoration: none;
+}
+
+.linkTabNazwa:hover {
+    color: #A7A7E1;
+    text-decoration: underline;
+}
+
+.linkData {
+    font-size: 0.85em;
+    color: #9CA3AF;
+}

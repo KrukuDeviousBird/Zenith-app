@@ -1,0 +1,692 @@
+/* NAUKA
+   Część 1: mechanika (układ, ukrywanie, zasłona, pełny ekran, druk).
+   Część 2 (na końcu pliku): wygląd w stylu reszty aplikacji, możesz go dowolnie zmieniać.
+   Lista wszystkich klas: KONTEKST_PROJEKTU.md (3.5). */
+
+/* ----- zwijane wiersze: talia, przedmiot, ściąga ----- */
+.taliaWiersz,
+.przWiersz,
+.sciagaWiersz {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+}
+
+.taliaAkcje {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+}
+
+.przEgzamin,
+.sciagaData {
+    margin-left: auto;
+}
+
+.taliaSzczegoly[hidden],
+.przSzczegoly[hidden] {
+    display: none;
+}
+
+.fiszkaWiersz {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.fiszkaTermin {
+    margin-left: auto;
+}
+
+/* ----- powtórka ----- */
+#powOceny {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+#powOceny[hidden],
+#powPokazP[hidden],
+#powTyl[hidden] {
+    display: none;
+}
+
+.powOpcja {
+    display: block;
+    width: 100%;
+    text-align: left;
+    margin-bottom: 6px;
+}
+
+/* ----- ściągi ----- */
+#scSymbole {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 6px;
+}
+
+#scEdTresc {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.sciagaTabela {
+    border-collapse: collapse;
+}
+
+/* tryb zasłony: zakryte fragmenty rozmyte, kliknięcie je odsłania */
+.zaslonieta .sciagaUkryte:not(.odkryte) {
+    filter: blur(5px);
+    cursor: pointer;
+    user-select: none;
+}
+
+/* pełny ekran ściągi */
+#scWidok:fullscreen {
+    overflow: auto;
+    box-sizing: border-box;
+    padding: 24px;
+    font-size: 1.4em;
+}
+
+/* ----- statystyki ----- */
+.nsWykres {
+    position: relative;
+    max-width: 800px;
+}
+
+/* ----- druk ściągi: tylko treść, 3 kolumny, drobna czcionka, czarne na białym ----- */
+@media print {
+    body.drukSciagi #aplikacja > :not(#nauka),
+    body.drukSciagi #nauka > :not(#naSciagi),
+    body.drukSciagi #naSciagi > :not(#scWidok),
+    body.drukSciagi #scWidok > :not(#scDoDruku) {
+        display: none !important;
+    }
+
+    body.drukSciagi #scDoDruku {
+        column-count: 3;
+        column-gap: 14px;
+        font-size: 8.5pt;
+    }
+
+    body.drukSciagi,
+    body.drukSciagi #scDoDruku,
+    body.drukSciagi #scDoDruku * {
+        background: #fff !important;
+        color: #000 !important;
+        filter: none !important;
+    }
+
+    body.drukSciagi #scTytul,
+    body.drukSciagi #scMeta {
+        column-span: all;
+    }
+
+    body.drukSciagi .sciagaPara,
+    body.drukSciagi .sciagaLista li,
+    body.drukSciagi .sciagaTabela tr {
+        break-inside: avoid;
+    }
+
+    body.drukSciagi .sciagaNaglowek {
+        list-style: none;
+        font-weight: bold;
+    }
+
+    body.drukSciagi .sciagaNaglowek::-webkit-details-marker {
+        display: none;
+    }
+}
+
+/* =====================================================================
+   WYGLĄD (jak Trening i Zadania: tło #080A0F, tekst #E5E7EB,
+   akcent #A7A7E1, pola #423B49, zieleń #45FD3E z kropek treningu)
+   ===================================================================== */
+
+/* NAUKA NAVBAR (jak #trNav) */
+#naNav {
+    background-color: #080A0F;
+    padding: 8px;
+    color: #E5E7EB;
+    border-bottom: 4px solid #A7A7E1;
+    margin: 0;
+}
+
+#naNav h2 {
+    margin: 8px;
+}
+
+/* ZAKŁADKI */
+#naTalie,
+#naPowtorka,
+#naSciagi,
+#naSesje,
+#naStaty,
+#naPrzedmioty {
+    background-color: #080A0F;
+    padding: 8px;
+    color: #E5E7EB;
+}
+
+#nauka h3 {
+    margin-top: 9px;
+}
+
+#nauka h4 {
+    color: #A7A7E1;
+    margin: 12px 0 6px;
+}
+
+/* POLA */
+#nauka input,
+#nauka select,
+#nauka textarea {
+    background-color: #423B49;
+    border: 1px solid #A7A7E1;
+    border-radius: 3px;
+    color: #E5E7EB;
+}
+
+#nauka input[type="text"],
+#nauka input[type="number"],
+#nauka input[type="date"],
+#nauka input[type="url"],
+#nauka input[type="search"],
+#nauka select {
+    height: 3vh;
+}
+
+#nauka textarea {
+    padding: 6px;
+}
+
+#nauka input[type="checkbox"] {
+    accent-color: #A7A7E1;
+}
+
+#nauka input:disabled,
+#nauka select:disabled {
+    opacity: 0.6;
+}
+
+#seRMinuty,
+#nsCelGodziny,
+#nsCelPowtorki {
+    width: 8vh;
+}
+
+#taliaNazwa,
+#przNazwa,
+#scSzukaj,
+#scEdTytul,
+#seStOpis {
+    width: 22vw;
+}
+
+/* PRZYCISKI (wygląd .btn i .btn-usun jest w trening.css) */
+#nauka .btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+#nauka .btn:disabled:hover {
+    background-color: #423B49;
+    color: white;
+}
+
+/* PASKI POSTĘPU */
+#nauka progress {
+    appearance: none;
+    -webkit-appearance: none;
+    height: 8px;
+    border: 0;
+    border-radius: 4px;
+    background-color: #423B49;
+    vertical-align: middle;
+}
+
+#nauka progress::-webkit-progress-bar {
+    background-color: #423B49;
+    border-radius: 4px;
+}
+
+#nauka progress::-webkit-progress-value {
+    background-color: #A7A7E1;
+    border-radius: 4px;
+}
+
+#nauka progress::-moz-progress-bar {
+    background-color: #A7A7E1;
+    border-radius: 4px;
+}
+
+/* ZWIJANE WIERSZE: talia, przedmiot, ściąga */
+.talia,
+.przedmiot {
+    margin-bottom: 8px;
+}
+
+.taliaWiersz,
+.przWiersz,
+.sciagaWiersz {
+    padding: 8px 10px;
+    border: 1px solid #A7A7E1;
+    border-radius: 5px;
+    transition: 0.4s;
+}
+
+.sciagaWiersz {
+    margin-bottom: 8px;
+}
+
+/* elementy w wierszu przejmują tło wiersza (bez ciemnych "łatek" z * w style.css) */
+.taliaWiersz *:not(button),
+.przWiersz *:not(button):not(progress),
+.sciagaWiersz * {
+    background-color: transparent;
+}
+
+.taliaWiersz:hover,
+.przWiersz:hover,
+.sciagaWiersz:hover {
+    background-color: #423B49;
+}
+
+.taliaWiersz:focus-visible,
+.przWiersz:focus-visible,
+.sciagaWiersz:focus-visible {
+    outline: 2px solid #A7A7E1;
+    outline-offset: 2px;
+}
+
+.taliaNazwa,
+.przNazwa,
+.sciagaTytul {
+    color: #A7A7E1;
+    font-weight: 600;
+}
+
+.taliaPrzedmiot,
+.taliaLicznik,
+.taliaStan,
+.przPostep,
+.przEgzamin,
+.sciagaPrzedmiot,
+.sciagaData {
+    font-size: 0.85em;
+    opacity: 0.8;
+}
+
+.sciagaTagi {
+    font-size: 0.85em;
+    color: #A7A7E1;
+}
+
+.przPasek {
+    width: 120px;
+}
+
+.taliaSzczegoly,
+.przSzczegoly {
+    padding: 8px 8px 8px 28px;
+}
+
+/* TALIE I FISZKI */
+.stanOpanowane {
+    color: #45FD3E;
+}
+
+.stanWNauce {
+    color: #A7A7E1;
+}
+
+.stanNowe {
+    opacity: 0.7;
+}
+
+.fiszkaWiersz {
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(167, 167, 225, 0.25);
+}
+
+.fiszkaPrzod {
+    font-weight: 600;
+}
+
+.fiszkaTermin,
+.taliaPusta,
+.importPomoc {
+    font-size: 0.85em;
+    opacity: 0.7;
+}
+
+.fiszkiEdycja li {
+    margin-bottom: 6px;
+}
+
+.importFiszek summary,
+#scPomoc summary {
+    color: #A7A7E1;
+    cursor: pointer;
+    margin: 8px 0;
+}
+
+.importTekst {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* POWTÓRKA */
+#powInfo {
+    color: #A7A7E1;
+}
+
+#powSkroty,
+#powPostep {
+    font-size: 0.85em;
+    opacity: 0.7;
+}
+
+#powKarta {
+    max-width: 700px;
+    margin: 8px 0;
+    padding: 16px;
+    border: 1px solid #A7A7E1;
+    border-radius: 5px;
+}
+
+#powPrzod {
+    font-size: 1.6em;
+    font-weight: 600;
+    color: #A7A7E1;
+    margin-bottom: 12px;
+}
+
+#powTyl {
+    font-size: 1.3em;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #A7A7E1;
+}
+
+#powWynik {
+    font-weight: 600;
+    margin-bottom: 0;
+}
+
+#powWynik.poprawna {
+    color: #45FD3E;
+}
+
+#powWynik.bledna {
+    color: red;
+}
+
+#powWpis {
+    width: 60%;
+}
+
+#nauka .powOpcja {
+    height: auto;
+    min-height: 4vh;
+    max-width: 700px;
+    padding: 6px 10px;
+}
+
+#nauka .powOpcja.poprawna,
+#nauka .powOpcja.poprawna:hover {
+    background-color: #45FD3E;
+    color: black;
+    opacity: 1;
+}
+
+#nauka .powOpcja.bledna,
+#nauka .powOpcja.bledna:hover {
+    background-color: red;
+    color: black;
+    opacity: 1;
+}
+
+.powOcena[data-ocena="1"]:hover {
+    background-color: red;
+    color: black;
+}
+
+#powPodsumowanie {
+    font-size: 1.1em;
+    color: #A7A7E1;
+}
+
+/* ŚCIĄGI */
+#scNaFiszkiPanel,
+#scPodglad {
+    padding: 8px;
+    border: 1px dashed #A7A7E1;
+    border-radius: 5px;
+}
+
+#scDoDruku {
+    padding: 4px 16px 12px;
+    border: 1px solid #A7A7E1;
+    border-radius: 5px;
+}
+
+#scTytul {
+    color: #A7A7E1;
+}
+
+#scMeta {
+    font-size: 0.85em;
+    opacity: 0.7;
+}
+
+.sciagaSekcja {
+    margin-bottom: 10px;
+}
+
+.sciagaNaglowek {
+    font-size: 1.15em;
+    font-weight: 600;
+    color: #A7A7E1;
+    cursor: pointer;
+    padding: 4px 0;
+    margin-bottom: 6px;
+    border-bottom: 1px solid rgba(167, 167, 225, 0.4);
+}
+
+.sciagaPodtytul {
+    font-weight: 600;
+    margin: 8px 0 4px;
+}
+
+.sciagaLista {
+    margin: 4px 0;
+}
+
+.sciagaLinia {
+    margin: 3px 0;
+}
+
+.sciagaPojecie {
+    font-weight: 600;
+    color: #A7A7E1;
+}
+
+.sciagaSep {
+    opacity: 0.6;
+}
+
+.sciagaWzor,
+#scPomoc code {
+    font-family: monospace;
+    background-color: #423B49;
+    padding: 1px 5px;
+    border-radius: 3px;
+}
+
+.sciagaTabela {
+    margin: 6px 0;
+}
+
+.sciagaTabela th,
+.sciagaTabela td {
+    border: 1px solid #A7A7E1;
+    padding: 3px 8px;
+    text-align: left;
+}
+
+.sciagaTabela th {
+    color: #A7A7E1;
+}
+
+#scPomoc {
+    font-size: 0.9em;
+}
+
+#nauka .scSymbol {
+    min-width: 4vh;
+}
+
+#scEdTresc {
+    min-height: 40vh;
+}
+
+/* SESJE NAUKI */
+#seCzas {
+    font-size: 3em;
+    font-weight: 600;
+    color: #A7A7E1;
+    margin: 8px 0;
+    font-variant-numeric: tabular-nums;
+}
+
+#seFaza {
+    opacity: 0.8;
+    margin-bottom: 0;
+}
+
+#seSygnal {
+    color: #45FD3E;
+    font-weight: 600;
+}
+
+#seDzis {
+    color: #A7A7E1;
+    font-weight: 600;
+}
+
+#listaSesji {
+    list-style: none;
+    padding-left: 0;
+}
+
+.sesja,
+.sesjaPusta {
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(167, 167, 225, 0.25);
+}
+
+.sesjaData {
+    opacity: 0.7;
+}
+
+.sesjaPrzedmiot {
+    color: #A7A7E1;
+}
+
+.sesjaCzas {
+    font-weight: 600;
+}
+
+.sesjaOpis {
+    font-style: italic;
+    opacity: 0.8;
+}
+
+/* STATYSTYKI */
+#nsPodsumowanie {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.nsKafel {
+    flex: 1 1 200px;
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid #A7A7E1;
+    border-radius: 5px;
+}
+
+.nsKafel b {
+    display: block;
+    margin: 4px 0;
+    font-size: 1.3em;
+    color: #A7A7E1;
+}
+
+.nsKafel progress {
+    width: 100%;
+}
+
+.nsWykres {
+    padding: 8px;
+    border: 1px solid #A7A7E1;
+    border-radius: 3px;
+}
+
+/* wykres kołowy jest kwadratowy, więc węższy */
+.nsWykres:has(#nsWykresPrzedmioty) {
+    max-width: 420px;
+}
+
+/* PRZEDMIOTY I EGZAMINY */
+#listaEgzaminow,
+.przTematy,
+.przEgzaminy {
+    list-style: none;
+    padding-left: 0;
+}
+
+.egzamin,
+.temat {
+    padding: 4px 0;
+}
+
+.egzaminPrzedmiot {
+    color: #A7A7E1;
+    font-weight: 600;
+}
+
+.egzaminData {
+    opacity: 0.8;
+}
+
+.egzaminZa {
+    color: #45FD3E;
+}
+
+.egzaminPusty,
+.przPusty {
+    opacity: 0.7;
+}
+
+.temat.zrobiony .tematNazwa {
+    text-decoration: line-through;
+    opacity: 0.6;
+}
+
+.tematLink,
+.tematLink:visited {
+    color: #A7A7E1;
+}
+
+.przZarzadzanie {
+    margin-top: 12px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(167, 167, 225, 0.4);
+}

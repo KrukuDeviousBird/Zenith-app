@@ -1,19 +1,23 @@
 // Menu boczne: przycisk "Menu" wysuwa panel z lewej strony, w którym wybierasz sekcję.
-// "Trening" rozwija 4 opcje (Plany, Treningi, Statystyki, Nowe osiągi).
-// Wysuwanie robi menu.css (klasa "otwarty"). Wybór sekcji korzysta z istniejącej funkcji pokaz() z app.js,
-// a opcji Treningu z pokazTr() z trening.js.
+// Grupy (.menu-grupa, np. Trening i Nauka) rozwijają listę opcji; wybór opcji pokazuje sekcję
+// i wywołuje jej funkcję przełączającą zakładki (PRZELACZNIKI).
+// Wysuwanie robi menu.css (klasa "otwarty"). Wybór sekcji korzysta z funkcji pokaz() z app.js.
+// Pozycja "Resources" jest dopisywana przez zasoby.js, dlatego zasoby.js musi być wczytany przed tym plikiem.
 (function () {
-  const SEKCJE = ['zadania', 'notatki', 'trening', 'hasla'];
-  const PODSEKCJE = ['trPlany', 'trSesja', 'trStaty', 'trOsiagi'];
+  const SEKCJE = ['zadania', 'notatki', 'trening', 'nauka', 'linki', 'uzytkownicy', 'hasla', 'admin', 'changelog', 'zasoby'];
+  // sekcja z podmenu -> nazwa funkcji, która przełącza jej zakładki
+  const PRZELACZNIKI = { trening: 'pokazTr', nauka: 'pokazNa', linki: 'pokazLi', uzytkownicy: 'pokazUz' };
 
   const przycisk = document.getElementById('menuBtn');
   const panel = document.getElementById('menuPanel');
   const tlo = document.getElementById('menuTlo');
   const zamknijBtn = document.getElementById('menuZamknij');
   const aplikacja = document.getElementById('aplikacja');
-  const grupa = document.getElementById('menuTrening');        // przycisk "Trening" w menu
-  const podlista = document.getElementById('menuTreningPod');  // jego 4 opcje
   if (!przycisk || !panel || !tlo) return;
+
+  const grupy = [...panel.querySelectorAll('.menu-grupa')];
+  const podlistaGrupy = (g) => document.getElementById(g.getAttribute('aria-controls'));
+  const grupaPodpozycji = (b) => grupy.find((g) => podlistaGrupy(g) === b.closest('.menu-podlista'));
 
   const czyOtwarte = () => panel.classList.contains('otwarty');
 
@@ -24,38 +28,39 @@
     });
   }
   const aktualnaSekcja = () => pierwszaWidoczna(SEKCJE);
-  const aktualnaPodsekcja = () => pierwszaWidoczna(PODSEKCJE);
+  const aktualnaPodsekcja = (g) =>
+    pierwszaWidoczna([...podlistaGrupy(g).querySelectorAll('.menu-podpozycja')].map(b => b.dataset.pod));
 
-  // rozwija / zwija listę opcji Treningu
-  function ustawPodlista(rozwinieta) {
-    if (!grupa || !podlista) return;
+  // rozwija / zwija listę opcji grupy
+  function ustawPodlista(g, rozwinieta) {
+    const podlista = podlistaGrupy(g);
+    if (!podlista) return;
     podlista.hidden = !rozwinieta;
-    grupa.setAttribute('aria-expanded', rozwinieta ? 'true' : 'false');
-    const strzalka = grupa.querySelector('.menu-strzalka');
-    if (strzalka) strzalka.textContent = rozwinieta ? '\u25BE' : '\u25B8';
+    g.setAttribute('aria-expanded', rozwinieta ? 'true' : 'false');
+    const strzalka = g.querySelector('.menu-strzalka');
+    if (strzalka) strzalka.textContent = rozwinieta ? '▾' : '▸';
   }
 
-  // zaznacza w panelu bieżącą sekcję i opcję Treningu (klasa "aktywna")
+  function oznacz(b, jest) {
+    b.classList.toggle('aktywna', jest);
+    if (jest) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  }
+
+  // zaznacza w panelu bieżącą sekcję i opcję (klasa "aktywna")
   function zaznaczAktywna() {
     const sekcja = aktualnaSekcja();
-    panel.querySelectorAll('.menu-pozycja').forEach(b => {
-      const jest = b.dataset.sekcja === sekcja;
-      b.classList.toggle('aktywna', jest);
-      if (jest) b.setAttribute('aria-current', 'page');
-      else b.removeAttribute('aria-current');
-    });
-    const pod = sekcja === 'trening' ? aktualnaPodsekcja() : null;
+    panel.querySelectorAll('.menu-pozycja').forEach(b => oznacz(b, b.dataset.sekcja === sekcja));
     panel.querySelectorAll('.menu-podpozycja').forEach(b => {
-      const jest = b.dataset.pod === pod;
-      b.classList.toggle('aktywna', jest);
-      if (jest) b.setAttribute('aria-current', 'page');
-      else b.removeAttribute('aria-current');
+      const g = grupaPodpozycji(b);
+      oznacz(b, !!g && g.dataset.sekcja === sekcja && b.dataset.pod === aktualnaPodsekcja(g));
     });
   }
 
   function otworz() {
     zaznaczAktywna();
-    ustawPodlista(aktualnaSekcja() === 'trening');   // w Treningu od razu widać opcje
+    const sekcja = aktualnaSekcja();
+    grupy.forEach(g => ustawPodlista(g, g.dataset.sekcja === sekcja));   // opcje bieżącej sekcji od razu widać
     panel.classList.add('otwarty');
     tlo.classList.add('otwarty');
     document.body.classList.add('menu-otwarte');
@@ -81,7 +86,7 @@
     if (e.key === 'Escape' && czyOtwarte()) zamknij(true);
   });
 
-  // zwykłe sekcje (Zadania, Notatki, Hasła)
+  // zwykłe sekcje (Zadania, Notatki, Hasła, Resources)
   panel.querySelectorAll('.menu-pozycja:not(.menu-grupa)').forEach(b => {
     b.addEventListener('click', () => {
       pokaz(b.dataset.sekcja);
@@ -89,14 +94,17 @@
     });
   });
 
-  // "Trening" tylko rozwija opcje, sekcja zmienia się po wyborze jednej z nich
-  if (grupa && podlista) {
-    grupa.addEventListener('click', () => ustawPodlista(podlista.hidden));
-  }
+  // grupa tylko rozwija opcje, sekcja zmienia się po wyborze jednej z nich
+  grupy.forEach(g => {
+    g.addEventListener('click', () => ustawPodlista(g, podlistaGrupy(g).hidden));
+  });
   panel.querySelectorAll('.menu-podpozycja').forEach(b => {
     b.addEventListener('click', () => {
-      pokaz('trening');
-      if (typeof pokazTr === 'function') pokazTr(b.dataset.pod);
+      const g = grupaPodpozycji(b);
+      if (!g) return;
+      pokaz(g.dataset.sekcja);
+      const przelacz = window[PRZELACZNIKI[g.dataset.sekcja]];
+      if (typeof przelacz === 'function') przelacz(b.dataset.pod);
       zamknij(true);
     });
   });

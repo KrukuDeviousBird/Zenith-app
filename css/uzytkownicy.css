@@ -1,0 +1,440 @@
+/* Użytkownicy: najpierw mechanika (układ), potem wygląd w kolorach aplikacji (możesz dowolnie zmieniać).
+   Klasy i id: patrz KONTEKST_PROJEKTU.md, sekcja Użytkownicy. */
+
+#uzytkownicy [hidden],
+#kontoZablokowane[hidden] { display: none; }
+
+/* wizytówka: avatar z lewej, dane z prawej */
+.uzWizytowka {
+  display: flex;
+  align-items: flex-start;
+  gap: 1em;
+}
+
+.uzDane { flex: 1; min-width: 0; }
+
+.uzNaglowek {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5em;
+}
+
+.uzNaglowek h3 { margin: 0; }
+
+.uzAvatar,
+.uzAvatarMaly {
+  flex-shrink: 0;
+  object-fit: cover;
+}
+
+.uzAvatar { width: 96px; height: 96px; }
+.uzAvatarMaly { width: 40px; height: 40px; }
+
+.uzLitera {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* kafelki statystyk: siatka, która sama zmienia liczbę kolumn */
+.uzKafelki {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+  margin-top: 1em;
+}
+
+.uzKafelDane { margin: 0; }
+
+.uzKafelWiersz {
+  display: flex;
+  justify-content: space-between;
+  gap: .5em;
+}
+
+.uzKafelWiersz dt,
+.uzKafelWiersz dd { margin: 0; }
+
+.uzKafelWiersz dd { text-align: right; }
+
+/* lista użytkowników: wiersz-przycisk */
+#uzListaOsob {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.uzOsobaWiersz.btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: auto;
+  text-align: left;
+}
+
+.uzOsobaTekst {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.uzOsobaSkrot { flex-basis: 100%; }
+
+.uzAkcje,
+.uzUdWiersz {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.uzUdLista {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.uzUdNazwa { flex: 1; min-width: 120px; }
+
+/* okienko z udostępnioną rzeczą (padding na zawartości: kliknięcie w samo <dialog> = tło) */
+#uzOkno {
+  padding: 0;
+  width: min(560px, 92vw);
+  max-height: 85vh;
+}
+
+#uzOkno > div { padding: 1em; }
+
+.uzOknoGora {
+  display: flex;
+  align-items: center;
+  gap: .5em;
+}
+
+.uzOknoGora h3 { flex: 1; margin: 0; overflow-wrap: anywhere; }
+
+#uzOknoTresc input[type="text"],
+#uzOknoTresc textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.uzUdDziecko {
+  display: flex;
+  gap: 6px;
+}
+
+.uzUdDziecko input[type="number"] { width: 5em; flex: none; }
+
+.uzUdLink { overflow-wrap: anywhere; }
+
+/* =====================================================================
+   WYGLĄD (jak Linki, Hasła i Nauka: tło #080A0F, tekst #E5E7EB,
+   akcent #A7A7E1, pola #423B49). Możesz dowolnie zmieniać.
+   ===================================================================== */
+
+#uzytkownicy,
+#kontoZablokowane {
+    background-color: #080A0F;
+    padding: 8px;
+    color: #E5E7EB;
+}
+
+#uzytkownicy h2 { margin: 8px 0; }
+#uzytkownicy h3 { margin-top: 9px; }
+
+#uzytkownicy h4 {
+    color: #A7A7E1;
+    margin: 12px 0 6px;
+}
+
+#uzBlad {
+    color: #FF6B6B;
+    border-left: 3px solid #FF6B6B;
+    padding: 6px 10px;
+}
+
+/* POLA */
+#uzytkownicy input[type="text"],
+#uzytkownicy input[type="search"],
+#uzytkownicy input[type="number"],
+#uzytkownicy select,
+#uzytkownicy textarea {
+    background-color: #423B49;
+    border: 1px solid #A7A7E1;
+    border-radius: 3px;
+    color: #E5E7EB;
+}
+
+#uzytkownicy input[type="text"],
+#uzytkownicy input[type="number"],
+#uzytkownicy select {
+    height: 3vh;
+}
+
+#uzytkownicy input[type="search"] {
+    width: 100%;
+    box-sizing: border-box;
+    height: 4vh;
+    padding: 0 10px;
+    border-radius: 5px;
+}
+
+#uzOpisPole {
+    width: 40vw;
+    min-width: 240px;
+    min-height: 5em;
+    padding: 6px;
+}
+
+#uzytkownicy input[type="file"] { color: #E5E7EB; }
+
+#uzytkownicy input[type="file"]::file-selector-button {
+    background-color: #423B49;
+    border: 1px solid black;
+    border-radius: 5px;
+    color: white;
+    padding: 4px 10px;
+    margin-right: 8px;
+    cursor: pointer;
+    transition: 0.4s;
+}
+
+#uzytkownicy input[type="file"]::file-selector-button:hover {
+    background-color: #A7A7E1;
+    color: black;
+}
+
+#uzytkownicy .btn:disabled { opacity: 0.5; cursor: default; }
+
+/* WIZYTÓWKA */
+.uzWizytowka {
+    padding: 14px;
+    border: 1px solid #A7A7E1;
+    border-radius: 10px;
+}
+
+.uzWizytowka * { background-color: transparent; }
+
+.uzAvatar,
+.uzAvatarMaly {
+    border-radius: 50%;
+    border: 2px solid #A7A7E1;
+    box-sizing: border-box;
+}
+
+.uzWizytowka .uzLitera,
+.uzOsobaWiersz .uzLitera {
+    background-color: #423B49;
+    color: #A7A7E1;
+    font-weight: 600;
+}
+
+.uzAvatar.uzLitera { font-size: 40px; }
+.uzAvatarMaly.uzLitera { font-size: 18px; }
+
+.uzNazwa { color: #A7A7E1; }
+
+.uzWizytowka h3.uzNazwa {
+    border-bottom: 0;
+    padding-bottom: 0;
+    font-size: 1.4em;
+}
+
+.uzRola,
+.uzZablokowanyZnak,
+.uzTy {
+    font-size: 0.75em;
+    padding: 1px 8px;
+    border-radius: 10px;
+    border: 1px solid #A7A7E1;
+    color: #A7A7E1;
+}
+
+.uzRola-admin {
+    background-color: #A7A7E1;
+    color: black;
+    font-weight: 600;
+}
+
+.uzZablokowanyZnak {
+    border-color: #FF3B30;
+    color: #FF3B30;
+}
+
+.uzTy { border-style: dashed; }
+
+.uzOpis { margin: 8px 0 4px; }
+.uzOpis.pusty { opacity: 0.6; font-style: italic; }
+
+.uzDolaczyl {
+    margin: 0;
+    font-size: 0.85em;
+    opacity: 0.8;
+}
+
+/* KAFELKI */
+.uzKafel {
+    padding: 10px 12px;
+    border: 1px solid #423B49;
+    border-top: 3px solid #A7A7E1;
+    border-radius: 8px;
+}
+
+.uzKafel * { background-color: transparent; }
+
+#uzytkownicy h4.uzKafelTytul { margin: 0 0 8px; }
+
+.uzKafelWiersz { padding: 2px 0; }
+.uzKafelWiersz dt { opacity: 0.8; }
+.uzKafelWiersz dd { font-weight: 600; }
+
+/* PANELE (zaproszenie, udostępnianie, admin) */
+.uzPanel {
+    margin-top: 14px;
+    padding: 6px 12px 10px;
+    border: 1px solid #423B49;
+    border-radius: 8px;
+}
+
+#uzAdmin { border-color: #A7A7E1; }
+
+/* LISTA UŻYTKOWNIKÓW */
+.uzOsobaWiersz.btn {
+    padding: 8px 10px;
+    background-color: transparent;
+    border: 1px solid #423B49;
+    border-radius: 8px;
+}
+
+.uzOsobaWiersz * { background-color: transparent; }
+
+.uzOsobaZnaki { display: inline-flex; gap: 4px; }
+
+.uzOsobaWiersz .uzRola-admin,
+.uzWizytowka .uzRola-admin { background-color: #A7A7E1; }
+
+.uzOsobaWiersz.btn:hover {
+    background-color: #423B49;
+    border-color: #A7A7E1;
+    color: white;
+}
+
+.uzOsobaWiersz.zablokowany { opacity: 0.6; }
+
+.uzOsobaNazwa {
+    color: #A7A7E1;
+    font-weight: 600;
+    font-size: 1.05em;
+}
+
+.uzOsobaSkrot {
+    font-size: 0.8em;
+    opacity: 0.8;
+}
+
+#uzListaInfo {
+    margin: 6px 0;
+    font-size: 0.85em;
+    opacity: 0.8;
+}
+
+.uzPusty {
+    opacity: 0.7;
+    font-style: italic;
+}
+
+/* UDOSTĘPNIENIA */
+.uzUdWiersz {
+    padding: 6px 10px;
+    border: 1px solid #423B49;
+    border-radius: 6px;
+}
+
+.uzUdWiersz * { background-color: transparent; }
+.uzUdWiersz select { background-color: #423B49; }
+
+.uzUdTyp {
+    font-size: 0.75em;
+    padding: 1px 8px;
+    border-radius: 10px;
+    background-color: #423B49 !important;
+    color: #A7A7E1;
+}
+
+.uzUdNazwa { font-weight: 600; }
+.uzUdNazwa.usuniety { opacity: 0.5; font-style: italic; font-weight: normal; }
+
+.uzUdKto,
+.uzUdPrawo {
+    font-size: 0.85em;
+    opacity: 0.8;
+}
+
+/* OKIENKO */
+#uzOkno {
+    background-color: #080A0F;
+    color: #E5E7EB;
+    border: 1px solid #A7A7E1;
+    border-radius: 10px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7);
+}
+
+#uzOkno::backdrop { background-color: rgba(0, 0, 0, 0.65); }
+
+.uzOknoGora {
+    border-bottom: 1px solid #A7A7E1;
+    padding-bottom: 8px;
+}
+
+#uzytkownicy .uzOknoGora h3 {
+    color: #A7A7E1;
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+
+#uzOknoMeta {
+    font-size: 0.85em;
+    opacity: 0.8;
+}
+
+.uzUdLink { color: #A7A7E1; }
+
+.uzUdKategorie { color: #A7A7E1; font-size: 0.85em; }
+
+.uzUdOpis,
+.uzUdNotatka {
+    padding: 8px 10px;
+    border-left: 3px solid #A7A7E1;
+    background-color: #423B49;
+    border-radius: 0 5px 5px 0;
+}
+
+.uzUdOpis *,
+.uzUdNotatka * { background-color: transparent; }
+
+.uzUdFiszki,
+.uzUdCwiczenia { padding-left: 20px; }
+
+.uzUdPrzod { font-weight: 600; }
+.uzUdSep { color: #A7A7E1; }
+
+#uzOknoTresc textarea { min-height: 8em; padding: 6px; }
+
+/* ZABLOKOWANE KONTO */
+#kontoZablokowane {
+    max-width: 480px;
+    margin: 15vh auto;
+    padding: 20px;
+    border: 1px solid #FF3B30;
+    border-radius: 10px;
+}
+
+#kontoZablokowane h2 { color: #FF3B30; }

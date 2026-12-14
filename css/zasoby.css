@@ -1,53 +1,107 @@
-/* Database resources: segmentowe paski zasobów.
-   Tylko podstawowy układ i kolory pasków; resztę wyglądu ustawiasz w swoich stylach. */
+/* Resources: wskaźniki w stylu "dysków" z segmentowym paskiem.
+   Etykieta i procent w jednej linii, pod spodem wąskie kreski.
+   Kreska ma kolor swojej strefy (zielony < 70%, pomarańczowy 70-84%, czerwony >= 85%);
+   zapalone są do bieżącego zużycia, reszta to przyciemniony kolor strefy. */
 
 #zasoby {
-  max-width: 520px;
+    padding: 8px;
+    color: #E5E7EB;
+}
+
+#zasobyLista,
+#zasobyGithub {
+    max-width: 300px;
+    margin: 8px 0 12px;
+}
+
+/* podtytuły grup: Baza danych, GitHub Pages */
+#bazaTytul,
+#githubTytul {
+    margin-bottom: 4px;
+}
+
+#githubRepo,
+#githubWdrozenie {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 12px;
+    margin: 4px 0;
+}
+
+#githubRepo {
+    opacity: 0.7;
+}
+
+#githubWdrozenie[data-stan="success"] {
+    color: #6CF33C;
+}
+
+#githubWdrozenie[data-stan="failure"],
+#githubWdrozenie[data-stan="error"],
+#githubWdrozenie[data-stan="blad"] {
+    color: #FF3B30;
 }
 
 .zasob {
-  margin-bottom: 18px;
+    margin-bottom: 10px;
+}
+
+/* czcionka bezszeryfowa jak na wzorze (style.css ustawia Serif na "*", więc też na dzieciach) */
+.zasob,
+.zasob * {
+    font-family: Arial, Helvetica, sans-serif;
 }
 
 .zasob-gora {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin-bottom: 4px;
-  font-weight: 600;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 3px;
+    font-size: 13px;
 }
 
+.zasob-nazwa {
+    color: #E5E7EB;
+}
+
+.zasob-szczegol {
+    color: #E5E7EB;
+}
+
+/* procent: szary, czerwony i pogrubiony przy krytycznym zużyciu */
 .zasob-proc {
-  font-variant-numeric: tabular-nums;
-  color: var(--zasob-kolor);
+    font-variant-numeric: tabular-nums;
+    color: #7A7F87;
 }
 
-/* pasek z kresek: liczbę kresek ustawia JS (SEGMENTY w zasoby.js) */
+.zasob[data-poziom="krytyczny"] .zasob-proc {
+    color: #FF3B30;
+    font-weight: bold;
+}
+
+/* pasek z kresek: liczbę kresek ustawia JS (ZASOBY_SEGMENTY w zasoby.js) */
 .zasob-pasek {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 2px;
-  height: 10px;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 2px;
+    height: 9px;
 }
 
 .zasob-seg {
-  background: rgba(128, 128, 128, 0.25);
-  border-radius: 1px;
+    background-color: var(--seg-kolor);
+    opacity: 0.22;
 }
 
 .zasob-seg.on {
-  background: var(--zasob-kolor);
+    opacity: 1;
 }
 
-.zasob-opis {
-  margin-top: 4px;
-  font-size: 0.85em;
-  opacity: 0.7;
-}
+.zasob-seg[data-strefa="ok"]          { --seg-kolor: #6CF33C; }
+.zasob-seg[data-strefa="ostrzezenie"] { --seg-kolor: #FFA726; }
+.zasob-seg[data-strefa="krytyczny"]   { --seg-kolor: #FF3B30; }
 
-/* kolory zależne od poziomu zużycia */
-.zasob[data-poziom="ok"]          { --zasob-kolor: #4caf50; }
-.zasob[data-poziom="ostrzezenie"] { --zasob-kolor: #ffa726; }
-.zasob[data-poziom="krytyczny"]   { --zasob-kolor: #ef4444; }
-.zasob[data-poziom="brak"]        { --zasob-kolor: currentColor; opacity: 0.6; }
+#zasobyCzas {
+    font-size: 0.85em;
+    opacity: 0.7;
+}

@@ -1,0 +1,352 @@
+/* Admin: najpierw mechanika (terminal, zachęta, siatka edytora), potem wygląd w kolorach aplikacji
+   (napisany przez Claude, możesz dowolnie zmieniać). Klasy i id: KONTEKST_PROJEKTU.md, sekcja Admin. */
+
+#admin [hidden] { display: none; }
+
+#adPasek {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#adStan { flex: 1; }
+
+/* terminal: jedno okno przewijane, zachęta na końcu historii jak w prawdziwej konsoli */
+#adTerminal {
+  height: 55vh;
+  min-height: 260px;
+  overflow: auto;
+  box-sizing: border-box;
+}
+
+#adTerminal,
+#adTerminal * {
+  font-family: Consolas, "Courier New", monospace;
+}
+
+/* blok jednego wejścia do sekcji; ostatni ma wysokość okna (admin.js), starsze są nad nim */
+.adBlok {
+  box-sizing: border-box;
+  padding-top: 0.6em;
+}
+
+.adWiersz {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* tabelki z wynikami: bez zawijania, terminal przewija się w bok */
+.adWiersz.adTabelaWynik {
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+#adLinia {
+  display: flex;
+  align-items: flex-start;
+  gap: 1ch;
+}
+
+#adZacheta { flex: none; white-space: pre; }
+
+#adWejscie,
+#adPin {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  font-size: inherit;
+  line-height: inherit;
+  background: transparent;
+}
+
+.adMaly { padding: 0 8px; }
+
+/* edytor tabel */
+#adEdPasek {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#adSiatkaPojemnik {
+  max-height: 60vh;
+  overflow: auto;
+}
+
+#adSiatka { border-collapse: collapse; }
+
+#adSiatka th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.adKolNazwa,
+.adKolTyp { display: block; }
+
+.adKomorka {
+  width: 16ch;
+  box-sizing: border-box;
+  font-family: Consolas, "Courier New", monospace;
+}
+
+#adStrony {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* =====================================================================
+   WYGLĄD (jak reszta: tło #080A0F, tekst #E5E7EB, akcent #A7A7E1,
+   pola #423B49; tryb zapisu na czerwono). Możesz dowolnie zmieniać.
+   ===================================================================== */
+
+#admin {
+    background-color: #080A0F;
+    padding: 8px;
+    color: #E5E7EB;
+}
+
+#admin h2 { margin: 8px 0; }
+
+#adPasek {
+    margin-bottom: 8px;
+    font-size: 0.9em;
+}
+
+#adStan { color: #A7A7E1; }
+#admin.odblokowana #adStan { color: #45FD3E; }
+#admin.adZapis #adStan { color: #FF6B6B; }
+
+#adCzas {
+    font-family: Consolas, "Courier New", monospace;
+    opacity: 0.8;
+}
+
+#adTrybBtn[aria-pressed="false"] {
+    background-color: #FF3B30;
+    border-color: #FF3B30;
+    color: white;
+}
+
+/* TERMINAL */
+#adTerminal {
+    background-color: #000;
+    color: #E5E7EB;
+    border: 1px solid #A7A7E1;
+    border-radius: 8px;
+    padding: 0 12px 10px;
+    font-size: 14px;
+    line-height: 1.35;
+    scrollbar-color: #423B49 #000;
+}
+
+#adTerminal * { background-color: transparent; }
+
+#adTerminal.zapis {
+    border-color: #FF3B30;
+    box-shadow: 0 0 0 1px #FF3B30 inset;
+}
+
+.adEcho { color: #A7A7E1; }
+.adOk { color: #45FD3E; }
+.adBlad { color: #E0101E; }
+.adOstrzezenie { color: #FFB86B; }
+.adInfo { color: #E5E7EB; }
+.adSzary { color: #E5E7EB; opacity: 0.5; }
+.adTabelaWynik { color: #E5E7EB; }
+
+#adZacheta { color: #A7A7E1; font-weight: bold; }
+#adTerminal.zapis #adZacheta { color: #FF6B6B; }
+
+#adWejscie,
+#adPin {
+    color: #FFFFFF;
+    caret-color: #A7A7E1;
+}
+
+#adTerminal .adMaly {
+    background-color: #423B49;
+    color: white;
+    border: 1px solid #A7A7E1;
+    border-radius: 3px;
+    font-size: 0.9em;
+    cursor: pointer;
+}
+
+#adTerminal .adMaly:disabled { opacity: 0.4; cursor: default; }
+
+#adSkroty {
+    margin: 4px 0 0;
+    font-size: 0.8em;
+    opacity: 0.6;
+}
+
+/* EDYTOR TABEL */
+#adEdytor h3 { margin-top: 18px; }
+
+#admin select,
+#adSiatka input {
+    background-color: #423B49;
+    border: 1px solid #A7A7E1;
+    border-radius: 3px;
+    color: #E5E7EB;
+}
+
+#admin select { height: 3vh; }
+
+#adTabelaInfo {
+    font-size: 0.85em;
+    opacity: 0.8;
+}
+
+#adSiatkaPojemnik {
+    border: 1px solid #423B49;
+    border-radius: 6px;
+    scrollbar-color: #423B49 #080A0F;
+}
+
+#adSiatka th {
+    background-color: #080A0F;
+    border-bottom: 2px solid #A7A7E1;
+    padding: 6px 6px 4px;
+}
+
+#adSiatka td {
+    padding: 2px 4px;
+    border-bottom: 1px solid #423B49;
+}
+
+.adKolNazwa { color: #A7A7E1; }
+
+.adKolTyp {
+    font-size: 0.75em;
+    font-weight: normal;
+    opacity: 0.6;
+}
+
+#adSiatka .adKomorka { padding: 3px 5px; }
+#adSiatka .adKomorka::placeholder { color: #E5E7EB; opacity: 0.35; font-style: italic; }
+#adSiatka .adKomorka[readonly] { opacity: 0.7; }
+
+#adSiatka .adKomorka.zmieniona {
+    border-color: #FFB86B;
+    box-shadow: 0 0 0 1px #FFB86B;
+}
+
+#adSiatka tr.adNowy td { background-color: rgba(69, 253, 62, 0.08); }
+#adSiatka tr.adNowy .adKomorka { border-color: #45FD3E; }
+
+.adPusto { opacity: 0.6; font-style: italic; padding: 10px !important; }
+
+#adStrona { font-size: 0.9em; opacity: 0.8; }
+#admin .btn:disabled { opacity: 0.5; cursor: default; }
+
+/* SYGNAŁY BŁĘDNEGO PIN-U (admin.js: adMrugnij, adOstrzezenieLinii, adUstawBlokade) */
+
+/* od 3. błędnego PIN-u: cała konsola mruga na krwistoczerwono z czarnym tekstem i wraca */
+@keyframes adMrugTlo {
+    0%, 100% { background-color: #000; }
+    12%, 55% { background-color: #E0101E; }
+}
+
+@keyframes adMrugTekst {
+    12%, 55% { color: #000; }
+}
+
+#adTerminal.adMrug { animation: adMrugTlo 0.8s ease-in-out; }
+#adTerminal.adMrug * { animation: adMrugTekst 0.8s ease-in-out; }
+
+/* przedostatnia i ostatnia próba: czerwona linia wpisywania na dole konsoli */
+#adLinia.adOstatnie {
+    background-color: #E0101E;
+    margin: 0 -12px;
+    padding: 2px 12px;
+}
+
+#adLinia.adOstatnie #adZacheta,
+#adLinia.adOstatnie #adPin {
+    color: #000;
+    caret-color: #000;
+}
+
+/* blokada po 5 błędach: cała konsola krwistoczerwona, czarne napisy */
+#adTerminal.adZablokowana {
+    background-color: #E0101E;
+    border-color: #E0101E;
+    scrollbar-color: #000 #E0101E;
+}
+
+#adTerminal.adZablokowana,
+#adTerminal.adZablokowana * {
+    color: #000 !important;
+    caret-color: #000;
+    opacity: 1;
+}
+
+/* zablokowana konsola: wpisywane znaki i kursor niewidoczne (pole działa, ale nic tego nie zdradza) */
+#adTerminal.adZablokowana #adPin {
+    color: transparent !important;
+    caret-color: transparent;
+}
+
+#adTerminal.adZablokowana #adPin::selection { background: transparent; }
+
+/* GLITCH zablokowanej konsoli: linie skanowania, migotanie tła, co chwilę szarpnięcie i rozszczepienie tekstu */
+#adTerminal.adZablokowana {
+    background-image: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.12) 0 1px, transparent 1px 3px);
+    animation: adGlitchTlo 3.1s steps(1, end) infinite;
+}
+
+#adTerminal.adZablokowana #adWyjscie {
+    animation: adGlitch 2.3s steps(1, end) infinite;
+}
+
+@keyframes adGlitchTlo {
+    0%, 70%, 74%, 100% { background-color: #E0101E; }
+    71% { background-color: #B5000F; }
+    72% { background-color: #FF2433; }
+    73% { background-color: #8F000C; }
+}
+
+@keyframes adGlitch {
+    0%, 82%, 100% { transform: none; clip-path: none; text-shadow: none; }
+    83% { transform: translate(-4px, 1px) skewX(-6deg); text-shadow: 3px 0 rgba(255, 255, 255, 0.75), -3px 0 #3A0006; }
+    85% { transform: translate(5px, -2px); clip-path: inset(12% 0 52% 0); text-shadow: -4px 0 rgba(255, 255, 255, 0.75), 4px 0 #3A0006; }
+    87% { transform: translate(-3px, 2px) skewX(8deg); clip-path: inset(58% 0 10% 0); }
+    89% { transform: translate(2px, 0); clip-path: inset(30% 0 35% 0); text-shadow: 2px 0 rgba(255, 255, 255, 0.75); }
+    91% { transform: none; clip-path: none; text-shadow: none; }
+    94% { transform: translate(1px, -1px) skewX(-2deg); }
+    95% { transform: none; }
+}
+
+/* po Enterze w zablokowanej konsoli: krótkie, mocne zakłócenie całości */
+#adTerminal.adZablokowana.adGlitchMocny #adWyjscie,
+#adTerminal.adZablokowana.adGlitchMocny #adLinia {
+    animation: adGlitchMocny 0.45s steps(1, end);
+}
+
+@keyframes adGlitchMocny {
+    0% { transform: translate(-6px, 2px) skewX(-10deg); text-shadow: 5px 0 rgba(255, 255, 255, 0.8), -5px 0 #3A0006; }
+    20% { transform: translate(7px, -3px); clip-path: inset(20% 0 40% 0); }
+    40% { transform: translate(-4px, 3px) skewX(12deg); clip-path: inset(55% 0 5% 0); text-shadow: -6px 0 rgba(255, 255, 255, 0.8); }
+    60% { transform: translate(3px, -1px); clip-path: inset(5% 0 70% 0); }
+    80% { transform: translate(-2px, 0) skewX(-4deg); clip-path: none; text-shadow: 2px 0 #3A0006; }
+    100% { transform: none; clip-path: none; text-shadow: none; }
+}
+
+/* osoby z ograniczonym ruchem w systemie: bez szarpania, zostaje sama czerwień */
+@media (prefers-reduced-motion: reduce) {
+    #adTerminal.adZablokowana,
+    #adTerminal.adZablokowana #adWyjscie,
+    #adTerminal.adZablokowana.adGlitchMocny #adWyjscie,
+    #adTerminal.adZablokowana.adGlitchMocny #adLinia { animation: none; }
+}

@@ -1,6 +1,6 @@
 # Zenith
 
-Osobista aplikacja webowa „wszystko w jednym": **zadania**, **notatki**, **trening** (plany, wyniki, statystyki progresu) i **sejf na hasła**. Napisana w czystym HTML, CSS i JavaScript, bez frameworków i bez kroku budowania. Dane trzyma w Supabase, a stronę można hostować za darmo na GitHub Pages.
+Osobista aplikacja webowa „wszystko w jednym": **zadania**, **notatki**, **trening** (plany, wyniki, statystyki progresu), **nauka**, **linki**, **użytkownicy** (profile, statystyki, udostępnianie) i **sejf na hasła**. Napisana w czystym HTML, CSS i JavaScript, bez frameworków i bez kroku budowania. Dane trzyma w Supabase, a stronę można hostować za darmo na GitHub Pages.
 
 ## Funkcje
 
@@ -25,6 +25,34 @@ Osobista aplikacja webowa „wszystko w jednym": **zadania**, **notatki**, **tre
 - **Statystyki**: wykres progresu wybranego ćwiczenia oraz wykres procentowego progresu wszystkich ćwiczeń. Progres liczony jest z szacowanego maksimum na 1 powtórzenie (wzór Epleya: `kg × (1 + powtórzenia / 30)`).
 - **Nowe osiągi**: lista nowych rekordów siłowych użytkowników. Udział jest dobrowolny: domyślnie nic nie jest publikowane, a przyciski zgody i rezygnacji pozwalają w każdej chwili włączyć lub wyłączyć wyświetlanie swoich osiągów (rezygnacja usuwa też już opublikowane wpisy).
 
+### Nauka
+- **Talie i fiszki**: przód i tył, import wielu fiszek naraz (wklejka `przód ; tył`, z Excela albo CSV), eksport do CSV.
+- **Powtórka**: powtórki rozłożone w czasie (algorytm SM-2, jak w Anki). Po odpowiedzi oceniasz się (Nie wiem / Trudne / Dobrze / Łatwe), a aplikacja wylicza, kiedy pokazać kartę znowu. Tryby: odwracanie karty, wpisywanie odpowiedzi i quiz z 4 odpowiedziami. Skróty klawiszowe.
+- **Ściągi**: notatki do szybkiej powtórki z prostym formatowaniem (sekcje, listy, `pojęcie :: definicja`, tabele, wzory, symbole), wyszukiwarka, tagi, przypinanie, tryb zasłony (definicje zakryte do kliknięcia), pełny ekran, druk w 3 kolumnach i zamiana ściągi na fiszki.
+- **Sesje nauki**: stoper albo Pomodoro (25 + 5 min) i ręczne dopisywanie czasu.
+- **Statystyki**: czas i powtórki w tygodniu względem własnych celów, seria dni nauki, wykresy czasu, podziału na przedmioty i skuteczności fiszek.
+- **Przedmioty i egzaminy**: tematy do odhaczenia z paskiem postępu, linki do materiałów, przypięte ściągi, terminy egzaminów z odliczaniem.
+
+### Linki
+- podstrony Dodaj link i Lista linków: adres, opcjonalna nazwa, ikonka z pliku (skalowana do 64 px), kategorie-tagi, opis,
+- lista jako siatka ikon z panelem kategorii (tabelka z ramek) i wyszukiwarką; kopiowanie, edycja i usuwanie w okienku.
+
+### Użytkownicy
+- **Mój profil**: avatar z pliku, opis i kafelki statystyk korzystania z aplikacji (aktywność, zadania i notatki, trening, nauka i linki),
+- **Wszyscy użytkownicy**: lista z wyszukiwarką i profil każdej osoby (statystyki widzą wszyscy zalogowani),
+- zaproszenie osoby do swojego zadania i **udostępnianie** linków, notatek, ściąg, talii fiszek i planów z prawem „tylko odczyt” albo „odczyt i edycja”; zakładka **Udostępnione** (podgląd, edycja, kopia do siebie),
+- **role**: administrator nadaje role, blokuje konta, usuwa profile i jako jedyny widzi zakładkę Resources.
+
+### Admin
+- tylko dla administratora: **terminal SQL** i pod nim **edytor tabel** (podgląd, edycja komórek, dodawanie i usuwanie wierszy),
+- przy każdym wejściu konsola prosi o jeden z dwóch PIN-ów (zapisanych w bazie jako bcrypt); sesja wygasa po 15 min bez zapytań, 5 błędnych PIN-ów blokuje konsolę na 15 min,
+- domyślnie tryb tylko do odczytu, w trybie zapisu każda zmiana wymaga potwierdzenia, wszystkie zapytania trafiają do dziennika.
+
+### Changelog
+- historia zmian aplikacji: wpisy administratora (wersja, typ: nowość, poprawka, zmiana, tytuł, treść) oraz commity i wydania (Releases) z GitHuba, pobierane z publicznego API najwyżej co 10 minut,
+- trzy widoki do wyboru przyciskiem **Widok ▾**: oś czasu (z filtrem Wszystko / Wpisy / GitHub), dwie kolumny, zakładki Nowości / Commity,
+- administrator dodaje wpisy przyciskiem **+ Nowy wpis** (okienko), może je też edytować i usuwać.
+
 ### Hasła (sejf)
 - hasła są **szyfrowane w przeglądarce** (AES-GCM, klucz z hasła głównego przez PBKDF2, 200 000 iteracji) zanim trafią do bazy,
 - hasło główne sejfu nigdy nie jest wysyłane ani zapisywane. Serwer widzi tylko szyfrogram,
@@ -34,8 +62,14 @@ Osobista aplikacja webowa „wszystko w jednym": **zadania**, **notatki**, **tre
 > **Uwaga:** hasła głównego nie da się odzyskać. Jeśli je zgubisz, zaszyfrowanych wpisów nie da się odczytać.
 
 ### Interfejs
-- boczne menu wysuwane z lewej strony, z sekcjami Zadania, Notatki, Trening i Hasła,
-- „Trening" rozwija w menu cztery opcje: Plany, Treningi, Statystyki, Nowe osiągi.
+- boczne menu wysuwane z lewej strony, z sekcjami Zadania, Notatki, Trening, Nauka, Linki, Użytkownicy, Hasła, Admin, Changelog i Resources,
+- „Trening" rozwija w menu cztery opcje: Plany, Treningi, Statystyki, Nowe osiągi,
+- „Nauka" rozwija sześć opcji: Talie i fiszki, Powtórka, Ściągi, Sesje nauki, Statystyki, Przedmioty i egzaminy.
+
+### Resources
+- paski zużycia bazy: rozmiar bazy (względem limitu planu Free) i liczba połączeń, odświeżane co 30 s, gdy zakładka jest otwarta,
+- CPU i RAM wymagają opcjonalnej Supabase Edge Function `db-resources` (bez niej widać „n/d”),
+- grupa **GitHub Pages**: rozmiar repozytorium względem limitu 1 GB, wdrożenia w ostatniej godzinie (limit 10), zużycie limitu zapytań do API GitHuba i stan ostatniego wdrożenia. Dane z publicznego API (bez klucza), odświeżane co 10 minut. Repozytorium jest odczytywane z adresu strony `*.github.io`, a przy własnej domenie wpisz je w stałej `GITHUB` w `js/zasoby.js`.
 
 ## Technologie
 
@@ -50,41 +84,65 @@ Osobista aplikacja webowa „wszystko w jednym": **zadania**, **notatki**, **tre
 ## Struktura projektu
 
 ```
-zenith/
+zenith-app/
 ├── README.md
-└── web/
-    ├── index.html        # strona logowania
-    ├── app.html          # aplikacja (dostępna po zalogowaniu): zadania, notatki, trening, hasła
-    ├── css/
-    │   ├── style.css     # wygląd ogólny aplikacji
-    │   ├── login.css     # wygląd strony logowania
-    │   ├── menu.css      # menu boczne wysuwane z lewej
-    │   ├── zadania.css   # sekcja Zadania
-    │   ├── notatki.css   # sekcja Notatki
-    │   ├── trening.css   # sekcja Trening
-    │   └── hasla.css     # sekcja Hasła
-    ├── img/
-    │   └── paper.png     # grafika tła
-    └── js/
-        ├── baza.js       # połączenie z Supabase (URL i klucz publiczny), funkcje wspólne
-        ├── auth.js       # logowanie
-        ├── app.js        # sprawdzenie sesji, wylogowanie, przełączanie sekcji (pokaz)
-        ├── menu.js       # menu boczne
-        ├── zadania.js    # zadania, podzadania, komentarze, użytkownicy w zadaniu
-        ├── notatki.js    # notatki
-        ├── trening.js    # plany, treningi, statystyki, osiągi
-        └── hasla.js      # sejf: szyfrowanie i karty z hasłami
+├── .claude/              # dokumentacja dla Claude Code (CLAUDE.md, KONTEKST_PROJEKTU.md)
+├── sql/
+│   ├── schema.sql        # SQL dla treningu, osiągów i funkcji database_resources()
+│   ├── nauka.sql         # SQL dla modułu Nauka
+│   ├── linki.sql         # SQL dla sekcji Linki
+│   ├── uzytkownicy.sql   # SQL dla sekcji Użytkownicy (role, blokada, udostępnienia, statystyki)
+│   ├── admin.sql         # SQL dla sekcji Admin (PIN-y, sesje, dziennik, konsola)
+│   └── changelog.sql     # SQL dla sekcji Changelog (wpisy administratora)
+├── index.html            # strona logowania
+├── app.html              # aplikacja (dostępna po zalogowaniu)
+├── css/
+│   ├── style.css         # wygląd ogólny aplikacji
+│   ├── login.css         # wygląd strony logowania
+│   ├── menu.css          # menu boczne wysuwane z lewej
+│   ├── zadania.css       # sekcja Zadania
+│   ├── notatki.css       # sekcja Notatki
+│   ├── trening.css       # sekcja Trening
+│   ├── nauka.css         # sekcja Nauka (układ, zasłona, pełny ekran, druk)
+│   ├── linki.css         # sekcja Linki
+│   ├── uzytkownicy.css   # sekcja Użytkownicy
+│   ├── admin.css         # sekcja Admin (terminal, edytor tabel)
+│   ├── changelog.css     # sekcja Changelog
+│   ├── hasla.css         # sekcja Hasła
+│   └── zasoby.css        # paski w zakładce Resources
+├── img/
+│   └── paper.png         # grafika tła
+├── supabase/functions/db-resources/index.ts   # opcjonalna Edge Function (CPU i RAM w Resources)
+└── js/
+    ├── baza.js           # połączenie z Supabase (URL i klucz publiczny), funkcje wspólne
+    ├── auth.js           # logowanie i rejestracja
+    ├── app.js            # sprawdzenie sesji, wylogowanie, przełączanie sekcji (pokaz)
+    ├── menu.js           # menu boczne
+    ├── zadania.js        # zadania, podzadania, komentarze, użytkownicy w zadaniu
+    ├── notatki.js        # notatki
+    ├── trening.js        # plany, treningi, statystyki, osiągi
+    ├── nauka.js          # Nauka: wspólne funkcje, przedmioty, egzaminy, cele, statystyki
+    ├── fiszki.js         # Nauka: talie, fiszki, powtórka i quiz
+    ├── sciagi.js         # Nauka: ściągi
+    ├── sesje.js          # Nauka: stoper, Pomodoro, sesje
+    ├── linki.js          # Linki
+    ├── uzytkownicy.js    # profile, lista użytkowników, udostępnianie, role
+    ├── admin.js          # konsola Admin: terminal SQL, PIN, edytor tabel
+    ├── changelog.js      # Changelog: wpisy administratora, commity i wydania z GitHuba
+    ├── hasla.js          # sejf: szyfrowanie i karty z hasłami
+    └── zasoby.js         # zakładka Resources (baza danych i GitHub Pages)
 ```
 
-Kolejność skryptów w `app.html` ma znaczenie: najpierw biblioteki (Supabase, Chart.js), potem `baza.js`, moduły sekcji, a na końcu `app.js`.
+Kolejność skryptów w `app.html` ma znaczenie: najpierw biblioteki (Supabase, Chart.js), potem `baza.js`, moduły sekcji, `zasoby.js` i `changelog.js` przed `menu.js`, a na końcu `app.js`.
 
 ## Uruchomienie
 
 1. **Utwórz projekt w Supabase** (darmowy plan wystarczy).
-2. **Utwórz tabele** w SQL Editor (patrz sekcja „Baza danych") i włącz Row Level Security na każdej z nich.
-3. **Wpisz dane projektu** w `web/js/baza.js`: adres projektu (Project URL) i klucz publiczny (`anon` / publishable key).
-4. **Otwórz `web/index.html`** (strona logowania) lokalnie (najlepiej przez prosty serwer, np. rozszerzenie Live Server w VS Code albo `python -m http.server`). Szyfrowanie haseł wymaga bezpiecznego kontekstu, więc działa na `localhost` i na HTTPS, ale nie z adresu `file://` w niektórych przeglądarkach.
-5. **Wdróż na GitHub Pages**: *Settings → Pages → Deploy from a branch → `main` / root*. Ponieważ strona leży w folderze `web/`, będzie dostępna pod adresem `https://<użytkownik>.github.io/<repozytorium>/web/`.
+2. **Utwórz tabele** w SQL Editor (patrz sekcja „Baza danych"): wklej i uruchom po kolei pliki z folderu `sql/`: `schema.sql` (trening, osiągi), `nauka.sql` (Nauka), `linki.sql` (Linki) , `uzytkownicy.sql` (Użytkownicy; potem odkomentuj i uruchom jego ostatni fragment ze swoją nazwą, żeby zostać administratorem) `admin.sql` (konsola Admin; PIN-y ustawisz przy pierwszym wejściu do sekcji) i na końcu `changelog.sql` (Changelog). Skrypty same włączają Row Level Security; dla pozostałych tabel włącz je ręcznie.
+3. **Wyłącz potwierdzanie e-maili**: *Authentication → Sign In / Providers → Email → Confirm email* (logowanie używa nazwy użytkownika zamiast prawdziwego adresu).
+4. **Wpisz dane projektu** w `js/baza.js`: adres projektu (Project URL) i klucz publiczny (`anon` / publishable key).
+5. **Otwórz `index.html`** (strona logowania) lokalnie (najlepiej przez prosty serwer, np. rozszerzenie Live Server w VS Code albo `python -m http.server`). Szyfrowanie haseł wymaga bezpiecznego kontekstu, więc działa na `localhost` i na HTTPS, ale nie z adresu `file://` w niektórych przeglądarkach.
+6. **Wdróż na GitHub Pages**: *Settings → Pages → Deploy from a branch → `main` / root*. Strona będzie dostępna pod adresem `https://<użytkownik>.github.io/<repozytorium>/`.
 
 ## Baza danych
 
@@ -92,7 +150,8 @@ Aplikacja korzysta z tabel (wszystkie z włączonym RLS, każdy użytkownik widz
 
 | Tabela | Zawartość |
 | --- | --- |
-| tabele zadań | zadania, podzadania, komentarze i użytkownicy przypisani do zadań |
+| `tasks`, `subtasks`, `task_comments`, `task_members` | zadania, podzadania, komentarze i użytkownicy przypisani do zadań (widoczne dla właściciela i członków) |
+| `profiles` | nazwy użytkowników (do wyszukiwania i wyświetlania autorów) |
 | `notes` | notatki (`title`, `content`, `created_at`) |
 | `passwords` | wpisy sejfu (`service`, `secret_enc`: zaszyfrowany login i hasło) |
 | `plany` | plany treningowe |
@@ -101,6 +160,10 @@ Aplikacja korzysta z tabel (wszystkie z włączonym RLS, każdy użytkownik widz
 | `serie` | wyniki: ćwiczenie, numer serii, ciężar, powtórzenia |
 | `osiagi_zgoda` | zgoda użytkownika na publikowanie osiągów |
 | `osiagi` | opublikowane osiągi (czytają je wszyscy zalogowani) |
+| `przedmioty`, `tematy`, `egzaminy`, `cele_nauki` | przedmioty z tematami i egzaminami, cele tygodniowe |
+| `talie`, `fiszki`, `powtorki` | fiszki ze stanem powtórek i historia odpowiedzi |
+| `sesje_nauki`, `sciagi` | czas nauki i ściągi |
+| `changelog` | wpisy changelogu (czytają wszyscy zalogowani, dodaje i zmienia tylko administrator) |
 
 <details>
 <summary>Skrypt SQL dla modułu Trening i osiągów</summary>
@@ -185,7 +248,7 @@ create policy "osiagi_usun" on osiagi for delete to authenticated using (user_id
 
 ## Bezpieczeństwo
 
-- Klucz publiczny (`anon`) w `web/js/baza.js` jest przeznaczony do użycia w przeglądarce. Ochronę danych zapewnia **Row Level Security** w bazie, więc upewnij się, że jest włączone na każdej tabeli.
+- Klucz publiczny (`anon`) w `js/baza.js` jest przeznaczony do użycia w przeglądarce. Ochronę danych zapewnia **Row Level Security** w bazie, więc upewnij się, że jest włączone na każdej tabeli.
 - **Nigdy nie umieszczaj w repozytorium klucza `service_role`** ani innych kluczy prywatnych.
 - Hasła w sejfie są szyfrowane po stronie klienta, a hasło główne istnieje tylko w pamięci otwartej karty przeglądarki.
 - Osiągi innych użytkowników są widoczne tylko dla tych, którzy wyrazili na to zgodę, i tylko w zakresie: nazwa użytkownika, ćwiczenie, szacowane maksimum i procent progresu.

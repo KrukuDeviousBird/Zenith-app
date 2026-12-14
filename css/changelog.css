@@ -1,0 +1,461 @@
+/* Changelog: najpierw mechanika (układ, menu Widok, okienko), potem wygląd w kolorach aplikacji
+   (tło #080A0F, tekst #E5E7EB, akcent #A7A7E1, pola #423B49). Wygląd napisał Claude, możesz go zmieniać. */
+
+/* ===================== MECHANIKA ===================== */
+
+#changelog [hidden] { display: none; }
+
+#chPasek {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#chFiltr,
+#chZakladki {
+  display: flex;
+  gap: 4px;
+}
+
+#chPrawa {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+#chWidok {
+  position: relative;
+}
+
+#chWidokBtn {
+  white-space: nowrap;
+}
+
+#chWidokMenu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+}
+
+.chWidokOpcja {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.chWidokWybrany {
+  margin-left: auto;
+}
+
+/* wpis / wydanie: górny wiersz zawija się na wąskim ekranie */
+.chWpisGora {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.chTytul {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.chMeta {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.chTresc {
+  overflow-wrap: anywhere;
+}
+
+.chAkcje {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+/* commit: jedna linia, długi tytuł ucinany (rozwijany, gdy ma opis) */
+.chCommit {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.chCommitTytul,
+.chCommitSzczegoly {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chCommitSzczegoly summary {
+  cursor: pointer;
+}
+
+/* dwie kolumny, na wąskim ekranie jedna pod drugą */
+.chKolumny {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+}
+
+@media (max-width: 760px) {
+  .chKolumny { grid-template-columns: 1fr; }
+  .chMeta { margin-left: 0; white-space: normal; }
+}
+
+.chKolumna {
+  min-width: 0;
+}
+
+/* okienko */
+#chOkno {
+  width: min(560px, 92vw);
+  padding: 0;
+}
+
+#chOknoZawartosc {
+  padding: 16px;
+}
+
+#chOkno label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.chPola {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.chPola label {
+  flex: 1;
+  min-width: 140px;
+}
+
+#chTytul,
+#chTresc,
+#chWersja,
+#chTyp {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+#chTresc {
+  resize: vertical;
+}
+
+.chOknoPrzyciski {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ===================== WYGLĄD ===================== */
+
+#changelog {
+  background-color: #080A0F;
+  color: #E5E7EB;
+  padding: 8px;
+}
+
+#changelog h2 {
+  margin: 8px 0 12px;
+}
+
+/* :where = zerowa waga, więc tło z hover i menu wygrywa */
+:where(#changelog) :where(*:not(button):not(input):not(select):not(textarea):not(dialog)) {
+  background-color: transparent;
+}
+
+/* pasek */
+#chPasek {
+  padding-bottom: 10px;
+  border-bottom: 1px solid #423B49;
+}
+
+#chPasek .btn {
+  padding: 0 12px;
+}
+
+.chFiltrBtn.btn[aria-pressed="true"],
+.chZakladka.btn.aktywna {
+  background-color: #A7A7E1;
+  color: black;
+}
+
+#chNowyBtn.btn {
+  border-color: #A7A7E1;
+  color: #A7A7E1;
+}
+
+#chNowyBtn.btn:hover {
+  color: black;
+}
+
+#chGithubInfo {
+  margin: 6px 0 0;
+  min-height: 1.2em;
+  font-size: 0.8em;
+  color: #9CA3AF;
+}
+
+#chGithubInfo.chBladGithub {
+  color: #F87171;
+}
+
+#chBlad {
+  color: #F87171;
+}
+
+/* menu Widok */
+#chWidokMenu {
+  background-color: #080A0F;
+  border: 1px solid #A7A7E1;
+  border-radius: 8px;
+  padding: 4px;
+  gap: 2px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+}
+
+.chWidokOpcja.btn {
+  border-color: transparent;
+}
+
+.chWidokOpcja.btn.aktywna {
+  color: #A7A7E1;
+}
+
+.chWidokOpcja.btn:hover,
+.chWidokOpcja.btn:focus-visible {
+  background-color: #A7A7E1;
+  color: black;
+  outline: none;
+}
+
+.chWidokOpcja *,
+#chWidokBtn * {
+  background-color: transparent;
+}
+
+/* nagłówek dnia na osi czasu */
+.chDzien {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 8px;
+  color: #A7A7E1;
+  font-size: 0.95em;
+}
+
+.chDzien::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid #423B49;
+}
+
+/* oś czasu: pionowa linia z lewej */
+.chOs {
+  border-left: 2px solid #423B49;
+  padding-left: 14px;
+  margin-left: 6px;
+}
+
+.chDzien {
+  margin-left: -14px;
+  padding-left: 0;
+  border-bottom: none;   /* globalne h3 z zadania.css ma linię pod spodem */
+  padding-bottom: 0;
+}
+
+/* wpis admina */
+.chWpis,
+.chWydanie {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid #423B49;
+  border-left: 4px solid #A7A7E1;
+  border-radius: 8px;
+}
+
+.chWpis[data-typ="poprawka"] { border-left-color: #F59E0B; }
+.chWpis[data-typ="zmiana"] { border-left-color: #60A5FA; }
+
+.chWydanie {
+  border-left-color: #45FD3E;
+}
+
+.chZnak {
+  color: #A7A7E1;
+}
+
+.chWydanie .chZnak { color: #45FD3E; }
+
+.chWersja {
+  padding: 0 6px;
+  border: 1px solid #A7A7E1;
+  border-radius: 4px;
+  font-size: 0.8em;
+  color: #A7A7E1;
+}
+
+.chTyp {
+  font-size: 0.75em;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #9CA3AF;
+}
+
+.chTytul {
+  font-size: 1.05em;
+  color: #E5E7EB;
+}
+
+.chMeta {
+  font-size: 0.8em;
+  color: #9CA3AF;
+}
+
+.chTresc {
+  margin-top: 6px;
+  font-size: 0.92em;
+  color: #D1D5DB;
+}
+
+.chTresc p {
+  margin: 4px 0;
+}
+
+.chPodtytul {
+  font-weight: 600;
+  color: #E5E7EB;
+}
+
+.chPunkty {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+
+.chAkcje {
+  margin-top: 8px;
+}
+
+.chWydanieLink {
+  color: #45FD3E;
+  text-decoration: none;
+}
+
+.chWydanieLink:hover {
+  text-decoration: underline;
+}
+
+/* commit */
+.chCommit {
+  padding: 4px 6px;
+  border-radius: 5px;
+  font-size: 0.92em;
+}
+
+.chCommit:hover {
+  background-color: #423B49;
+}
+
+.chCommit .chZnak {
+  color: #9CA3AF;
+}
+
+.chSha {
+  font-family: Consolas, monospace;
+  font-size: 0.9em;
+  color: #A7A7E1;
+  text-decoration: none;
+}
+
+.chSha:hover {
+  text-decoration: underline;
+}
+
+.chCommitSzczegoly summary::marker {
+  color: #A7A7E1;
+}
+
+.chPusto {
+  opacity: 0.6;
+  font-style: italic;
+}
+
+/* dwie kolumny */
+.chKolumny {
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.chKolumnaTytul {
+  margin: 8px 0;
+  color: #A7A7E1;
+  font-size: 0.85em;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.chKolumna .chOs {
+  margin-top: -10px;
+}
+
+/* zakładki: karty wpisów */
+.chKarty {
+  margin-top: 8px;
+}
+
+/* okienko */
+#chOkno {
+  background-color: #080A0F;
+  color: #E5E7EB;
+  border: 1px solid #A7A7E1;
+  border-radius: 10px;
+}
+
+#chOkno::backdrop {
+  background-color: rgba(0, 0, 0, 0.6);
+}
+
+#chOknoTytul {
+  margin-top: 0;
+  color: #A7A7E1;
+}
+
+#chOkno input,
+#chOkno select,
+#chOkno textarea {
+  background-color: #423B49;
+  border: 1px solid #A7A7E1;
+  border-radius: 4px;
+  color: #E5E7EB;
+  padding: 4px 6px;
+  font: inherit;
+}
+
+.chPomoc {
+  font-size: 0.8em;
+  color: #9CA3AF;
+}
+
+#chOknoBlad {
+  color: #F87171;
+}
+
+.chOknoPrzyciski .btn {
+  padding: 0 14px;
+}

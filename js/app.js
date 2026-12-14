@@ -1,4 +1,5 @@
-const ZAKLADKI = ['zadania', 'notatki', 'trening', 'hasla'];
+// 'zasoby' to sekcja budowana przez zasoby.js (Resources)
+const ZAKLADKI = ['zadania', 'notatki', 'trening', 'nauka', 'linki', 'uzytkownicy', 'hasla', 'admin', 'changelog', 'zasoby'];
 
 // pokazuje jedną zakładkę, chowa pozostałe (i ostrzega, gdy HTML jest źle ułożony)
 function pokaz(nazwa) {
@@ -30,11 +31,19 @@ async function start() {
   mojeId = data.session.user.id;
   mojaNazwa = data.session.user.user_metadata.nazwa || '';
   el('kto').textContent = mojaNazwa;
+
+  // zablokowane konto (uzytkownicy.js) widzi tylko komunikat; tu też chowa się Resources dla nie-adminów
+  if (typeof sprawdzKontoUzytkownika === 'function') {
+    let mozna = true;
+    try { mozna = await sprawdzKontoUzytkownika(); } catch (e) { console.error('Sprawdzanie konta:', e); }
+    if (!mozna) { el('kontoZablokowane').hidden = false; return; }
+  }
   el('aplikacja').hidden = false;
 
   // każda zakładka ładuje się osobno: błąd w jednej nie zatrzymuje pozostałych
-  // (sejf z hasłami wczytuje się dopiero po odblokowaniu hasłem głównym)
-  ['wczytajZadania', 'wczytajNotatki', 'wczytajTreningi'].forEach((nazwa) => {
+  // (sejf z hasłami wczytuje się dopiero po odblokowaniu hasłem głównym,
+  //  a trening sam się wczytuje, gdy #aplikacja staje się widoczna: patrz koniec trening.js)
+  ['wczytajZadania', 'wczytajNotatki', 'wczytajNauke', 'wczytajLinki'].forEach((nazwa) => {
     if (typeof window[nazwa] !== 'function') {
       console.error('Brak funkcji ' + nazwa + ' (plik z js/ się nie wczytał albo ma błąd składni)');
       return;

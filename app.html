@@ -5,13 +5,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Zenith</title>
+  <!-- mechanika menu i pasków zasobów; Twój style.css ładuje się po nich i może wszystko nadpisać -->
   <link rel="stylesheet" href="./css/menu.css">
-  <link rel="stylesheet" href="./css/zasoby.css">   <!-- mechanika wysuwanego menu; Twój style.css ładuje się po nim i może wszystko nadpisać -->
+  <link rel="stylesheet" href="./css/zasoby.css">
   <link rel="stylesheet" href="./css/style.css">
   <link rel="stylesheet" href="./css/zadania.css">
   <link rel="stylesheet" href="./css/notatki.css">
   <link rel="stylesheet" href="./css/trening.css">
   <link rel="stylesheet" href="./css/hasla.css">
+  <link rel="stylesheet" href="./css/nauka.css">
+  <link rel="stylesheet" href="./css/linki.css">
+  <link rel="stylesheet" href="./css/uzytkownicy.css">
+  <link rel="stylesheet" href="./css/admin.css">
+  <link rel="stylesheet" href="./css/changelog.css">
 </head>
 
 <body>
@@ -19,7 +25,7 @@
   <!-- ukryte do czasu, aż app.js potwierdzi, że ktoś jest zalogowany -->
   <div id="aplikacja" hidden>
     <div id="navbar">
-      <p id="navInfo"><b id="kto"></b> <button id="wylogujbutton" onclick="wyloguj()">Wyloguj</button>
+      <p id="navInfo"><b id="kto"></b> <button id="wylogujbutton" class="btn" onclick="wyloguj()">Wyloguj</button>
       </p>
       <p id="navbuttons">
         <button id="menuBtn" class="btn" aria-controls="menuPanel" aria-expanded="false">&#9776;</button>
@@ -48,7 +54,42 @@
             <li><button class="btn menu-podpozycja" data-pod="trOsiagi">Nowe osiągi</button></li>
           </ul>
         </li>
+        <li>
+          <!-- Nauka: kliknięcie rozwija 6 opcji, wybór wywołuje pokazNa() z nauka.js -->
+          <button id="menuNauka" class="btn menu-pozycja menu-grupa" data-sekcja="nauka"
+            aria-expanded="false" aria-controls="menuNaukaPod">Nauka <span class="menu-strzalka">&#9656;</span></button>
+          <ul id="menuNaukaPod" class="menu-podlista" hidden>
+            <li><button class="btn menu-podpozycja" data-pod="naTalie">Talie i fiszki</button></li>
+            <li><button class="btn menu-podpozycja" data-pod="naPowtorka">Powtórka</button></li>
+            <li><button class="btn menu-podpozycja" data-pod="naSciagi">Ściągi</button></li>
+            <li><button class="btn menu-podpozycja" data-pod="naSesje">Sesje nauki</button></li>
+            <li><button class="btn menu-podpozycja" data-pod="naStaty">Statystyki</button></li>
+            <li><button class="btn menu-podpozycja" data-pod="naPrzedmioty">Przedmioty i egzaminy</button></li>
+          </ul>
+        </li>
+        <li>
+          <!-- Linki: dwie opcje, wybór wywołuje pokazLi() z linki.js -->
+          <button id="menuLinki" class="btn menu-pozycja menu-grupa" data-sekcja="linki"
+            aria-expanded="false" aria-controls="menuLinkiPod">Linki <span class="menu-strzalka">&#9656;</span></button>
+          <ul id="menuLinkiPod" class="menu-podlista" hidden>
+            <li><button class="btn menu-podpozycja" data-pod="liDodaj">Dodaj link</button></li>
+            <li><button class="btn menu-podpozycja" data-pod="liLista">Lista linków</button></li>
+          </ul>
+        </li>
+        <li>
+          <!-- Użytkownicy: wybór opcji wywołuje pokazUz() z uzytkownicy.js -->
+          <button id="menuUzytkownicy" class="btn menu-pozycja menu-grupa" data-sekcja="uzytkownicy"
+            aria-expanded="false" aria-controls="menuUzytkownicyPod">Użytkownicy <span class="menu-strzalka">&#9656;</span></button>
+          <ul id="menuUzytkownicyPod" class="menu-podlista" hidden>
+            <li><button class="btn menu-podpozycja" data-pod="uzProfil">Mój profil</button></li>
+            <li><button class="btn menu-podpozycja" data-pod="uzLista">Wszyscy użytkownicy</button></li>
+            <li><button class="btn menu-podpozycja" data-pod="uzUdostepnione">Udostępnione</button></li>
+          </ul>
+        </li>
         <li><button class="btn menu-pozycja" data-sekcja="hasla">Hasła</button></li>
+        <!-- Admin: odsłaniane tylko administratorowi (uzytkownicy.js); baza i tak sprawdza rolę -->
+        <li id="menuAdminLi" hidden><button class="btn menu-pozycja" data-sekcja="admin">Admin</button></li>
+        <li><button class="btn menu-pozycja" data-sekcja="changelog">Changelog</button></li>
       </ul>
     </nav>
 
@@ -65,8 +106,8 @@
         </p>
         <p><textarea id="zadanieOpis" rows="3" cols="40" placeholder="Opis (opcjonalnie)"></textarea></p>
         <p>
-          <button onclick="dodajZadanie()">Dodaj zadanie</button>
-          <button onclick="wczytajZadania()">Odśwież</button>
+          <button class="btn" onclick="dodajZadanie()">Dodaj zadanie</button>
+          <button class="btn" onclick="wczytajZadania()">Odśwież</button>
         </p>
         <ul id="listaZadan"></ul>
       </div>
@@ -74,8 +115,8 @@
       <!-- szczegóły zadania -->
       <div id="zadanieSzczegoly" hidden>
         <p style="margin-top: 0px;padding-top: 8px;">
-          <button id="zamknijZadanie" onclick="zamknijZadanie()">&larr; Wróć do listy</button>
-          <button id="odswiezSzczegoly" onclick="odswiezSzczegoly()">Odśwież</button>
+          <button id="zamknijZadanie" class="btn" onclick="zamknijZadanie()">&larr; Wróć do listy</button>
+          <button id="odswiezSzczegoly" class="btn" onclick="odswiezSzczegoly()">Odśwież</button>
         </p>
 
         <div id="szSzczegolyCon">
@@ -94,8 +135,8 @@
             Termin: <input id="edTermin" type="date">
             <label><input id="edGotowe" type="checkbox"> Zrobione</label>
           </p>
-          <button onclick="zapiszZadanie()">Zapisz zmiany</button>
-          <button id="delete" onclick="usunZadanie()">Usuń zadanie</button>
+          <button class="btn" onclick="zapiszZadanie()">Zapisz zmiany</button>
+          <button id="delete" class="btn-usun" onclick="usunZadanie()">Usuń zadanie</button>
         </div>
 
         <div id="szCzlonkowieCon">
@@ -103,24 +144,38 @@
           <ul id="szCzlonkowie"></ul>
           <p id="szDodajCzlonka" hidden>
             <input id="czlonekNazwa" type="text" placeholder="Nazwa użytkownika">
-            <button onclick="dodajCzlonka()">Dodaj do zadania</button>
+            <button class="btn" onclick="dodajCzlonka()">Dodaj do zadania</button>
           </p>
         </div>
 
         <div id="szPodzadaniaCon">
-          <h3>Podzadania</h3>
+          <div id="podNaglowek">
+            <h3>Podzadania</h3>
+            <div id="podWidok">
+              <button id="podWidokBtn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false"
+                      aria-controls="podWidokMenu"><span id="podWidokIkona" aria-hidden="true">☑</span> Widok ▾</button>
+              <div id="podWidokMenu" role="menu" aria-label="Widok podzadań" hidden>
+                <button class="btn podWidokOpcja" type="button" role="menuitemradio" data-widok="checklista"><span class="podWidokZnak" aria-hidden="true">☑</span> Checklista<span class="podWidokWybrany" aria-hidden="true"></span></button>
+                <button class="btn podWidokOpcja" type="button" role="menuitemradio" data-widok="karty"><span class="podWidokZnak" aria-hidden="true">▤</span> Karty<span class="podWidokWybrany" aria-hidden="true"></span></button>
+                <button class="btn podWidokOpcja" type="button" role="menuitemradio" data-widok="kanban"><span class="podWidokZnak" aria-hidden="true">▥</span> Kanban<span class="podWidokWybrany" aria-hidden="true"></span></button>
+                <button class="btn podWidokOpcja" type="button" role="menuitemradio" data-widok="tabela"><span class="podWidokZnak" aria-hidden="true">▦</span> Tabela<span class="podWidokWybrany" aria-hidden="true"></span></button>
+                <button class="btn podWidokOpcja" type="button" role="menuitemradio" data-widok="klasyczny"><span class="podWidokZnak" aria-hidden="true">☰</span> Klasyczny<span class="podWidokWybrany" aria-hidden="true"></span></button>
+              </div>
+            </div>
+          </div>
+          <progress id="podPasek" max="1" value="0" hidden></progress>
           <p id="szPostep"></p>
-          <ul id="szPodzadania"></ul>
+          <div id="szPodzadania"></div>
           <p><input id="podTytul" type="text" placeholder="Tytuł podzadania"></p>
           <p><textarea id="podOpis" rows="2" cols="40" placeholder="Opis podzadania (opcjonalnie)"></textarea></p>
-          <button onclick="dodajPodzadanie()">Dodaj podzadanie</button>
+          <button class="btn" onclick="dodajPodzadanie()">Dodaj podzadanie</button>
         </div>
 
         <div id="szKomentarzeCon">
           <h3>Komentarze</h3>
           <ul id="szKomentarze"></ul>
           <p><textarea id="komTresc" rows="3" cols="40" placeholder="Napisz komentarz"></textarea></p>
-          <button id="dodajKomentarz" onclick="dodajKomentarz()">Dodaj komentarz</button>
+          <button id="dodajKomentarz" class="btn" onclick="dodajKomentarz()">Dodaj komentarz</button>
         </div>
 
       </div>
@@ -133,7 +188,7 @@
       <h2>Notatki</h2>
       <p><input id="notatkaTytul" type="text" placeholder="Tytuł"></p>
       <p><textarea id="notatkaTresc" rows="4" cols="40" placeholder="Treść"></textarea></p>
-      <button id="zapiszNotatke" onclick="dodajNotatke()">Zapisz notatkę</button>
+      <button id="zapiszNotatke" class="btn" onclick="dodajNotatke()">Zapisz notatkę</button>
       <ul id="listaNotatek"></ul>
     </div>
 
@@ -202,6 +257,428 @@
       </div>
     </div>
 
+    <!-- ===================== NAUKA ===================== -->
+    <!-- obsługa: js/nauka.js, fiszki.js, sciagi.js, sesje.js; zakładki przełącza pokazNa() z podmenu Nauka -->
+    <div id="nauka" hidden>
+      <div id="naNav">
+        <h2>Nauka</h2>
+      </div>
+
+      <!-- ---------- TALIE I FISZKI ---------- -->
+      <div id="naTalie">
+        <h3>Nowa talia</h3>
+        <p>
+          <input id="taliaNazwa" type="text" placeholder="Nazwa talii, np. Angielski B2">
+          <select id="taliaPrzedmiot" class="naPrzedmiotSelect" aria-label="Przedmiot"></select>
+          <button class="btn" onclick="dodajTalie()">Utwórz talię</button>
+        </p>
+        <h3>Moje talie</h3>
+        <div id="listaTalii"></div>
+      </div>
+
+      <!-- ---------- POWTÓRKA ---------- -->
+      <div id="naPowtorka" hidden>
+        <div id="powStart">
+          <h3>Powtórka</h3>
+          <p>
+            Talia: <select id="powTalia" onchange="odswiezInfoPowtorki()"></select>
+            Tryb:
+            <select id="powTryb">
+              <option value="odwracanie">Odwracanie karty</option>
+              <option value="wpisz">Wpisz odpowiedź</option>
+              <option value="wybor">Wybór z 4 odpowiedzi</option>
+            </select>
+          </p>
+          <p id="powInfo"></p>
+          <p>
+            <button id="powZacznij" class="btn" onclick="zacznijPowtorke(false)">Zacznij powtórkę</button>
+            <button id="powWszystkie" class="btn" onclick="zacznijPowtorke(true)">Powtórka dodatkowa (cała talia)</button>
+          </p>
+          <p id="powSkroty">Skróty: Spacja = pokaż odpowiedź, 1–4 = ocena albo wybór odpowiedzi w quizie.</p>
+        </div>
+
+        <div id="powSesja" hidden>
+          <p id="powPostep"></p>
+          <div id="powKarta">
+            <div id="powPrzod"></div>
+            <div id="powOdpowiedz"></div>
+            <div id="powTyl" hidden></div>
+            <p id="powWynik" aria-live="polite"></p>
+          </div>
+          <p id="powPokazP"><button id="powPokaz" class="btn" onclick="odkryj()">Pokaż odpowiedź</button></p>
+          <p id="powOceny" hidden>
+            <button class="btn powOcena" data-ocena="1" onclick="ocenKarte(1)">1. Nie wiem</button>
+            <button class="btn powOcena" data-ocena="2" onclick="ocenKarte(2)">2. Trudne</button>
+            <button class="btn powOcena" data-ocena="3" onclick="ocenKarte(3)">3. Dobrze</button>
+            <button class="btn powOcena" data-ocena="4" onclick="ocenKarte(4)">4. Łatwe</button>
+          </p>
+          <p><button id="powPrzerwij" class="btn" onclick="zakonczPowtorke()">Zakończ powtórkę</button></p>
+        </div>
+
+        <div id="powKoniec" hidden>
+          <p id="powPodsumowanie" aria-live="polite"></p>
+          <button id="powKoniecBtn" class="btn" onclick="wrocDoStartuPowtorki()">Wróć</button>
+        </div>
+      </div>
+
+      <!-- ---------- ŚCIĄGI ---------- -->
+      <div id="naSciagi" hidden>
+        <!-- lista -->
+        <div id="scLista">
+          <h3>Ściągi</h3>
+          <p>
+            <input id="scSzukaj" type="search" placeholder="Szukaj w ściągach" oninput="rysujListeSciag()">
+            <select id="scFiltrPrzedmiot" class="naPrzedmiotSelect" data-pusta="Wszystkie przedmioty"
+              aria-label="Filtr przedmiotu" onchange="rysujListeSciag()"></select>
+            <select id="scFiltrTag" aria-label="Filtr tagu" onchange="rysujListeSciag()"></select>
+            <button class="btn" onclick="nowaSciaga()">Nowa ściąga</button>
+          </p>
+          <div id="listaSciag"></div>
+        </div>
+
+        <!-- podgląd -->
+        <div id="scWidok" hidden>
+          <p id="scPasek">
+            <button class="btn" onclick="pokazListeSciag()">&larr; Wróć</button>
+            <button class="btn" onclick="edytujSciage()">Edytuj</button>
+            <button id="scZaslonaBtn" class="btn" aria-pressed="false" onclick="ustawZaslone(!scZaslona)">Zasłona: wył.</button>
+            <button id="scPelnyBtn" class="btn" onclick="pelnyEkranSciagi()">Pełny ekran</button>
+            <button class="btn" onclick="drukujSciage()">Drukuj</button>
+            <button class="btn" onclick="pokazNaFiszki()">Zrób fiszki</button>
+            <button id="scPrzypnij" class="btn" onclick="przypnijSciage()">Przypnij</button>
+            <button class="btn-usun" onclick="usunSciage()">Usuń</button>
+          </p>
+          <p id="scNaFiszkiPanel" hidden>
+            <span id="scNaFiszkiInfo"></span>
+            <select id="scNaFiszkiTalia" aria-label="Talia docelowa"></select>
+            <button class="btn" onclick="utworzFiszkiZeSciagi()">Utwórz fiszki</button>
+            <button class="btn" onclick="el('scNaFiszkiPanel').hidden = true">Anuluj</button>
+          </p>
+          <div id="scDoDruku">
+            <h3 id="scTytul"></h3>
+            <p id="scMeta"></p>
+            <div id="scTresc"></div>
+          </div>
+        </div>
+
+        <!-- edytor -->
+        <div id="scEdycja" hidden>
+          <h3>Ściąga</h3>
+          <p>
+            <input id="scEdTytul" type="text" placeholder="Tytuł, np. Trygonometria">
+            <select id="scEdPrzedmiot" class="naPrzedmiotSelect" aria-label="Przedmiot"></select>
+            <input id="scEdTagi" type="text" placeholder="Tagi, np. #matura #wzory">
+          </p>
+          <p>
+            Szablon:
+            <select id="scSzablon" onchange="wstawSzablon()">
+              <option value="">— wybierz —</option>
+              <option value="definicje">Pojęcia i definicje</option>
+              <option value="wzory">Wzory</option>
+              <option value="slowka">Słówka</option>
+              <option value="daty">Daty</option>
+              <option value="gramatyka">Gramatyka</option>
+            </select>
+          </p>
+          <div id="scSymbole" aria-label="Formatowanie i symbole"></div>
+          <textarea id="scEdTresc" rows="16" placeholder="# Nagłówek&#10;- pojęcie :: definicja"></textarea>
+          <details id="scPomoc">
+            <summary>Jak formatować ściągę</summary>
+            <ul>
+              <li><code># Nagłówek</code> tworzy zwijaną sekcję, <code>## Podtytuł</code> podtytuł</li>
+              <li><code>- punkt</code> tworzy listę</li>
+              <li><code>pojęcie :: definicja</code> tworzy parę; w trybie zasłony definicja jest zakryta, a „Zrób fiszki” zamienia ją w fiszkę</li>
+              <li><code>| a | b |</code> tworzy tabelę (pierwszy wiersz to nagłówek, wiersz <code>|---|---|</code> jest pomijany)</li>
+              <li><code>**tekst**</code> pogrubia, <code>==tekst==</code> zakrywa w trybie zasłony, <code>`wzór`</code> wyróżnia wzór</li>
+            </ul>
+          </details>
+          <p>
+            <button class="btn" onclick="zapiszSciage()">Zapisz</button>
+            <button id="scPodgladBtn" class="btn" onclick="przelaczPodgladSciagi()">Podgląd</button>
+            <button class="btn" onclick="anulujEdycjeSciagi()">Anuluj</button>
+          </p>
+          <div id="scPodglad" hidden></div>
+        </div>
+      </div>
+
+      <!-- ---------- SESJE NAUKI ---------- -->
+      <div id="naSesje" hidden>
+        <h3>Stoper</h3>
+        <p>
+          <select id="seStPrzedmiot" class="naPrzedmiotSelect" aria-label="Przedmiot"></select>
+          <input id="seStOpis" type="text" placeholder="Czego się uczysz? (opcjonalnie)">
+          <select id="seStTryb" aria-label="Tryb stopera">
+            <option value="stoper">Stoper</option>
+            <option value="pomodoro">Pomodoro (25 min + 5 min przerwy)</option>
+          </select>
+        </p>
+        <p id="seFaza"></p>
+        <p id="seCzas">00:00</p>
+        <p id="seSygnal" aria-live="polite"></p>
+        <p>
+          <button id="seStart" class="btn" onclick="startStopera()">Start</button>
+          <button id="sePauza" class="btn" onclick="pauzaStopera()" hidden>Pauza</button>
+          <button id="seZapisz" class="btn" onclick="zakonczStoper()" hidden>Zakończ i zapisz</button>
+          <button id="seAnuluj" class="btn-usun" onclick="anulujStoper()" hidden>Odrzuć</button>
+        </p>
+
+        <h3>Dodaj sesję ręcznie</h3>
+        <p>
+          <select id="seRPrzedmiot" class="naPrzedmiotSelect" aria-label="Przedmiot"></select>
+          <input id="seRMinuty" type="number" min="1" placeholder="Minuty">
+          <input id="seRData" type="date" aria-label="Data">
+          <input id="seROpis" type="text" placeholder="Opis (opcjonalnie)">
+          <button class="btn" onclick="dodajSesjeRecznie()">Dodaj sesję</button>
+        </p>
+
+        <h3>Ostatnie sesje</h3>
+        <p id="seDzis"></p>
+        <ul id="listaSesji"></ul>
+      </div>
+
+      <!-- ---------- STATYSTYKI ---------- -->
+      <div id="naStaty" hidden>
+        <h3>Podsumowanie</h3>
+        <div id="nsPodsumowanie">
+          <p class="nsKafel">Nauka w tym tygodniu: <b id="nsTydzien"></b>
+            <progress id="nsTydzienPasek" max="1" value="0" aria-label="Cel czasu nauki"></progress></p>
+          <p class="nsKafel">Powtórki w tym tygodniu: <b id="nsPowtorki"></b>
+            <progress id="nsPowtorkiPasek" max="1" value="0" aria-label="Cel powtórek"></progress></p>
+          <p class="nsKafel">Seria dni nauki: <b id="nsSeria"></b></p>
+          <p class="nsKafel">Fiszki do powtórki dziś: <b id="nsDoPowtorki"></b></p>
+        </div>
+
+        <h3>Cele tygodniowe</h3>
+        <p>
+          Czas nauki: <input id="nsCelGodziny" type="number" min="0" step="0.5"> h,
+          powtórki: <input id="nsCelPowtorki" type="number" min="0">
+          <button class="btn" onclick="zapiszCele()">Zapisz cele</button>
+        </p>
+
+        <h3>Czas nauki w ostatnich 8 tygodniach</h3>
+        <div class="nsWykres"><canvas id="nsWykresTygodnie"></canvas></div>
+        <h3>Podział na przedmioty (ostatnie 30 dni)</h3>
+        <div class="nsWykres"><canvas id="nsWykresPrzedmioty"></canvas></div>
+        <h3>Skuteczność fiszek</h3>
+        <div class="nsWykres"><canvas id="nsWykresSkutecznosc"></canvas></div>
+      </div>
+
+      <!-- ---------- PRZEDMIOTY I EGZAMINY ---------- -->
+      <div id="naPrzedmioty" hidden>
+        <h3>Najbliższe egzaminy</h3>
+        <ul id="listaEgzaminow"></ul>
+        <h3>Nowy przedmiot</h3>
+        <p>
+          <input id="przNazwa" type="text" placeholder="Nazwa przedmiotu, np. Matematyka">
+          <button class="btn" onclick="dodajPrzedmiot()">Dodaj przedmiot</button>
+        </p>
+        <h3>Moje przedmioty</h3>
+        <div id="listaPrzedmiotow"></div>
+      </div>
+    </div>
+
+    <!-- ===================== LINKI ===================== -->
+    <div id="linki" hidden>
+      <div id="liNav">
+        <h2>Linki</h2>
+      </div>
+
+      <!-- ---------- DODAJ LINK ---------- -->
+      <div id="liDodaj" hidden>
+      <div id="linkDodawanie">
+        <h3>Nowy link</h3>
+        <p>
+          <input id="linkUrl" type="text" inputmode="url" placeholder="Adres, np. youtube.com" autocomplete="off">
+          <input id="linkNazwa" type="text" placeholder="Nazwa (opcjonalnie)" maxlength="60">
+        </p>
+        <p class="linkIkonaWybor">
+          <label for="linkIkonaPlik">Ikonka (opcjonalnie):</label>
+          <input id="linkIkonaPlik" type="file" accept="image/*">
+          <img id="linkIkonaPodglad" class="linkPodglad" alt="Podgląd ikonki" hidden>
+          <button id="linkUsunNowaIkone" class="btn-usun" onclick="usunNowaIkoneLinku()" hidden>Usuń ikonkę</button>
+        </p>
+        <p><input id="linkKat" type="text" placeholder="Kategorie (opcjonalnie), np. szkoła, matma" autocomplete="off"></p>
+        <p id="linkKatPodpowiedzi" class="linkPodpowiedzi" hidden></p>
+        <p><textarea id="linkOpis" placeholder="Opis (opcjonalnie)"></textarea></p>
+        <p><button class="btn" onclick="dodajLink()">Dodaj link</button></p>
+        <p id="linkDodanoInfo" aria-live="polite"></p>
+      </div>
+      </div>
+
+      <!-- ---------- LISTA LINKÓW ---------- -->
+      <div id="liLista">
+      <h3>Moje linki</h3>
+      <div id="linkUklad">
+        <nav id="linkPanelKategorii" aria-label="Kategorie linków">
+          <div id="linkTabelaKategorii" class="linkAscii"></div>
+        </nav>
+        <div id="linkPrawa">
+          <div id="linkPasek">
+            <input id="linkSzukaj" type="search" placeholder="Szukaj po nazwie, adresie, opisie lub kategorii"
+                   aria-label="Szukaj linków" autocomplete="off">
+            <div id="linkWidok">
+              <button id="linkWidokBtn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false"
+                      aria-controls="linkWidokMenu"><span id="linkWidokIkona" aria-hidden="true">▦</span> Widok ▾</button>
+              <div id="linkWidokMenu" role="menu" aria-label="Widok linków" hidden>
+                <button class="btn linkWidokOpcja" type="button" role="menuitemradio" data-widok="siatka"><span class="linkWidokZnak" aria-hidden="true">▦</span> Siatka ikon<span class="linkWidokWybrany" aria-hidden="true"></span></button>
+                <button class="btn linkWidokOpcja" type="button" role="menuitemradio" data-widok="lista"><span class="linkWidokZnak" aria-hidden="true">☰</span> Lista<span class="linkWidokWybrany" aria-hidden="true"></span></button>
+                <button class="btn linkWidokOpcja" type="button" role="menuitemradio" data-widok="kafelki"><span class="linkWidokZnak" aria-hidden="true">▤</span> Kafelki z opisem<span class="linkWidokWybrany" aria-hidden="true"></span></button>
+                <button class="btn linkWidokOpcja" type="button" role="menuitemradio" data-widok="kompakt"><span class="linkWidokZnak" aria-hidden="true">∷</span> Kompaktowa<span class="linkWidokWybrany" aria-hidden="true"></span></button>
+                <button class="btn linkWidokOpcja" type="button" role="menuitemradio" data-widok="tabela"><span class="linkWidokZnak" aria-hidden="true">▥</span> Tabela<span class="linkWidokWybrany" aria-hidden="true"></span></button>
+              </div>
+            </div>
+          </div>
+          <p id="linkWynikInfo" aria-live="polite"></p>
+          <div id="listaLinkow"></div>
+        </div>
+      </div>
+      </div>
+
+      <!-- okienko linku: widok (adres, Kopiuj, Edytuj, Usuń, opis) albo edycja -->
+      <dialog id="linkOkno" aria-labelledby="linkOknoTytul">
+        <div id="linkOknoWidok">
+          <div class="linkOknoGora">
+            <img id="linkOknoIkona" class="linkPodglad" alt="" hidden>
+            <h3 id="linkOknoTytul"></h3>
+            <button id="linkOknoZamknij" class="btn" aria-label="Zamknij" onclick="zamknijOknoLinku()">✕</button>
+          </div>
+          <a id="linkOknoAdres" target="_blank" rel="noopener noreferrer"></a>
+          <p id="linkOknoKategorie" hidden></p>
+          <div id="linkOknoOpis" hidden></div>
+          <p class="linkOknoPrzyciski">
+            <button id="linkKopiuj" class="btn" onclick="kopiujLink()">Kopiuj link</button>
+            <button id="linkEdytuj" class="btn" onclick="edytujLink()">Edytuj</button>
+            <button id="linkUsun" class="btn-usun" onclick="usunLink()">Usuń</button>
+          </p>
+        </div>
+
+        <div id="linkOknoEdycja" hidden>
+          <h3>Edytuj link</h3>
+          <p><input id="linkEdUrl" type="text" inputmode="url" placeholder="Adres" autocomplete="off"></p>
+          <p><input id="linkEdNazwa" type="text" placeholder="Nazwa (opcjonalnie)" maxlength="60"></p>
+          <p><input id="linkEdKat" type="text" placeholder="Kategorie, np. szkoła, matma" autocomplete="off"></p>
+          <p id="linkEdKatPodpowiedzi" class="linkPodpowiedzi" hidden></p>
+          <p class="linkIkonaWybor">
+            <label for="linkEdIkonaPlik">Ikonka:</label>
+            <input id="linkEdIkonaPlik" type="file" accept="image/*">
+            <img id="linkEdIkonaPodglad" class="linkPodglad" alt="Podgląd ikonki" hidden>
+            <button id="linkEdUsunIkone" class="btn-usun" onclick="usunIkoneLinku()" hidden>Usuń ikonkę</button>
+          </p>
+          <p><textarea id="linkEdOpis" placeholder="Opis (opcjonalnie)"></textarea></p>
+          <p class="linkOknoPrzyciski">
+            <button class="btn" onclick="zapiszLink()">Zapisz</button>
+            <button class="btn" onclick="anulujEdycjeLinku()">Anuluj</button>
+          </p>
+        </div>
+      </dialog>
+    </div>
+
+    <!-- ===================== UŻYTKOWNICY ===================== -->
+    <div id="uzytkownicy" hidden>
+      <div id="uzNav">
+        <h2>Użytkownicy</h2>
+      </div>
+      <p id="uzBlad" hidden></p>
+
+      <!-- ---------- MÓJ PROFIL ---------- -->
+      <div id="uzProfil">
+        <div id="uzMojProfil"></div>
+        <p class="uzAkcje"><button id="uzEdytujBtn" class="btn" onclick="edytujMojProfil()">Edytuj profil</button></p>
+        <div id="uzEdycjaProfilu" hidden>
+          <h3>Edytuj profil</h3>
+          <p class="uzAvatarWybor">
+            <label for="uzAvatarPlik">Avatar:</label>
+            <input id="uzAvatarPlik" type="file" accept="image/*">
+            <img id="uzAvatarPodglad" class="uzAvatarMaly" alt="Podgląd avatara" hidden>
+            <button id="uzUsunAvatar" class="btn-usun" onclick="usunMojAvatar()" hidden>Usuń avatar</button>
+          </p>
+          <p><textarea id="uzOpisPole" maxlength="500" placeholder="O mnie (opcjonalnie, do 500 znaków)"></textarea></p>
+          <p class="uzAkcje">
+            <button class="btn" onclick="zapiszMojProfil()">Zapisz</button>
+            <button class="btn" onclick="anulujEdycjeProfilu()">Anuluj</button>
+          </p>
+        </div>
+      </div>
+
+      <!-- ---------- WSZYSCY UŻYTKOWNICY ---------- -->
+      <div id="uzLista" hidden>
+        <input id="uzSzukaj" type="search" placeholder="Szukaj po nazwie" aria-label="Szukaj użytkowników" autocomplete="off">
+        <p id="uzListaInfo" aria-live="polite"></p>
+        <div id="uzListaOsob"></div>
+      </div>
+
+      <!-- ---------- PROFIL INNEJ OSOBY (otwierany z listy) ---------- -->
+      <div id="uzOsoba" hidden>
+        <p><button class="btn" onclick="pokazUz('uzLista')">← Wszyscy użytkownicy</button></p>
+        <div id="uzOsobaProfil"></div>
+        <div id="uzOsobaAkcje">
+          <div id="uzZapros" class="uzPanel">
+            <h3>Zaproś do zadania</h3>
+            <p>
+              <select id="uzZaprosZadanie" aria-label="Twoje zadanie"></select>
+              <button id="uzZaprosBtn" class="btn" onclick="zaprosDoZadania()">Zaproś</button>
+            </p>
+          </div>
+          <div id="uzUdostepnij" class="uzPanel">
+            <h3>Udostępnij</h3>
+            <p>
+              <select id="uzUdTyp" aria-label="Co udostępnić">
+                <option value="link">Link</option>
+                <option value="notatka">Notatka</option>
+                <option value="sciaga">Ściąga</option>
+                <option value="talia">Talia fiszek</option>
+                <option value="plan">Plan treningowy</option>
+              </select>
+              <select id="uzUdObiekt" aria-label="Który element"></select>
+              <select id="uzUdPrawo" aria-label="Prawo dostępu">
+                <option value="odczyt">Tylko odczyt</option>
+                <option value="edycja">Odczyt i edycja</option>
+              </select>
+              <button class="btn" onclick="udostepnijOsobie()">Udostępnij</button>
+            </p>
+            <h4>Udostępniasz tej osobie</h4>
+            <ul id="uzUdTejOsobie" class="uzUdLista"></ul>
+          </div>
+          <div id="uzAdmin" class="uzPanel" hidden>
+            <h3>Administrator</h3>
+            <p>
+              <label for="uzRola">Rola:</label>
+              <select id="uzRola">
+                <option value="uzytkownik">Użytkownik</option>
+                <option value="admin">Administrator</option>
+              </select>
+              <button class="btn" onclick="zapiszRole()">Zapisz rolę</button>
+            </p>
+            <p class="uzAkcje">
+              <button id="uzBlokuj" class="btn" onclick="przelaczBlokade()">Zablokuj konto</button>
+              <button class="btn-usun" onclick="usunProfilUzytkownika()">Usuń profil</button>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---------- UDOSTĘPNIONE ---------- -->
+      <div id="uzUdostepnione" hidden>
+        <h3>Udostępnione mi</h3>
+        <ul id="uzMi" class="uzUdLista"></ul>
+        <h3>Udostępniam innym</h3>
+        <ul id="uzJa" class="uzUdLista"></ul>
+      </div>
+
+      <!-- okienko z udostępnioną rzeczą: podgląd albo edycja -->
+      <dialog id="uzOkno" aria-labelledby="uzOknoTytul">
+        <div>
+          <div class="uzOknoGora">
+            <h3 id="uzOknoTytul"></h3>
+            <button class="btn" aria-label="Zamknij" onclick="zamknijOknoUd()">✕</button>
+          </div>
+          <p id="uzOknoMeta"></p>
+          <div id="uzOknoTresc"></div>
+          <p id="uzOknoPrzyciski" class="uzAkcje"></p>
+        </div>
+      </dialog>
+    </div>
+
     <!-- ===================== HASŁA (sejf) ===================== -->
     <div id="hasla" hidden>
       <h2>Hasła</h2>
@@ -224,7 +701,112 @@
       </div>
     </div>
 
+    <!-- ===================== ADMIN (tylko administrator; admin.js + admin.sql) ===================== -->
+    <!-- terminal SQL na górze, edytor tabel pod nim; przy każdym wejściu do sekcji konsola prosi o PIN -->
+    <div id="admin" hidden>
+      <h2>Admin</h2>
+      <div id="adPasek">
+        <span id="adStan">Konsola zablokowana</span>
+        <span id="adCzas" aria-live="off"></span>
+        <button id="adTrybBtn" class="btn" type="button" aria-pressed="true" disabled>Tylko odczyt: wł.</button>
+        <button id="adZablokujBtn" class="btn" type="button" disabled>Zablokuj</button>
+      </div>
+
+      <div id="adTerminal">
+        <div id="adWyjscie" role="log" aria-live="polite"></div>
+        <div id="adLinia">
+          <label id="adZacheta" for="adPin">PIN:</label>
+          <textarea id="adWejscie" rows="1" spellcheck="false" autocomplete="off" aria-label="Polecenie SQL" hidden></textarea>
+          <input id="adPin" type="password" inputmode="numeric" autocomplete="off" aria-label="PIN" hidden>
+        </div>
+      </div>
+      <p id="adSkroty">Enter: wykonaj · Shift+Enter: nowa linia · ↑/↓: historia poleceń · Ctrl+L: wyczyść · \? pomoc</p>
+
+      <div id="adEdytor" hidden>
+        <h3>Edytor tabel</h3>
+        <p id="adEdPasek">
+          <select id="adTabela" aria-label="Tabela"></select>
+          <button id="adOdswiez" class="btn" type="button">Odśwież</button>
+          <button id="adDodajWiersz" class="btn" type="button">+ wiersz</button>
+          <button id="adZapisz" class="btn" type="button" disabled>Zapisz zmiany</button>
+          <button id="adOdrzuc" class="btn" type="button" disabled>Odrzuć</button>
+        </p>
+        <p id="adTabelaInfo"></p>
+        <div id="adSiatkaPojemnik"><table id="adSiatka"></table></div>
+        <p id="adStrony">
+          <button id="adPoprzednia" class="btn" type="button" aria-label="Poprzednia strona">◂</button>
+          <span id="adStrona"></span>
+          <button id="adNastepna" class="btn" type="button" aria-label="Następna strona">▸</button>
+        </p>
+      </div>
+    </div>
+
+    <!-- ===================== CHANGELOG (changelog.js + sql/changelog.sql) ===================== -->
+    <!-- Wpisy administratora z bazy + wydania i commity z GitHuba; trzy wyglądy (Widok ▾) -->
+    <div id="changelog" hidden>
+      <h2>Changelog</h2>
+      <div id="chPasek">
+        <div id="chFiltr" role="group" aria-label="Pokaż">
+          <button class="btn chFiltrBtn" type="button" data-filtr="wszystko" aria-pressed="true">Wszystko</button>
+          <button class="btn chFiltrBtn" type="button" data-filtr="wpisy" aria-pressed="false">Wpisy</button>
+          <button class="btn chFiltrBtn" type="button" data-filtr="github" aria-pressed="false">GitHub</button>
+        </div>
+        <div id="chZakladki" role="tablist" aria-label="Changelog" hidden>
+          <button class="btn chZakladka" type="button" role="tab" id="chZakNowosci" data-zakladka="nowosci" aria-selected="true" aria-controls="chLista">Nowości</button>
+          <button class="btn chZakladka" type="button" role="tab" id="chZakCommity" data-zakladka="commity" aria-selected="false" aria-controls="chLista" tabindex="-1">Commity</button>
+        </div>
+        <div id="chPrawa">
+          <button id="chNowyBtn" class="btn" type="button" hidden>+ Nowy wpis</button>
+          <button id="chOdswiez" class="btn" type="button">Odśwież</button>
+          <div id="chWidok">
+            <button id="chWidokBtn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false"
+                    aria-controls="chWidokMenu"><span id="chWidokIkona" aria-hidden="true">┃</span> Widok ▾</button>
+            <div id="chWidokMenu" role="menu" aria-label="Wygląd changeloga" hidden>
+              <button class="btn chWidokOpcja" type="button" role="menuitemradio" data-widok="os"><span class="chWidokZnak" aria-hidden="true">┃</span> Oś czasu<span class="chWidokWybrany" aria-hidden="true"></span></button>
+              <button class="btn chWidokOpcja" type="button" role="menuitemradio" data-widok="kolumny"><span class="chWidokZnak" aria-hidden="true">◫</span> Dwie kolumny<span class="chWidokWybrany" aria-hidden="true"></span></button>
+              <button class="btn chWidokOpcja" type="button" role="menuitemradio" data-widok="zakladki"><span class="chWidokZnak" aria-hidden="true">▭</span> Zakładki<span class="chWidokWybrany" aria-hidden="true"></span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p id="chGithubInfo" aria-live="polite"></p>
+      <p id="chBlad" hidden></p>
+      <div id="chLista"></div>
+
+      <!-- okienko dodawania / edycji wpisu (tylko admin; baza i tak sprawdza rolę) -->
+      <dialog id="chOkno" aria-labelledby="chOknoTytul">
+        <div id="chOknoZawartosc">
+          <h3 id="chOknoTytul">Nowy wpis</h3>
+          <p class="chPola">
+            <label>Wersja <input id="chWersja" type="text" maxlength="30" placeholder="np. v1.4 (opcjonalnie)" autocomplete="off"></label>
+            <label>Typ
+              <select id="chTyp">
+                <option value="nowosc">Nowość</option>
+                <option value="poprawka">Poprawka</option>
+                <option value="zmiana">Zmiana</option>
+              </select>
+            </label>
+          </p>
+          <p><label>Tytuł <input id="chTytul" type="text" maxlength="150" autocomplete="off"></label></p>
+          <p><label>Treść <textarea id="chTresc" rows="7" maxlength="5000"></textarea></label></p>
+          <p class="chPomoc">Linia zaczynająca się od „- ” to punkt listy, pusta linia oddziela akapity.</p>
+          <p id="chOknoBlad" hidden></p>
+          <div class="chOknoPrzyciski">
+            <button id="chAnuluj" class="btn" type="button">Anuluj</button>
+            <button id="chZapisz" class="btn" type="button">Opublikuj</button>
+          </div>
+        </div>
+      </dialog>
+    </div>
+
   </div> <!-- koniec #aplikacja -->
+
+  <!-- pokazywane zamiast aplikacji, gdy administrator zablokował konto (uzytkownicy.js + app.js) -->
+  <div id="kontoZablokowane" hidden>
+    <h2>Konto zablokowane</h2>
+    <p>Administrator zablokował to konto. Jeśli to pomyłka, skontaktuj się z nim.</p>
+    <button class="btn" onclick="wyloguj()">Wyloguj</button>
+  </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
@@ -232,8 +814,16 @@
   <script src="js/zadania.js"></script>
   <script src="js/notatki.js"></script>
   <script src="js/trening.js"></script>
+  <script src="js/nauka.js"></script>
+  <script src="js/fiszki.js"></script>
+  <script src="js/sciagi.js"></script>
+  <script src="js/sesje.js"></script>
+  <script src="js/linki.js"></script>
+  <script src="js/uzytkownicy.js"></script>
   <script src="js/hasla.js"></script>
-  <script src="js/zasoby.js"></script>
+  <script src="js/admin.js"></script>
+  <script src="js/zasoby.js"></script> <!-- przed menu.js: dopisuje pozycję do menu -->
+  <script src="js/changelog.js"></script>
   <script src="js/menu.js"></script>
   <script src="js/app.js"></script> <!-- app.js zawsze ostatni -->
 </body>
