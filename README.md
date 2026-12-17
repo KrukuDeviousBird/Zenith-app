@@ -23,6 +23,9 @@ Osobista aplikacja webowa „wszystko w jednym": **strona główna** z planem dn
 
 ### Zadania
 - zadania z terminem i opisem, oznaczanie jako zrobione,
+- **5 wyglądów listy** (przycisk Widok ▾): lista, karty z postępem podzadań, kanban (Do zrobienia / Zrobione), tabela z sortowaniem, grupy po terminie (po terminie, dziś, ten tydzień, później, bez terminu, zrobione),
+- **3 układy strony** (przycisk Układ ▾): lista i otwarte zadanie obok siebie (domyślny), formularz dodawania w okienku, formularz na górze,
+- **eksport do pliku Markdown (.md)**: przycisk ⬇ Eksport (wybrane, niezrobione albo wszystkie zadania, z opisami, podzadaniami, komentarzami i osobami do wyboru, z podglądem) i ⬇ Eksportuj to zadanie w szczegółach; plik można pobrać albo skopiować,
 - podzadania z własnymi opisami i paskiem postępu,
 - komentarze do zadań,
 - dodawanie innych użytkowników do zadania (wspólna praca),
@@ -35,6 +38,7 @@ Osobista aplikacja webowa „wszystko w jednym": **strona główna** z planem dn
 ### Trening
 - **Plany treningowe**: tworzysz plan, nadajesz mu nazwę i dodajesz ćwiczenia (nazwa + liczba serii). Plany i ćwiczenia edytujesz w miejscu.
 - **Treningi**: start z planu albo wolny trening. Każde ćwiczenie ma własny blok i przycisk zapisu, więc zapisujesz je pojedynczo. Do rozpoczętego treningu można wrócić i poprawić wyniki (ciężar × powtórzenia). Historia pokazuje każde ćwiczenie jeden raz, z seriami w jednej linii.
+- **Widoki i układy**: przycisk **Widok ▾** zmienia wygląd bieżącej podstrony (plany: lista, karty, tabela, szczegóły obok, kompakt; otwarty trening: lista, tryb skupienia, tabela serii; historia: lista, oś czasu, kalendarz; statystyki: wykresy, kafelki z liczbami, rekordy, siatka wykresów; osiągi: lista albo karty z filtrem „Tylko moje”), a **Układ ▾** układ całej sekcji: dwie kolumny (domyślny), formularz w okienku, klasyczny albo pulpit treningu. Wybór jest zapamiętany w przeglądarce.
 - **Statystyki**: wykres progresu wybranego ćwiczenia oraz wykres procentowego progresu wszystkich ćwiczeń. Progres liczony jest z szacowanego maksimum na 1 powtórzenie (wzór Epleya: `kg × (1 + powtórzenia / 30)`).
 - **Nowe osiągi**: lista nowych rekordów siłowych użytkowników. Udział jest dobrowolny: domyślnie nic nie jest publikowane, a przyciski zgody i rezygnacji pozwalają w każdej chwili włączyć lub wyłączyć wyświetlanie swoich osiągów (rezygnacja usuwa też już opublikowane wpisy).
 

@@ -105,7 +105,7 @@
 
 /* tabelka z ramek: czcionka o stałej szerokości, białe znaki zachowane, wiersze bez odstępów */
 .linkAscii {
-  font-family: Consolas, "Courier New", monospace;
+  font-family: Consolas, "Cascadia Mono", Menlo, "DejaVu Sans Mono", "Roboto Mono", "Droid Sans Mono", "Noto Sans Mono", monospace;
   white-space: pre;
   line-height: 1.17;            /* tyle zajmują znaki ramek: pionowe kreski łączą się bez przerw */
 }
@@ -146,6 +146,59 @@
   display: inline-block;
   width: 1ch;
   text-align: center;
+}
+
+/* ramki tabelki rysowane CSS-em (niezależnie od czcionki): kratka 1 znak × wysokość wiersza,
+   linie z linear-gradient w kolorze tekstu (color z .linkRamka) */
+.linkZnak,
+.linkKreska {
+  display: inline-block;
+  height: 1.17em;               /* = line-height, więc pionowe kreski łączą się między wierszami */
+  vertical-align: top;
+  overflow: hidden;
+  white-space: pre;
+  background-repeat: no-repeat;
+}
+
+.linkZnak {
+  width: 1ch;
+  text-align: center;
+}
+
+.linkZnak[data-z],
+.linkKreska[data-z] {
+  --l: linear-gradient(currentColor, currentColor);
+  background-image: var(--l), var(--l), var(--l);
+  background-size: 0 0, 0 0, 0 0;
+}
+
+/* ─ │ i pojedyncze narożniki: [linia pozioma, linia pionowa] */
+.linkKreska[data-z="─"] { background-size: 100% 1px, 0 0, 0 0; background-position: 0 50%; }
+.linkZnak[data-z="│"]   { background-size: 0 0, 1px 100%, 0 0; background-position: 0 0, 50% 0; }
+.linkZnak[data-z="┌"]   { background-size: 50% 1px, 1px 50%, 0 0; background-position: 100% 50%, 50% 100%; }
+.linkZnak[data-z="┐"]   { background-size: calc(50% + 1px) 1px, 1px 50%, 0 0; background-position: 0 50%, 50% 100%; }
+.linkZnak[data-z="└"]   { background-size: 50% 1px, 1px 50%, 0 0; background-position: 100% 50%, 50% 0; }
+.linkZnak[data-z="┘"]   { background-size: calc(50% + 1px) 1px, 1px 50%, 0 0; background-position: 0 50%, 50% 0; }
+.linkZnak[data-z="┬"]   { background-size: 100% 1px, 1px 50%, 0 0; background-position: 0 50%, 50% 100%; }
+.linkZnak[data-z="┴"]   { background-size: 100% 1px, 1px 50%, 0 0; background-position: 0 50%, 50% 0; }
+.linkZnak[data-z="┼"]   { background-size: 100% 1px, 1px 100%, 0 0; background-position: 0 50%, 50% 0; }
+
+/* podwójne: ═ ╞ ╪ ╡ [górna kreska, dolna kreska, pionowa] */
+.linkKreska[data-z="═"] {
+  background-size: 100% 1px, 100% 1px, 0 0;
+  background-position: 0 calc(50% - 2px), 0 calc(50% + 2px);
+}
+.linkZnak[data-z="╞"] {
+  background-size: 50% 1px, 50% 1px, 1px 100%;
+  background-position: 100% calc(50% - 2px), 100% calc(50% + 2px), 50% 0;
+}
+.linkZnak[data-z="╡"] {
+  background-size: 50% 1px, 50% 1px, 1px 100%;
+  background-position: 0 calc(50% - 2px), 0 calc(50% + 2px), 50% 0;
+}
+.linkZnak[data-z="╪"] {
+  background-size: 100% 1px, 100% 1px, 1px 100%;
+  background-position: 0 calc(50% - 2px), 0 calc(50% + 2px), 50% 0;
 }
 
 #linkPrawa {

@@ -29,6 +29,8 @@ function pokazTr(id) {
   ['trPlany', 'trSesja', 'trStaty', 'trOsiagi'].forEach(x => {
     document.getElementById(x).hidden = (x !== id);
   });
+  trZakladka = id;
+  trPoZmianieZakladki();   // pasek Widok / + Plan, pulpit (część „Widoki i układy” na końcu pliku)
   if (id === 'trStaty') wczytajStaty();
   if (id === 'trOsiagi') wczytajOsiagi();
 }
@@ -62,14 +64,9 @@ async function wczytajPlany() {
     if (!data.some(p => String(p.id) === id)) delete planyStan[id];
   });
 
-  // lista planów w zakładce Plany
-  const box = document.getElementById('listaPlanow');
-  box.innerHTML = '';
-  if (data.length === 0) {
-    box.textContent = 'Nie masz jeszcze żadnych planów.';
-    return;
-  }
-  data.forEach(p => box.appendChild(zbudujPlan(p)));
+  // lista planów w zakładce Plany (w wybranym widoku), panel lub okienko wybranego planu, pulpit
+  trPlanyDane = data;
+  trRysujPlany();
 }
 
 // rozwija lub zwija plan (bez przebudowy listy)
@@ -114,12 +111,14 @@ function zbudujPlan(p) {
   edytuj.onclick = () => {
     stan.edycja = !stan.edycja;
     if (stan.edycja) stan.otwarty = true;
+    if (trPanelPlanu()) trWybranyPlan = p.id;   // plan obok listy: edycja w panelu
     wczytajPlany();   // świeże dane z bazy, stan planów jest zapamiętany
   };
   akcje.append(start, ' ', edytuj);
   wiersz.append(strzalka, nazwa, licznik, akcje);
 
   const przelacz = () => {
+    if (trPanelPlanu()) return trPokazPlan(p.id);   // plan obok listy: klik wybiera plan
     stan.otwarty = !stan.otwarty;
     ustawOtwarcie(div, stan.otwarty);
   };
@@ -137,10 +136,13 @@ function zbudujPlan(p) {
   // ---- rozwinięta część: odczyt albo edycja ----
   const szczegoly = document.createElement('div');
   szczegoly.className = 'planSzczegoly';
-  szczegoly.append(...(stan.edycja ? edycjaPlanu(p, cwiczenia) : odczytPlanu(cwiczenia)));
+  // przy panelu obok edycja jest w panelu, więc tu zostaje sam odczyt (bez zdublowanych pól)
+  szczegoly.append(...(stan.edycja && !trPanelPlanu() ? edycjaPlanu(p, cwiczenia) : odczytPlanu(cwiczenia)));
 
   div.append(wiersz, szczegoly);
-  ustawOtwarcie(div, stan.otwarty);
+  const panel = trPanelPlanu();
+  div.classList.toggle('wybrany', panel && trWybranyPlan === p.id);
+  ustawOtwarcie(div, stan.otwarty && !panel);   // przy panelu obok szczegóły są w panelu
   return div;
 }
 
@@ -242,7 +244,9 @@ async function dodajPlan() {
   if (error) return alert('Błąd: ' + error.message);
   document.getElementById('planNazwa').value = '';
   planyStan[data.id] = { otwarty: true, edycja: true };   // nowy plan od razu w edycji, żeby dodać ćwiczenia
-  wczytajPlany();
+  trZamknijOkno();
+  await wczytajPlany();
+  if (trWidoki.plany !== 'lista' || trPanelPlanu()) trPokazPlan(data.id);   // w panelu obok albo w okienku
 }
 
 async function zapiszNazwePlanu(id, nazwa, przycisk) {
@@ -296,6 +300,7 @@ function ustawAktywny(tr) {
   aktywnyTrening = tr;
   document.getElementById('aktywnyNazwa').textContent = tr ? `${tr.nazwa} (${tr.data})` : 'brak';
   document.getElementById('zapiszWyniki').hidden = !tr;
+  trRysujPulpit();
 }
 
 // pyta o zgodę, jeśli w otwartym treningu są niezapisane zmiany
@@ -352,6 +357,7 @@ async function edytujWybranyTrening() {
 
 // otwiera trening: ćwiczenia z planu + to, co już zapisano
 async function otworzTrening(tr) {
+  trZamknijOkno();   // start z okienka (formularz albo plan w okienku)
   let zPlanu = [];
   if (tr.plan_id) {
     const { data, error } = await db.from('plan_cwiczenia')
@@ -418,6 +424,7 @@ function zbudujFormularz() {
   dodaj.onclick = dodajCwiczenieDoTreningu;
   dod.append(dodaj);
   box.append(dod);
+  trPoBudowieFormularza();   // tryb skupienia albo tabela serii
 }
 
 // ===== lista ćwiczeń: zwinięty wiersz z kropkami postępu, po kliknięciu rozwijają się serie =====
@@ -545,6 +552,13 @@ function dodajCwiczenieDoTreningu() {
   }
   const c = { nazwa, serie };
   aktywneCw.push(c);
+  if (trWidoki.trening !== 'lista') {
+    if (trWidoki.trening === 'skupienie') trSkupienieNr = aktywneCw.length - 1;   // od razu nowe ćwiczenie
+    trPrzebudujFormularz();
+    document.getElementById('dodCwNazwa').value = '';
+    document.getElementById('dodCwSerie').value = '';
+    return;
+  }
   const pusty = document.getElementById('pustyTrening');
   if (pusty) pusty.remove();
   const blok = zbudujBlok(c);
@@ -588,6 +602,7 @@ async function zapiszBlok(blok, cicho) {
   blok.dataset.zmienione = '';
   blok.querySelector('.cwStatus').textContent = nowe.length ? '✓ zapisane' : '';
   odswiezPostep(blok);
+  trPoZapisieCwiczenia();
   await aktualizujOsiagi(aktywnyTrening.id, cw, rekordy);
   return true;
 }
@@ -624,13 +639,18 @@ function zamknijTrening() {
 
 // ===== historia treningów =====
 async function wczytajTreningi(wybierzId) {
-  const { data, error } = await db.from('treningi').select('id, nazwa, data')
+  const { data, error } = await db.from('treningi').select('id, nazwa, data, plan_id')
     .order('data', { ascending: false }).order('id', { ascending: false });
   if (error) return alert('Błąd: ' + error.message);
   const sel = document.getElementById('trWybor');
   sel.innerHTML = data.map(t => `<option value="${t.id}">${t.data} – ${trEsc(t.nazwa)}</option>`).join('');
   if (wybierzId) sel.value = wybierzId;
+  trTreningiDane = data;
+  trSerieCache = {};   // serie mogły się zmienić
   wczytajSerie();
+  trRysujHistorie();   // oś czasu albo kalendarz
+  if (trPlanyDane && trWidoki.plany === 'tabela') trRysujPlany();   // kolumny Ostatnio i Razy
+  trRysujPulpit();
 }
 
 async function usunTrening() {
@@ -758,8 +778,10 @@ async function wczytajStaty() {
     .map(c => `<option value="${trEsc(c)}">${trEsc(c)}</option>`).join('');
   if (poprzednie && statDane[poprzednie]) sel.value = poprzednie;
 
+  trSerieStat = data;
   rysujStaty();
   rysujWszystkie();
+  trRysujStatyWidok();   // kafelki, rekordy albo siatka wykresów
 }
 
 function rysujStaty() {
@@ -851,6 +873,7 @@ function zbudujOsiagiUI() {
   div.id = 'trOsiagi';
   div.hidden = true;
   div.innerHTML = `
+    <div id="osiagiZgodaPanel">
     <h3>Nowe osiągi</h3>
     <p id="osiagiInfo">Tu widać nowe rekordy siłowe użytkowników (wzrost szacowanego maksimum na 1 powtórzenie).
       Jeśli się zgodzisz, inni zobaczą Twoją nazwę użytkownika, nazwę ćwiczenia, szacowany max i procent progresu.
@@ -861,8 +884,16 @@ function zbudujOsiagiUI() {
       <button id="osiagiZgoda" class="btn" onclick="ustawZgode(true)">Zgadzam się na wyświetlanie moich osiągów</button>
       <button id="osiagiRezygnacja" class="btn" onclick="ustawZgode(false)">Rezygnuję z wyświetlania moich osiągów</button>
     </p>
-    <h4>Ostatnie osiągi użytkowników</h4>
-    <ul id="listaOsiagow"></ul>`;
+    </div>
+    <div id="osiagiListaPanel">
+      <h4>Ostatnie osiągi użytkowników</h4>
+      <p id="osiagiFiltr" role="group" aria-label="Pokaż osiągi">
+        <button class="btn osiagiFiltrBtn" type="button" data-filtr="wszyscy" aria-pressed="true">Wszyscy</button>
+        <button class="btn osiagiFiltrBtn" type="button" data-filtr="moje" aria-pressed="false">Tylko moje</button>
+      </p>
+      <ul id="listaOsiagow"></ul>
+      <div id="osiagiKarty" hidden></div>
+    </div>`;
   trening.appendChild(div);
 }
 
@@ -922,15 +953,10 @@ async function wczytajOsiagi() {
   ul.innerHTML = '';
   const { data, error } = await db.from('osiagi').select('*')
     .order('created_at', { ascending: false }).limit(30);
-  if (error) { ul.textContent = 'Błąd: ' + error.message; return; }
-  if (data.length === 0) { ul.textContent = 'Na razie brak osiągów do pokazania.'; return; }
-
-  data.forEach(o => {
-    const li = document.createElement('li');
-    li.className = 'osiag';
-    li.textContent = `${o.nazwa} – ${o.cwiczenie}: +${o.procent}% (szacowany max ${o.poprzedni} → ${o.nowy} kg) · ${new Date(o.created_at).toLocaleDateString('pl-PL')}`;
-    ul.appendChild(li);
-  });
+  if (error) { trOsiagiDane = null; ul.textContent = 'Błąd: ' + error.message; return; }
+  trOsiagiDane = data;
+  trRysujOsiagi();   // lista albo karty, z filtrem Wszyscy / Tylko moje
+  trRysujPulpit();
 }
 
 // po zapisaniu ćwiczenia: jeśli jest zgoda, odświeża osiąg tego ćwiczenia w tym treningu
@@ -973,6 +999,1316 @@ async function aktualizujOsiagi(trening_id, cwiczenie, rekordy) {
 }
 
 zbudujOsiagiUI();
+
+// =====================================================================
+// ===== WIDOKI I UKŁADY (przyciski Widok ▾ i Układ ▾ w nagłówku Treningu) =====
+// Każda podstrona ma swój wygląd (Widok ▾), cała sekcja ma układ strony (Układ ▾).
+// Wybory są zapamiętane w localStorage, a dane w pamięci (trPlanyDane, trTreningiDane,
+// trSerieStat, trOsiagiDane), więc zmiana widoku nie pyta bazy.
+// =====================================================================
+const TR_WIDOKI = {
+  plany: [['lista', '☰', 'Lista'], ['karty', '▤', 'Karty'], ['tabela', '▦', 'Tabela'], ['obok', '◫', 'Szczegóły obok'], ['kompakt', '≡', 'Kompakt']],
+  trening: [['lista', '☰', 'Lista ćwiczeń'], ['skupienie', '◎', 'Tryb skupienia'], ['tabela', '▦', 'Tabela serii']],
+  historia: [['lista', '☰', 'Lista z wyborem'], ['os', '┆', 'Oś czasu'], ['kalendarz', '▣', 'Kalendarz']],
+  staty: [['wykresy', '∿', 'Wykresy'], ['kafelki', '▤', 'Kafelki z liczbami'], ['rekordy', '▦', 'Rekordy (tabela)'], ['siatka', '▩', 'Siatka wykresów']],
+  osiagi: [['lista', '☰', 'Lista'], ['karty', '▤', 'Karty']]
+};
+// które grupy widoków pokazuje menu na danej podstronie (podstrona Treningi ma dwie)
+const TR_GRUPY = {
+  trPlany: [['plany', null]],
+  trSesja: [['trening', 'Otwarty trening'], ['historia', 'Historia']],
+  trStaty: [['staty', null]],
+  trOsiagi: [['osiagi', null]]
+};
+const TR_UKLADY = [['kolumny', '◫', 'Dwie kolumny'], ['okienko', '⧉', 'Formularz w okienku'], ['klasyczny', '▭', 'Klasyczny'], ['pulpit', '⊞', 'Pulpit treningu']];
+const TR_DOMYSLNE = { plany: 'lista', trening: 'lista', historia: 'lista', staty: 'wykresy', osiagi: 'lista' };
+const TR_SZEROKI = window.matchMedia('(min-width: 900px)');   // od tej szerokości działa układ „Dwie kolumny”
+
+let trZakladka = 'trPlany';
+let trWidoki = trWczytajWidoki();
+let trUklad = trWczytajUklad();
+let trPlanyDane = null;       // plany z ćwiczeniami (wczytajPlany)
+let trTreningiDane = null;    // wszystkie treningi: id, nazwa, data, plan_id (wczytajTreningi)
+let trSerieStat = null;       // serie z ciężarem z datą treningu (wczytajStaty)
+let trOsiagiDane = null;      // ostatnie osiągi (wczytajOsiagi)
+let trSerieCache = {};        // { idTreningu: [serie] } dla osi czasu i kalendarza
+let trWybranyPlan = null;     // plan pokazany w panelu obok listy
+let trPlanSort = { kol: null, kier: 1 };
+let trRekordySort = { kol: 'e1rm', kier: -1 };
+let trSkupienieNr = 0;        // bieżące ćwiczenie w trybie skupienia
+let trSkupienieTrening = null;
+let trHistoriaIle = 20;       // ile treningów pokazuje oś czasu
+let trHistoriaOtwarte = new Set();
+let trHistoriaNr = 0;         // licznik rysowań historii (stare, spóźnione rysowanie jest pomijane)
+let trKalMiesiac = null;      // pierwszy dzień miesiąca w kalendarzu treningów
+let trKalDzien = null;        // wybrany dzień w kalendarzu
+let trOsiagiFiltr = 'wszyscy';
+let trWykresySiatki = [];
+let trOknoTryb = null;        // 'formularz' albo 'plan'
+let trOknoPlan = null;
+let trOtwarteMenu = null;     // 'widok' albo 'uklad'
+let trOsiagiPulpitPobrane = false;
+
+function trWczytajWidoki() {
+  let z = {};
+  try { z = JSON.parse(localStorage.getItem('zenithWidokTreningu')) || {}; } catch (e) { z = {}; }
+  const w = {};
+  Object.keys(TR_DOMYSLNE).forEach(k => {
+    w[k] = TR_WIDOKI[k].some(o => o[0] === z[k]) ? z[k] : TR_DOMYSLNE[k];
+  });
+  return w;
+}
+
+function trWczytajUklad() {
+  let u = null;
+  try { u = localStorage.getItem('zenithUkladTreningu'); } catch (e) { u = null; }
+  return TR_UKLADY.some(o => o[0] === u) ? u : 'kolumny';
+}
+
+// ----- małe pomocniki -----
+function trElement(tag, klasa, tekst) {
+  const e = document.createElement(tag);
+  if (klasa) e.className = klasa;
+  if (tekst !== undefined && tekst !== null) e.textContent = tekst;
+  return e;
+}
+
+function trPrzycisk(tekst, klasa, akcja) {
+  const b = trElement('button', 'btn' + (klasa ? ' ' + klasa : ''), tekst);
+  b.type = 'button';
+  if (akcja) b.onclick = akcja;
+  return b;
+}
+
+// klik w kartę lub wiersz (poza przyciskami i polami) też otwiera
+function trKlikOtwiera(e, akcja) {
+  e.addEventListener('click', ev => {
+    if (ev.target.closest('button, a, input, select, textarea')) return;
+    akcja();
+  });
+}
+
+// odmiana: 1 trening, 2 treningi, 5 treningów (zwraca samo słowo)
+function trSlowo(n, jeden, kilka, wiele) {
+  if (n === 1) return jeden;
+  const k = n % 10;
+  const s = n % 100;
+  return (k >= 2 && k <= 4 && !(s >= 12 && s <= 14)) ? kilka : wiele;
+}
+
+function trDataZ(tekst) {
+  const [r, m, d] = tekst.split('-').map(Number);
+  return new Date(r, m - 1, d);
+}
+
+function trTekstDaty(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function trDodajDni(tekst, n) {
+  const d = trDataZ(tekst);
+  d.setDate(d.getDate() + n);
+  return trTekstDaty(d);
+}
+
+function trPoniedzialek(tekst) {
+  const d = trDataZ(tekst);
+  d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+  return trTekstDaty(d);
+}
+
+// ile dni od a do b
+function trRoznicaDni(a, b) {
+  return Math.round((trDataZ(b) - trDataZ(a)) / 86400000);
+}
+
+function trKrotkaData(tekst) {
+  return trDataZ(tekst).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+function trIleTemu(tekst) {
+  if (!tekst) return '–';
+  const n = trRoznicaDni(tekst, dzisiaj());
+  if (n < 0) return trKrotkaData(tekst);
+  if (n === 0) return 'dziś';
+  if (n === 1) return 'wczoraj';
+  return n + ' dni temu';
+}
+
+function trLiczba(x) {
+  return Math.round(x).toLocaleString('pl-PL');
+}
+
+function trObjetosc(serie) {
+  return serie.reduce((s, x) => s + (Number(x.kg) || 0) * (Number(x.powtorzenia) || 0), 0);
+}
+
+// ----- pasek: Widok ▾, Układ ▾, + Plan / + Trening -----
+function trUstawIkonyPaska() {
+  const grupa = TR_GRUPY[trZakladka][0][0];
+  const opcja = TR_WIDOKI[grupa].find(o => o[0] === trWidoki[grupa]);
+  el('trWidokIkona').textContent = opcja[1];
+  el('trWidokBtn').title = 'Widok: ' + opcja[2];
+  const u = TR_UKLADY.find(o => o[0] === trUklad);
+  el('trUkladIkona').textContent = u[1];
+  el('trUkladBtn').title = 'Układ: ' + u[2];
+}
+
+function trPoZmianieZakladki() {
+  trZamknijMenu();
+  const nowy = el('trNowyBtn');
+  nowy.hidden = !(trUklad === 'okienko' && (trZakladka === 'trPlany' || trZakladka === 'trSesja'));
+  nowy.textContent = trZakladka === 'trSesja' ? '+ Trening' : '+ Plan';
+  trUstawIkonyPaska();
+  trRysujPulpit();
+}
+
+function trOpcjaMenu(ikona, nazwa, wybrana, akcja) {
+  const b = trElement('button', 'btn trMenuOpcja' + (wybrana ? ' aktywna' : ''));
+  b.type = 'button';
+  b.setAttribute('role', 'menuitemradio');
+  b.setAttribute('aria-checked', wybrana ? 'true' : 'false');
+  const znak = trElement('span', 'trMenuZnak', ikona);
+  const ptaszek = trElement('span', 'trMenuWybrany', wybrana ? '✓' : '');
+  znak.setAttribute('aria-hidden', 'true');
+  ptaszek.setAttribute('aria-hidden', 'true');
+  b.append(znak, ' ' + nazwa, ptaszek);
+  b.onclick = () => { trZamknijMenu(true); akcja(); };
+  return b;
+}
+
+function trZbudujMenu(rodzaj) {
+  const menu = el(rodzaj === 'widok' ? 'trWidokMenu' : 'trUkladMenu');
+  menu.innerHTML = '';
+  if (rodzaj === 'uklad') {
+    TR_UKLADY.forEach(([u, ik, n]) => menu.append(trOpcjaMenu(ik, n, trUklad === u, () => trUstawUklad(u))));
+    return;
+  }
+  TR_GRUPY[trZakladka].forEach(([grupa, tytul]) => {
+    if (tytul) {
+      const t = trElement('div', 'trMenuGrupa', tytul);
+      t.setAttribute('role', 'presentation');
+      menu.append(t);
+    }
+    TR_WIDOKI[grupa].forEach(([w, ik, n]) =>
+      menu.append(trOpcjaMenu(ik, n, trWidoki[grupa] === w, () => trUstawWidok(grupa, w))));
+  });
+}
+
+function trOtworzMenu(rodzaj) {
+  if (trOtwarteMenu === rodzaj) return trZamknijMenu(true);
+  trZamknijMenu();
+  trZbudujMenu(rodzaj);
+  const menu = el(rodzaj === 'widok' ? 'trWidokMenu' : 'trUkladMenu');
+  menu.hidden = false;
+  el(rodzaj === 'widok' ? 'trWidokBtn' : 'trUkladBtn').setAttribute('aria-expanded', 'true');
+  trOtwarteMenu = rodzaj;
+  const opcje = [...menu.querySelectorAll('.trMenuOpcja')];
+  (opcje.find(o => o.classList.contains('aktywna')) || opcje[0]).focus();
+}
+
+function trZamknijMenu(oddajFokus) {
+  if (!trOtwarteMenu) return;
+  const przycisk = el(trOtwarteMenu === 'widok' ? 'trWidokBtn' : 'trUkladBtn');
+  el('trWidokMenu').hidden = true;
+  el('trUkladMenu').hidden = true;
+  el('trWidokBtn').setAttribute('aria-expanded', 'false');
+  el('trUkladBtn').setAttribute('aria-expanded', 'false');
+  trOtwarteMenu = null;
+  if (oddajFokus) przycisk.focus();
+}
+
+function trKlawiszeMenu(e) {
+  const opcje = [...e.currentTarget.querySelectorAll('.trMenuOpcja')];
+  const i = opcje.indexOf(document.activeElement);
+  let n = null;
+  if (e.key === 'ArrowDown') n = (i + 1) % opcje.length;
+  else if (e.key === 'ArrowUp') n = (i - 1 + opcje.length) % opcje.length;
+  else if (e.key === 'Home') n = 0;
+  else if (e.key === 'End') n = opcje.length - 1;
+  else if (e.key === 'Escape') { e.preventDefault(); trZamknijMenu(true); return; }
+  else if (e.key === 'Tab') { trZamknijMenu(); return; }
+  if (n !== null) { e.preventDefault(); opcje[n].focus(); }
+}
+
+function trUstawWidok(grupa, w) {
+  trWidoki[grupa] = w;
+  try { localStorage.setItem('zenithWidokTreningu', JSON.stringify(trWidoki)); } catch (e) { /* bez zapamiętania */ }
+  trUstawIkonyPaska();
+  if (grupa === 'plany') trRysujPlany();
+  if (grupa === 'trening') {
+    el('formularzSerii').dataset.widok = w;
+    if (aktywnyTrening) trPrzebudujFormularz();   // wpisane, niezapisane wartości zostają
+  }
+  if (grupa === 'historia') trRysujHistorie();
+  if (grupa === 'staty') trRysujStatyWidok();
+  if (grupa === 'osiagi') trRysujOsiagi();
+}
+
+function trUstawUklad(u) {
+  trUklad = u;
+  try { localStorage.setItem('zenithUkladTreningu', u); } catch (e) { /* bez zapamiętania */ }
+  el('trening').dataset.uklad = u;
+  if (u !== 'okienko' && trOknoTryb === 'formularz') trZamknijOkno();
+  trPoZmianieZakladki();
+  trRysujPlany();   // panel obok listy zależy od układu
+}
+
+// ===== PLANY: widoki =====
+// panel z wybranym planem obok listy: widok „Szczegóły obok” albo układ „Dwie kolumny” na szerokim ekranie
+function trPanelPlanu() {
+  return trWidoki.plany === 'obok' || (trUklad === 'kolumny' && TR_SZEROKI.matches);
+}
+
+function trCwiczeniaPlanu(p) {
+  return (p.plan_cwiczenia || []).slice().sort((a, b) => a.id - b.id);
+}
+
+function trSumaSerii(cw) {
+  return cw.reduce((s, c) => s + (c.serie || 0), 0);
+}
+
+// ile razy i kiedy ostatnio zaczęto trening z planu
+function trUzyciaPlanu(id) {
+  const t = (trTreningiDane || []).filter(x => String(x.plan_id) === String(id));
+  return { razy: t.length, ostatnio: t.length ? t.map(x => x.data).sort().pop() : null };
+}
+
+function trRysujPlany() {
+  if (!trPlanyDane) return;
+  const box = el('listaPlanow');
+  box.innerHTML = '';
+  box.dataset.widok = trWidoki.plany;
+  if (trWybranyPlan !== null && !trPlanyDane.some(p => p.id === trWybranyPlan)) trWybranyPlan = null;
+  const panel = trPanelPlanu();
+  el('trPlany').classList.toggle('trZPanelem', panel);
+  el('trPlanPanel').hidden = !panel;
+
+  if (trPlanyDane.length === 0) {
+    box.textContent = 'Nie masz jeszcze żadnych planów.';
+  } else if (trWidoki.plany === 'karty') box.append(trZbudujPlanKarty());
+  else if (trWidoki.plany === 'tabela') box.append(trZbudujPlanTabele());
+  else if (trWidoki.plany === 'obok') box.append(trZbudujPlanNazwy());
+  else if (trWidoki.plany === 'kompakt') box.append(trZbudujPlanKompakt());
+  else trPlanyDane.forEach(p => box.append(zbudujPlan(p)));
+
+  if (panel) trRysujPanelPlanu();
+  if (trOknoTryb === 'plan') {
+    const p = trPlanyDane.find(x => x.id === trOknoPlan);
+    if (p && !panel) trRysujOknoPlanu(p);
+    else trZamknijOkno();
+  }
+  trRysujPulpit();
+}
+
+// nazwa planu jako przycisk otwierający plan (w panelu albo w okienku)
+function trNazwaPlanuBtn(p, klasa) {
+  const b = trPrzycisk(p.nazwa, 'trPlanNazwaBtn' + (klasa ? ' ' + klasa : ''), () => trPokazPlan(p.id));
+  b.title = 'Pokaż ćwiczenia planu';
+  return b;
+}
+
+function trStartPlanuBtn(p, tekst) {
+  const b = trPrzycisk(tekst, 'trStartBtn', () => zacznijTreningZPlanu(p.id));
+  b.setAttribute('aria-label', 'Zacznij trening: ' + p.nazwa);
+  return b;
+}
+
+function trWybranyWPanelu(p) {
+  return trPanelPlanu() && trWybranyPlan === p.id;
+}
+
+function trZbudujPlanKarty() {
+  const siatka = trElement('div', 'trPlanKarty');
+  trPlanyDane.forEach(p => {
+    const cw = trCwiczeniaPlanu(p);
+    const karta = trElement('div', 'trPlanKarta' + (trWybranyWPanelu(p) ? ' wybrany' : ''));
+    karta.dataset.id = p.id;
+    const tytul = trElement('h4', 'trPlanKartaNazwa');
+    tytul.append(trNazwaPlanuBtn(p));
+    const meta = trElement('div', 'trPlanMeta', liczbaCwiczen(cw.length) + ' · ' + liczbaSerii(trSumaSerii(cw)));
+    const ul = trElement('ul', 'trPlanKartaCw');
+    cw.slice(0, 3).forEach(c => ul.append(trElement('li', null, c.nazwa)));
+    if (cw.length > 3) ul.append(trElement('li', 'trPlanWiecej', 'i jeszcze ' + (cw.length - 3) + '…'));
+    if (cw.length === 0) ul.append(trElement('li', 'trPlanWiecej', 'bez ćwiczeń'));
+    const akcje = trElement('div', 'trPlanAkcje');
+    akcje.append(trStartPlanuBtn(p, '▶ Zacznij'), trPrzycisk('Edytuj', 'trEdytujBtn', () => trPokazPlan(p.id, true)));
+    karta.append(tytul, meta, ul, akcje);
+    trKlikOtwiera(karta, () => trPokazPlan(p.id));
+    siatka.append(karta);
+  });
+  return siatka;
+}
+
+// przycisk sortowania w nagłówku tabeli: rosnąco, malejąco, potem kolejność domyślna
+function trNaglowekSortu(tekst, kol, stan, rysuj, klasa) {
+  const th = trElement('th', klasa || null);
+  th.scope = 'col';
+  const b = trPrzycisk(tekst, 'trSortuj', () => {
+    if (stan.kol !== kol) { stan.kol = kol; stan.kier = 1; }
+    else if (stan.kier === 1) stan.kier = -1;
+    else stan.kol = null;
+    rysuj();
+    const nowy = document.querySelector(`.trSortuj[data-kol="${kol}"]`);
+    if (nowy) nowy.focus();
+  });
+  b.dataset.kol = kol;
+  if (stan.kol === kol) {
+    b.append(stan.kier === 1 ? ' ▲' : ' ▼');
+    th.setAttribute('aria-sort', stan.kier === 1 ? 'ascending' : 'descending');
+  }
+  th.append(b);
+  return th;
+}
+
+// sortowanie: puste wartości zawsze na końcu
+function trSortuj(wiersze, stan) {
+  if (!stan.kol) return wiersze;
+  const k = stan.kol;
+  return wiersze.slice().sort((a, b) => {
+    const x = a[k];
+    const y = b[k];
+    if (x == null && y == null) return 0;
+    if (x == null) return 1;
+    if (y == null) return -1;
+    return (typeof x === 'string' ? x.localeCompare(y, 'pl') : x - y) * stan.kier;
+  });
+}
+
+function trZbudujPlanTabele() {
+  const wiersze = trPlanyDane.map(p => {
+    const cw = trCwiczeniaPlanu(p);
+    const u = trUzyciaPlanu(p.id);
+    return { p, nazwa: p.nazwa, cw: cw.length, serie: trSumaSerii(cw), ostatnio: u.ostatnio, razy: u.razy };
+  });
+  const tabela = trElement('table', 'trTabela trPlanTabela');
+  tabela.id = 'trPlanTabela';
+  const glowa = document.createElement('thead');
+  const tr = document.createElement('tr');
+  [['nazwa', 'Nazwa'], ['cw', 'Ćw.'], ['serie', 'Serii'], ['ostatnio', 'Ostatnio'], ['razy', 'Razy']]
+    .forEach(([k, t]) => tr.append(trNaglowekSortu(t, k, trPlanSort, trRysujPlany, k === 'nazwa' ? null : 'trLiczbaKol')));
+  const pusty = trElement('th', 'trAkcjeKol');
+  pusty.append(trElement('span', 'trUkryty', 'Akcje'));
+  tr.append(pusty);
+  glowa.append(tr);
+  const cialo = document.createElement('tbody');
+  trSortuj(wiersze, trPlanSort).forEach(w => {
+    const r = trElement('tr', 'trPlanWiersz' + (trWybranyWPanelu(w.p) ? ' wybrany' : ''));
+    r.dataset.id = w.p.id;
+    const nazwa = document.createElement('td');
+    nazwa.append(trNazwaPlanuBtn(w.p));
+    const start = trElement('td', 'trAkcjeKol');
+    start.append(trStartPlanuBtn(w.p, '▶'));
+    r.append(nazwa, trElement('td', 'trLiczbaKol', w.cw), trElement('td', 'trLiczbaKol', w.serie),
+      trElement('td', 'trLiczbaKol trData', trIleTemu(w.ostatnio)), trElement('td', 'trLiczbaKol', w.razy), start);
+    trKlikOtwiera(r, () => trPokazPlan(w.p.id));
+    cialo.append(r);
+  });
+  tabela.append(glowa, cialo);
+  return tabela;
+}
+
+// widok „Szczegóły obok”: same nazwy planów (szczegóły w panelu)
+function trZbudujPlanNazwy() {
+  const lista = trElement('div', 'trPlanNazwy');
+  trPlanyDane.forEach(p => {
+    const cw = trCwiczeniaPlanu(p);
+    const wybrany = trWybranyPlan === p.id;
+    const b = trPrzycisk('', 'trPlanNazwa' + (wybrany ? ' wybrany' : ''), () => trPokazPlan(p.id));
+    b.dataset.id = p.id;
+    b.setAttribute('aria-pressed', wybrany ? 'true' : 'false');
+    b.append(trElement('span', 'trPlanNazwaTekst', p.nazwa), trElement('span', 'trPlanMeta', liczbaCwiczen(cw.length)));
+    lista.append(b);
+  });
+  return lista;
+}
+
+function trZbudujPlanKompakt() {
+  const lista = trElement('div', 'trPlanKompakt');
+  trPlanyDane.forEach(p => {
+    const cw = trCwiczeniaPlanu(p);
+    const linia = trElement('div', 'trPlanLinia' + (trWybranyWPanelu(p) ? ' wybrany' : ''));
+    linia.dataset.id = p.id;
+    linia.append(trNazwaPlanuBtn(p), trElement('span', 'trPlanMeta', cw.length + ' ćw / ' + liczbaSerii(trSumaSerii(cw))),
+      trStartPlanuBtn(p, '▶'));
+    lista.append(linia);
+  });
+  return lista;
+}
+
+// pokazuje plan: w panelu obok, w liście (rozwinięty) albo w okienku
+function trPokazPlan(id, edycja) {
+  const p = (trPlanyDane || []).find(x => x.id === id);
+  if (!p) return;
+  const stan = planyStan[id] || (planyStan[id] = { otwarty: false, edycja: false });
+  if (edycja !== undefined) stan.edycja = edycja;
+  if (trPanelPlanu()) {
+    trWybranyPlan = id;
+    trRysujPlany();
+    const panel = el('trPlanPanel');
+    if (!TR_SZEROKI.matches && panel.scrollIntoView) panel.scrollIntoView({ block: 'start' });
+    return;
+  }
+  if (trWidoki.plany === 'lista') {
+    stan.otwarty = true;
+    trRysujPlany();
+    return;
+  }
+  trOtworzOkno('plan', p);
+}
+
+function trRysujPanelPlanu() {
+  const panel = el('trPlanPanel');
+  panel.innerHTML = '';
+  const p = trPlanyDane.find(x => x.id === trWybranyPlan);
+  if (!p) {
+    panel.append(trElement('p', 'trPanelPusty', trPlanyDane.length
+      ? 'Wybierz plan z listy, żeby zobaczyć jego ćwiczenia.'
+      : 'Utwórz pierwszy plan, a pojawi się tutaj.'));
+    return;
+  }
+  panel.append(trSzczegolyPlanu(p, true));
+}
+
+// szczegóły planu (panel i okienko): nagłówek z przyciskami, potem odczyt albo edycja
+function trSzczegolyPlanu(p, zTytulem) {
+  const stan = planyStan[p.id] || (planyStan[p.id] = { otwarty: false, edycja: false });
+  const cw = trCwiczeniaPlanu(p);
+  const box = trElement('div', 'trPlanSzczegoly');
+  box.dataset.id = p.id;
+  const gora = trElement('div', 'trPlanGora');
+  if (zTytulem) gora.append(trElement('h3', 'trPlanTytul', p.nazwa));
+  const akcje = trElement('span', 'planAkcje');
+  akcje.append(trStartPlanuBtn(p, '▶ Zacznij trening'), ' ',
+    trPrzycisk(stan.edycja ? 'Gotowe' : 'Edytuj', 'trEdytujBtn', () => {
+      stan.edycja = !stan.edycja;
+      wczytajPlany();
+    }));
+  gora.append(akcje);
+  const tresc = trElement('div', 'planSzczegoly');
+  tresc.append(...(stan.edycja ? edycjaPlanu(p, cw) : odczytPlanu(cw)));
+  box.append(gora, tresc);
+  return box;
+}
+
+// ===== okienko: formularz (układ „Formularz w okienku”) albo plan (widoki bez panelu) =====
+function trOtworzOkno(tryb, p) {
+  const okno = el('trOkno');
+  if (okno.open || trOknoTryb) trZamknijOkno();
+  trOknoTryb = tryb;
+  const tresc = el('trOknoTresc');
+  tresc.innerHTML = '';
+  okno.dataset.tryb = tryb;
+  if (tryb === 'formularz') {
+    const formularz = el(trZakladka === 'trSesja' ? 'trStart' : 'trNowyPlan');
+    el('trOknoTytul').textContent = trZakladka === 'trSesja' ? 'Zacznij trening' : 'Nowy plan';
+    tresc.append(formularz);
+    okno.dataset.formularz = formularz.id;
+  } else {
+    trOknoPlan = p.id;
+    trRysujOknoPlanu(p);
+  }
+  okno.showModal();
+  const pole = tresc.querySelector('input, select, button');
+  if (pole) pole.focus();
+}
+
+function trRysujOknoPlanu(p) {
+  el('trOknoTytul').textContent = p.nazwa;
+  const tresc = el('trOknoTresc');
+  tresc.innerHTML = '';
+  tresc.append(trSzczegolyPlanu(p, false));
+}
+
+// sprzątanie od razu po close() (zdarzenie close przychodzi asynchronicznie)
+function trZamknijOkno() {
+  const okno = el('trOkno');
+  if (okno.open) okno.close();
+  trPoZamknieciuOkna();
+}
+
+function trPoZamknieciuOkna() {
+  const okno = el('trOkno');
+  const id = okno.dataset.formularz;
+  if (id) {
+    const formularz = el(id);
+    const cel = el(id === 'trStart' ? 'trSesja' : 'trPlany');
+    if (formularz.parentElement !== cel) cel.prepend(formularz);   // formularz wraca na swoje miejsce
+    delete okno.dataset.formularz;
+  }
+  if (trOknoTryb) {
+    trOknoTryb = null;
+    trOknoPlan = null;
+    delete okno.dataset.tryb;
+    el('trOknoTresc').innerHTML = '';
+  }
+}
+
+// ===== OTWARTY TRENING: lista ćwiczeń, tryb skupienia, tabela serii =====
+function trPoBudowieFormularza() {
+  el('formularzSerii').dataset.widok = trWidoki.trening;
+  if (!aktywnyTrening) return;
+  if (trWidoki.trening === 'tabela') trZbudujTabeleSerii();
+  else if (trWidoki.trening === 'skupienie') trUstawSkupienie();
+}
+
+// po zapisie ćwiczenia: postęp w trybie skupienia i pulpit
+function trPoZapisieCwiczenia() {
+  if (trWidoki.trening === 'skupienie') trPokazSkupienie();
+  trRysujPulpit();
+}
+
+// niezapisane wartości z formularza: { ćwiczenie: [[kg, powt], ...] }
+function trZbierzWpisane() {
+  const w = {};
+  document.querySelectorAll('#formularzSerii .cwBlok[data-zmienione="1"]').forEach(b => {
+    w[b.dataset.cw] = [...b.querySelectorAll('.wiersz')]
+      .map(x => [x.querySelector('.wKg').value, x.querySelector('.wPow').value]);
+  });
+  return w;
+}
+
+// buduje formularz w bieżącym widoku i przenosi do niego wpisane, niezapisane wartości
+function trPrzebudujFormularz() {
+  const wpisane = trZbierzWpisane();
+  zbudujFormularz();
+  document.querySelectorAll('#formularzSerii .cwBlok').forEach(b => {
+    const w = wpisane[b.dataset.cw];
+    if (!w) return;
+    if (b.tagName === 'TR') {
+      while (b.querySelectorAll('.trSeriaKom').length < w.length) trDodajKolumneSerii();
+      [...b.querySelectorAll('.trSeriaKom')].slice(0, w.length).forEach(k => k.classList.add('wiersz'));
+    } else {
+      const wiersze = b.querySelector('.cwWiersze');
+      while (wiersze.children.length < w.length) wiersze.append(zbudujWiersz(wiersze.children.length + 1));
+    }
+    const rzedy = [...b.querySelectorAll('.wiersz')];
+    w.forEach(([kg, pow], i) => {
+      rzedy[i].querySelector('.wKg').value = kg;
+      rzedy[i].querySelector('.wPow').value = pow;
+    });
+    b.dataset.zmienione = '1';
+    b.querySelector('.cwStatus').textContent = 'niezapisane zmiany';
+    odswiezPostep(b);
+  });
+  if (trWidoki.trening === 'skupienie') trPokazSkupienie();
+}
+
+// --- tryb skupienia: jedno ćwiczenie na ekranie ---
+function trUstawSkupienie() {
+  if (trSkupienieTrening !== aktywnyTrening.id) {   // nowy trening: pierwsze niedokończone ćwiczenie
+    trSkupienieTrening = aktywnyTrening.id;
+    const i = aktywneCw.findIndex(c => (zapisane[c.nazwa] || []).length < (c.serie || 1));
+    trSkupienieNr = i >= 0 ? i : 0;
+  }
+  const bloki = el('blokiCw');
+  const gora = trElement('div', 'trSkupienieGora');
+  gora.id = 'trSkupienie';
+  const dol = trElement('div', 'trSkupieniePrzyciski');
+  dol.id = 'trSkupienieDol';
+  bloki.before(gora);
+  bloki.after(dol);
+  bloki.querySelectorAll('.cwBlok').forEach(b => przelaczCw(b, true));
+  trPokazSkupienie();
+}
+
+function trPokazSkupienie() {
+  const gora = el('trSkupienie');
+  const dol = el('trSkupienieDol');
+  if (!gora || !dol) return;
+  const bloki = [...document.querySelectorAll('#blokiCw .cwBlok')];
+  gora.innerHTML = '';
+  dol.innerHTML = '';
+  gora.hidden = dol.hidden = bloki.length === 0;
+  if (bloki.length === 0) return;
+  trSkupienieNr = Math.min(Math.max(trSkupienieNr, 0), bloki.length - 1);
+  bloki.forEach((b, i) => b.classList.toggle('trBiezacy', i === trSkupienieNr));
+  const gotowe = bloki.filter(b => (zapisane[b.dataset.cw] || []).length > 0).length;
+  const pasek = document.createElement('progress');
+  pasek.className = 'trSkupieniePasek';
+  pasek.max = bloki.length;
+  pasek.value = gotowe;
+  pasek.setAttribute('aria-label', `Zapisane ćwiczenia: ${gotowe} z ${bloki.length}`);
+  gora.append(trElement('span', 'trSkupienieNr', `Ćwiczenie ${trSkupienieNr + 1} z ${bloki.length}`), pasek,
+    trElement('span', 'trSkupienieGotowe', `${gotowe}/${bloki.length} zapisane`));
+  const poprz = trPrzycisk('← Poprzednie', 'trPoprzednie', () => trPrzejdzSkupienie(-1));
+  const nast = trPrzycisk('Następne →', 'trNastepne', () => trPrzejdzSkupienie(1));
+  poprz.disabled = trSkupienieNr === 0;
+  nast.disabled = trSkupienieNr === bloki.length - 1;
+  dol.append(poprz, nast);
+}
+
+// przejście do innego ćwiczenia zapisuje bieżące (puste serie są pomijane)
+async function trPrzejdzSkupienie(o) {
+  const bloki = [...document.querySelectorAll('#blokiCw .cwBlok')];
+  const b = bloki[trSkupienieNr];
+  if (b && b.dataset.zmienione === '1') await zapiszBlok(b, true);
+  trSkupienieNr += o;
+  trPokazSkupienie();
+  const pole = document.querySelector('#blokiCw .cwBlok.trBiezacy .wKg');
+  if (pole) pole.focus();
+}
+
+// --- tabela serii: wiersz = ćwiczenie, kolumny = serie ---
+function trZbudujTabeleSerii() {
+  const bloki = el('blokiCw');
+  bloki.innerHTML = '';
+  if (aktywneCw.length === 0) {
+    const info = trElement('p', null, 'Ten trening nie ma jeszcze ćwiczeń. Dodaj pierwsze poniżej.');
+    info.id = 'pustyTrening';
+    bloki.append(info);
+    return;
+  }
+  const kolumn = Math.max(...aktywneCw.map(c => Math.max(c.serie || 1, (zapisane[c.nazwa] || []).length, 1)));
+  const tabela = trElement('table', 'trTabela trTabelaSerii');
+  tabela.id = 'trTabelaSerii';
+  const glowa = document.createElement('thead');
+  const tr = document.createElement('tr');
+  const pierwsza = trElement('th', null, 'Ćwiczenie');
+  pierwsza.scope = 'col';
+  tr.append(pierwsza);
+  for (let i = 1; i <= kolumn; i++) {
+    const th = trElement('th', 'trSeriaNaglowek', 'Seria ' + i);
+    th.scope = 'col';
+    tr.append(th);
+  }
+  const plus = trElement('th', 'trTabPlus');
+  const dodaj = trPrzycisk('+ seria', 'trDodajKolumne', trDodajKolumneSerii);
+  dodaj.title = 'Dodaj kolumnę serii do wszystkich ćwiczeń';
+  plus.append(dodaj);
+  const postep = trElement('th', 'trTabAkcje', 'Postęp');
+  postep.scope = 'col';
+  tr.append(plus, postep);
+  glowa.append(tr);
+  const cialo = document.createElement('tbody');
+  aktywneCw.forEach(c => cialo.append(trWierszTabeliSerii(c, kolumn)));
+  tabela.append(glowa, cialo);
+  const przewijanie = trElement('div', 'trTabelaPrzewijanie');
+  przewijanie.append(tabela);
+  bloki.append(przewijanie);
+}
+
+function trKomorkaSerii(i, s, prawdziwa, cw) {
+  const td = trElement('td', 'trSeriaKom' + (prawdziwa ? ' wiersz' : ''));
+  const kg = document.createElement('input');
+  kg.type = 'number';
+  kg.className = 'wKg';
+  kg.step = '0.5';
+  kg.min = '0';
+  kg.placeholder = 'kg';
+  kg.value = s ? s.kg : '';
+  kg.setAttribute('aria-label', `${cw}, seria ${i + 1}: kg`);
+  const pow = document.createElement('input');
+  pow.type = 'number';
+  pow.className = 'wPow';
+  pow.min = '1';
+  pow.placeholder = 'powt.';
+  pow.value = s ? s.powtorzenia : '';
+  pow.setAttribute('aria-label', `${cw}, seria ${i + 1}: powtórzenia`);
+  td.append(kg, trElement('span', 'trRazy', '×'), pow);
+  return td;
+}
+
+// wiersz ćwiczenia ma klasę cwBlok, więc zapis (zapiszBlok, zapiszWyniki) działa jak w liście
+function trWierszTabeliSerii(c, kolumn) {
+  const zap = zapisane[c.nazwa] || [];
+  const tr = trElement('tr', 'cwBlok');
+  tr.dataset.cw = c.nazwa;
+  const th = trElement('th', 'trTabCw');
+  th.scope = 'row';
+  th.append(trElement('span', 'cwNazwa', c.nazwa), trElement('span', 'cwStatus', zap.length ? '✓ zapisane' : ''));
+  tr.append(th);
+  const ile = Math.max(c.serie || 1, zap.length, 1);
+  // kolumny ponad liczbę serii ćwiczenia są zapasowe: liczą się (klasa wiersz) dopiero po wpisaniu czegoś
+  for (let i = 0; i < kolumn; i++) tr.append(trKomorkaSerii(i, zap[i], i < ile, c.nazwa));
+  tr.append(trElement('td', 'trTabPlus'));
+  const akcje = trElement('td', 'trTabAkcje');
+  const postep = trElement('span', 'cwPostep');
+  postep.append(kropki(0, 0), trElement('span', 'cwLicznik'));
+  const zapisz = trPrzycisk('Zapisz', 'trTabZapisz', () => zapiszCwiczenie(tr, zapisz));
+  akcje.append(postep, zapisz);
+  tr.append(akcje);
+  tr.addEventListener('input', e => {
+    const kom = e.target.closest('.trSeriaKom');
+    if (kom) kom.classList.add('wiersz');
+    tr.dataset.zmienione = '1';
+    th.querySelector('.cwStatus').textContent = 'niezapisane zmiany';
+    odswiezPostep(tr);
+  });
+  odswiezPostep(tr);
+  return tr;
+}
+
+function trDodajKolumneSerii() {
+  const tabela = el('trTabelaSerii');
+  if (!tabela) return;
+  const naglowki = tabela.querySelectorAll('thead .trSeriaNaglowek');
+  const th = trElement('th', 'trSeriaNaglowek', 'Seria ' + (naglowki.length + 1));
+  th.scope = 'col';
+  tabela.querySelector('thead .trTabPlus').before(th);
+  tabela.querySelectorAll('tbody tr.cwBlok').forEach(r => {
+    const n = r.querySelectorAll('.trSeriaKom').length;
+    r.querySelector('.trTabPlus').before(trKomorkaSerii(n, null, false, r.dataset.cw));
+  });
+}
+
+// ===== HISTORIA: lista z wyborem, oś czasu, kalendarz =====
+function trPokazHistorie() {
+  const lista = trWidoki.historia === 'lista';
+  el('trHistoriaWybor').hidden = !lista;
+  el('listaSerii').hidden = !lista;
+  el('trHistoriaWidok').hidden = lista;
+  el('trHistoriaWidok').dataset.widok = trWidoki.historia;
+}
+
+async function trRysujHistorie() {
+  trPokazHistorie();
+  if (trWidoki.historia === 'lista' || !trTreningiDane) return;
+  const nr = ++trHistoriaNr;
+  const box = el('trHistoriaWidok');
+  try {
+    if (trWidoki.historia === 'os') await trRysujOs(box, nr);
+    else await trRysujKalendarzTreningow(box, nr);
+  } catch (e) {
+    if (nr !== trHistoriaNr) return;
+    box.innerHTML = '';
+    box.append(trElement('p', 'trBlad', 'Nie udało się wczytać historii: ' + (e.message || e)));
+  }
+}
+
+// serie wielu treningów naraz (porcje po 100 treningów i po 1000 wierszy, bo Supabase zwraca maks. 1000)
+async function trPobierzSerieTreningow(ids) {
+  const brak = ids.filter(id => !trSerieCache[id]);
+  for (let i = 0; i < brak.length; i += 100) {
+    const czesc = brak.slice(i, i + 100);
+    const nowe = {};
+    czesc.forEach(id => { nowe[id] = []; });
+    for (let od = 0; ; od += 1000) {
+      const { data, error } = await db.from('serie')
+        .select('id, trening_id, cwiczenie, nr_serii, kg, powtorzenia')
+        .in('trening_id', czesc).order('id').range(od, od + 999);
+      if (error) throw error;
+      data.forEach(s => (nowe[s.trening_id] = nowe[s.trening_id] || []).push(s));
+      if (data.length < 1000) break;
+    }
+    Object.assign(trSerieCache, nowe);
+  }
+}
+
+// jeden trening w historii: nagłówek (data, nazwa, serie, objętość) i rozwijane ćwiczenia
+function trTreningEl(t, otwarty) {
+  const serie = trSerieCache[t.id] || [];
+  const obj = trObjetosc(serie);
+  const aktywny = !!aktywnyTrening && String(aktywnyTrening.id) === String(t.id);
+  const div = trElement('div', 'trHistTrening' + (aktywny ? ' otwarty' : ''));
+  div.dataset.id = t.id;
+  const nag = trPrzycisk('', 'trHistNaglowek', null);
+  nag.setAttribute('aria-expanded', otwarty ? 'true' : 'false');
+  const strzalka = trElement('span', 'trHistStrzalka', otwarty ? '▾' : '▸');
+  strzalka.setAttribute('aria-hidden', 'true');
+  nag.append(strzalka, trElement('span', 'trHistData', trKrotkaData(t.data)), trElement('span', 'trHistNazwa', t.nazwa),
+    trElement('span', 'trHistMeta', liczbaSerii(serie.length) + (obj ? ' · ' + trLiczba(obj) + ' kg' : '')));
+
+  const sz = trElement('div', 'trHistSzczegoly');
+  sz.hidden = !otwarty;
+  if (aktywny) sz.append(trElement('p', 'trHistInfo', 'Ten trening jest otwarty wyżej, tam poprawiasz wyniki.'));
+  const grupy = {};
+  serie.forEach(s => { (grupy[s.cwiczenie] = grupy[s.cwiczenie] || []).push(s); });
+  Object.keys(grupy).forEach(cw => {
+    const lista = grupy[cw].sort((x, y) => (x.nr_serii ?? x.id) - (y.nr_serii ?? y.id));
+    const w = trElement('div', 'trHistCw');
+    w.append(trElement('span', 'trHistCwNazwa', cw),
+      trElement('span', 'trHistCwSerie', lista.map(s => `${s.kg} × ${s.powtorzenia}`).join(', ')));
+    sz.append(w);
+  });
+  if (serie.length === 0) sz.append(trElement('p', 'trHistInfo', 'Brak zapisanych wyników.'));
+  const akcje = trElement('div', 'trHistAkcje');
+  const edytuj = trPrzycisk(aktywny ? 'Przejdź do treningu' : 'Kontynuuj / edytuj', 'trHistEdytuj', () => {
+    if (aktywny) return el('trAktywny').scrollIntoView({ behavior: 'smooth' });
+    el('trWybor').value = String(t.id);
+    edytujWybranyTrening();
+  });
+  const usun = trElement('button', 'btn-usun trHistUsun', 'Usuń trening');
+  usun.type = 'button';
+  usun.onclick = () => { el('trWybor').value = String(t.id); usunTrening(); };
+  akcje.append(edytuj, usun);
+  sz.append(akcje);
+
+  nag.onclick = () => {
+    const teraz = sz.hidden;
+    sz.hidden = !teraz;
+    nag.setAttribute('aria-expanded', teraz ? 'true' : 'false');
+    strzalka.textContent = teraz ? '▾' : '▸';
+    if (teraz) trHistoriaOtwarte.add(t.id); else trHistoriaOtwarte.delete(t.id);
+  };
+  div.append(nag, sz);
+  return div;
+}
+
+async function trRysujOs(box, nr) {
+  const lista = trTreningiDane.slice(0, trHistoriaIle);
+  await trPobierzSerieTreningow(lista.map(t => t.id));
+  if (nr !== trHistoriaNr) return;
+  box.innerHTML = '';
+  if (lista.length === 0) {
+    box.append(trElement('p', 'trHistPusto', 'Nie masz jeszcze żadnych treningów.'));
+    return;
+  }
+  const ten = trPoniedzialek(dzisiaj());
+  const tygodnie = [];
+  lista.forEach(t => {
+    const pon = trPoniedzialek(t.data);
+    if (!tygodnie.length || tygodnie[tygodnie.length - 1].pon !== pon) tygodnie.push({ pon, treningi: [] });
+    tygodnie[tygodnie.length - 1].treningi.push(t);
+  });
+  tygodnie.forEach(({ pon, treningi }) => {
+    const tyg = trRoznicaDni(pon, ten) / 7;
+    const tytul = tyg === 0 ? 'Ten tydzień' : tyg === 1 ? 'Poprzedni tydzień'
+      : 'Tydzień od ' + trDataZ(pon).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' });
+    const obj = treningi.reduce((s, t) => s + trObjetosc(trSerieCache[t.id] || []), 0);
+    const sekcja = trElement('section', 'trHistTydzien');
+    const h = trElement('h4', 'trHistTydzienTytul', tytul);
+    h.append(trElement('span', 'trHistTydzienMeta',
+      ` · ${treningi.length} ${trSlowo(treningi.length, 'trening', 'treningi', 'treningów')}` + (obj ? ` · ${trLiczba(obj)} kg` : '')));
+    sekcja.append(h);
+    treningi.forEach(t => sekcja.append(trTreningEl(t, trHistoriaOtwarte.has(t.id))));
+    box.append(sekcja);
+  });
+  if (trTreningiDane.length > trHistoriaIle) {
+    box.append(trPrzycisk('Pokaż więcej', 'trHistWiecej', () => { trHistoriaIle += 20; trRysujHistorie(); }));
+  }
+}
+
+async function trRysujKalendarzTreningow(box, nr) {
+  if (!trKalMiesiac) trKalMiesiac = dzisiaj().slice(0, 8) + '01';
+  const dni = {};
+  trTreningiDane.forEach(t => { (dni[t.data] = dni[t.data] || []).push(t); });
+  const wybrane = trKalDzien ? (dni[trKalDzien] || []) : [];
+  if (wybrane.length) await trPobierzSerieTreningow(wybrane.map(t => t.id));
+  if (nr !== trHistoriaNr) return;
+  box.innerHTML = '';
+
+  const pierwszy = trDataZ(trKalMiesiac);
+  const gora = trElement('div', 'trKalGora');
+  const poprz = trPrzycisk('◀', 'trKalPoprzedni', () => trPrzesunKalendarz(-1));
+  poprz.setAttribute('aria-label', 'Poprzedni miesiąc');
+  const nast = trPrzycisk('▶', 'trKalNastepny', () => trPrzesunKalendarz(1));
+  nast.setAttribute('aria-label', 'Następny miesiąc');
+  const tytul = trElement('h4', 'trKalTytul', pierwszy.toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' }));
+  const wMiesiacu = trTreningiDane.filter(t => t.data.slice(0, 7) === trKalMiesiac.slice(0, 7)).length;
+  gora.append(poprz, tytul, nast, trPrzycisk('Dziś', 'trKalDzis', () => {
+    trKalMiesiac = dzisiaj().slice(0, 8) + '01';
+    trKalDzien = dzisiaj();
+    trRysujHistorie();
+  }), trElement('span', 'trKalLicznik', `${wMiesiacu} ${trSlowo(wMiesiacu, 'trening', 'treningi', 'treningów')} w miesiącu`));
+
+  const siatka = trElement('div', 'trKalSiatka');
+  ['pn', 'wt', 'śr', 'cz', 'pt', 'so', 'nd'].forEach(d => siatka.append(trElement('span', 'trKalNazwaDnia', d)));
+  const start = trPoniedzialek(trKalMiesiac);
+  const ostatni = new Date(pierwszy.getFullYear(), pierwszy.getMonth() + 1, 0);
+  const koniec = trDodajDni(trPoniedzialek(trTekstDaty(ostatni)), 6);
+  const dzis = dzisiaj();
+  for (let d = start; d <= koniec; d = trDodajDni(d, 1)) {
+    const lista = dni[d] || [];
+    const data = d;
+    const b = trPrzycisk('', 'trKalDzien', () => { trKalDzien = data; trRysujHistorie(); });
+    b.dataset.data = d;
+    if (d.slice(0, 7) !== trKalMiesiac.slice(0, 7)) b.classList.add('innyMiesiac');
+    if (d === dzis) b.classList.add('dzis');
+    if (d === trKalDzien) { b.classList.add('wybrany'); b.setAttribute('aria-pressed', 'true'); }
+    if (lista.length) b.classList.add('maTrening');
+    b.append(trElement('span', 'trKalNumer', String(trDataZ(d).getDate())),
+      trElement('span', 'trKalKropki', '●'.repeat(Math.min(lista.length, 3))));
+    b.setAttribute('aria-label', trDataZ(d).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' })
+      + (lista.length ? `: ${lista.length} ${trSlowo(lista.length, 'trening', 'treningi', 'treningów')}` : ''));
+    siatka.append(b);
+  }
+  box.append(gora, siatka);
+
+  if (trKalDzien) {
+    const panel = trElement('div', 'trKalWybrany');
+    panel.append(trElement('h4', 'trKalWybranyTytul',
+      trDataZ(trKalDzien).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' })));
+    if (wybrane.length === 0) panel.append(trElement('p', 'trHistPusto', 'Tego dnia nie było treningu.'));
+    wybrane.forEach(t => panel.append(trTreningEl(t, true)));
+    box.append(panel);
+  } else {
+    box.append(trElement('p', 'trHistPusto', 'Kliknij dzień z kropką, żeby zobaczyć trening.'));
+  }
+}
+
+function trPrzesunKalendarz(o) {
+  const d = trDataZ(trKalMiesiac);
+  trKalMiesiac = trTekstDaty(new Date(d.getFullYear(), d.getMonth() + o, 1));
+  trRysujHistorie();
+}
+
+// ===== STATYSTYKI: wykresy, kafelki, rekordy, siatka wykresów =====
+function trRysujStatyWidok() {
+  const w = trWidoki.staty;
+  el('trStaty').dataset.widok = w;
+  const wykresy = w === 'wykresy' || w === 'kafelki';
+  el('trStatyKafelki').hidden = w !== 'kafelki';
+  el('trStatyCw').hidden = !wykresy;
+  el('trStatyWszystkie').hidden = !wykresy;
+  el('trRekordy').hidden = w !== 'rekordy';
+  el('trSiatka').hidden = w !== 'siatka';
+  if (w !== 'siatka') trZniszczSiatke();
+  if (!trSerieStat) return;
+  if (w === 'kafelki') trRysujKafelki();
+  if (w === 'rekordy') trRysujRekordy();
+  if (w === 'siatka') trRysujSiatke();
+}
+
+// dla każdego ćwiczenia: najlepszy szacowany max (e1RM), seria i dzień rekordu, progres
+function trRekordyCwiczen() {
+  const r = {};
+  (trSerieStat || []).forEach(s => {
+    const d = s.treningi && s.treningi.data;
+    if (!d) return;
+    const e = e1rm(s.kg, s.powtorzenia);
+    const x = r[s.cwiczenie] || (r[s.cwiczenie] = { cw: s.cwiczenie, e1rm: 0, kg: 0, powt: 0, data: null, dni: {} });
+    x.dni[d] = Math.max(x.dni[d] || 0, e);
+    if (e > x.e1rm || (e === x.e1rm && d < x.data)) { x.e1rm = e; x.kg = s.kg; x.powt = s.powtorzenia; x.data = d; }
+  });
+  return Object.values(r).map(x => {
+    const dni = Object.keys(x.dni).sort();
+    const start = x.dni[dni[0]];
+    const teraz = x.dni[dni[dni.length - 1]];
+    return Object.assign(x, {
+      pierwszyDzien: dni[0],
+      liczbaDni: dni.length,
+      progres: dni.length >= 2 ? Math.round((teraz - start) / start * 1000) / 10 : null,
+      e1rm: Math.round(x.e1rm * 10) / 10
+    });
+  });
+}
+
+function trKafel(liczba, opis, klasa) {
+  const k = trElement('div', 'trKafel' + (klasa ? ' ' + klasa : ''));
+  k.append(trElement('div', 'trKafelLiczba', liczba), trElement('div', 'trKafelOpis', opis));
+  return k;
+}
+
+function trRysujKafelki() {
+  const box = el('trStatyKafelki');
+  box.innerHTML = '';
+  const dzis = dzisiaj();
+  const pon = trPoniedzialek(dzis);
+  const daty = (trTreningiDane || []).map(t => t.data).filter(d => d <= dzis);
+  const wTyg = daty.filter(d => d >= pon).length;
+  const wMies = daty.filter(d => d.slice(0, 7) === dzis.slice(0, 7)).length;
+  // tygodnie z rzędu z co najmniej jednym treningiem (bieżący tydzień bez treningu jeszcze nie przerywa)
+  const tygodnie = new Set(daty.map(trPoniedzialek));
+  let seria = 0;
+  let t = tygodnie.has(pon) ? pon : trDodajDni(pon, -7);
+  while (tygodnie.has(t)) { seria++; t = trDodajDni(t, -7); }
+  const obj = trObjetosc((trSerieStat || []).filter(s => s.treningi && s.treningi.data >= pon && s.treningi.data <= dzis));
+  const od30 = trDodajDni(dzis, -30);
+  const rekordy = trRekordyCwiczen().filter(x => x.data >= od30 && x.data !== x.pierwszyDzien).length;
+  box.append(
+    trKafel(wTyg, trSlowo(wTyg, 'trening', 'treningi', 'treningów') + ' w tym tygodniu'),
+    trKafel(wMies, trSlowo(wMies, 'trening', 'treningi', 'treningów') + ' w tym miesiącu'),
+    trKafel(seria, trSlowo(seria, 'tydzień', 'tygodnie', 'tygodni') + ' z rzędu'),
+    trKafel(trLiczba(obj), 'kg objętości w tym tygodniu'),
+    trKafel(rekordy, trSlowo(rekordy, 'rekord', 'rekordy', 'rekordów') + ' w 30 dni', rekordy ? 'trKafelRekord' : ''));
+}
+
+function trRysujRekordy() {
+  const box = el('trRekordy');
+  box.innerHTML = '';
+  const gora = trElement('div', 'trRekordyGora');
+  gora.append(trElement('h3', null, 'Rekordy ćwiczeń'), trPrzycisk('Odśwież', 'trOdswiezStaty', wczytajStaty));
+  box.append(gora);
+  const dane = trRekordyCwiczen();
+  if (dane.length === 0) {
+    box.append(trElement('p', 'trPusto', 'Brak danych. Zapisz kilka treningów z ciężarem.'));
+    return;
+  }
+  const tabela = trElement('table', 'trTabela trRekordyTabela');
+  tabela.id = 'trRekordyTabela';
+  const glowa = document.createElement('thead');
+  const tr = document.createElement('tr');
+  [['cw', 'Ćwiczenie'], ['e1rm', 'e1RM (kg)'], ['kg', 'Najlepsza seria'], ['data', 'Data'], ['progres', 'Progres']]
+    .forEach(([k, t]) => tr.append(trNaglowekSortu(t, k, trRekordySort, trRysujRekordy, k === 'cw' ? null : 'trLiczbaKol')));
+  glowa.append(tr);
+  const cialo = document.createElement('tbody');
+  const posortowane = trRekordySort.kol ? trSortuj(dane, trRekordySort) : dane.sort((a, b) => a.cw.localeCompare(b.cw, 'pl'));
+  posortowane.forEach(x => {
+    const r = trElement('tr', 'trRekordWiersz');
+    r.dataset.cw = x.cw;
+    const nazwa = document.createElement('td');
+    nazwa.append(trPrzycisk(x.cw, 'trRekordCw', () => trPokazWykres(x.cw)));
+    const progres = trElement('td', 'trLiczbaKol trProgres' + (x.progres > 0 ? ' wzrost' : x.progres < 0 ? ' spadek' : ''),
+      x.progres === null ? '–' : (x.progres > 0 ? '+' : '') + String(x.progres).replace('.', ',') + '%');
+    r.append(nazwa, trElement('td', 'trLiczbaKol', String(x.e1rm).replace('.', ',')),
+      trElement('td', 'trLiczbaKol', `${x.kg} × ${x.powt}`),
+      trElement('td', 'trLiczbaKol trData', trDataZ(x.data).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short', year: 'numeric' })),
+      progres);
+    trKlikOtwiera(r, () => trPokazWykres(x.cw));
+    cialo.append(r);
+  });
+  tabela.append(glowa, cialo);
+  const przewijanie = trElement('div', 'trTabelaPrzewijanie');
+  przewijanie.append(tabela);
+  box.append(przewijanie);
+}
+
+function trZniszczSiatke() {
+  trWykresySiatki.forEach(w => w.destroy());
+  trWykresySiatki = [];
+}
+
+function trRysujSiatke() {
+  trZniszczSiatke();
+  const box = el('trSiatka');
+  box.innerHTML = '';
+  const gora = trElement('div', 'trRekordyGora');
+  gora.append(trElement('h3', null, 'Wszystkie ćwiczenia'), trPrzycisk('Odśwież', 'trOdswiezStaty', wczytajStaty));
+  box.append(gora);
+  const nazwy = Object.keys(statDane).sort((a, b) => a.localeCompare(b, 'pl'));
+  if (nazwy.length === 0) {
+    box.append(trElement('p', 'trPusto', 'Brak danych. Zapisz kilka treningów z ciężarem.'));
+    return;
+  }
+  const siatka = trElement('div', 'trSiatkaWykresow');
+  box.append(siatka);
+  nazwy.forEach(cw => {
+    const dni = Object.keys(statDane[cw]).sort();
+    const wart = dni.map(d => Math.round(statDane[cw][d] * 10) / 10);
+    const zmiana = wart.length >= 2 ? Math.round((wart[wart.length - 1] - wart[0]) / wart[0] * 1000) / 10 : null;
+    const karta = trPrzycisk('', 'trWykresKarta', () => trPokazWykres(cw));
+    karta.dataset.cw = cw;
+    karta.setAttribute('aria-label', `${cw}: pokaż duży wykres`);
+    const g = trElement('span', 'trWykresGora');
+    g.append(trElement('span', 'trWykresNazwa', cw),
+      trElement('span', 'trWykresZmiana' + (zmiana > 0 ? ' wzrost' : zmiana < 0 ? ' spadek' : ''),
+        zmiana === null ? '1 trening' : (zmiana > 0 ? '+' : '') + String(zmiana).replace('.', ',') + '%'));
+    const pudelko = trElement('span', 'trWykresPudelko');
+    const canvas = document.createElement('canvas');
+    pudelko.append(canvas);
+    karta.append(g, pudelko);
+    siatka.append(karta);
+    trWykresySiatki.push(new Chart(canvas, {
+      type: 'line',
+      data: { labels: dni, datasets: [{ data: wart, tension: 0.3, fill: true, pointRadius: 0, borderWidth: 2,
+        borderColor: '#A7A7E1', backgroundColor: 'rgba(167, 167, 225, 0.15)' }] },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false, events: [],
+        plugins: { legend: { display: false }, tooltip: { enabled: false } },
+        scales: { x: { display: false }, y: { display: false } }
+      }
+    }));
+  });
+}
+
+// klik w ćwiczenie (rekordy, siatka): duży wykres tego ćwiczenia
+function trPokazWykres(cw) {
+  el('statCw').value = cw;
+  trUstawWidok('staty', 'wykresy');
+  rysujStaty();
+  if (el('trStatyCw').scrollIntoView) el('trStatyCw').scrollIntoView({ block: 'start' });
+}
+
+// ===== NOWE OSIĄGI: lista albo karty, filtr Wszyscy / Tylko moje =====
+function trRysujOsiagi() {
+  const ul = el('listaOsiagow');
+  const karty = el('osiagiKarty');
+  if (!ul || !karty) return;
+  ul.innerHTML = '';
+  karty.innerHTML = '';
+  document.querySelectorAll('.osiagiFiltrBtn').forEach(b =>
+    b.setAttribute('aria-pressed', b.dataset.filtr === trOsiagiFiltr ? 'true' : 'false'));
+  const lista = trWidoki.osiagi === 'lista';
+  ul.hidden = !lista;
+  karty.hidden = lista;
+  if (!trOsiagiDane) return;
+  const dane = trOsiagiFiltr === 'moje'
+    ? trOsiagiDane.filter(o => String(o.user_id) === String(mojeId))
+    : trOsiagiDane;
+  if (dane.length === 0) {
+    (lista ? ul : karty).textContent = trOsiagiFiltr === 'moje'
+      ? 'Nie masz jeszcze opublikowanych osiągów.' + (zgodaOsiagi ? '' : ' Pokazują się dopiero po zgodzie powyżej.')
+      : 'Na razie brak osiągów do pokazania.';
+    return;
+  }
+  dane.forEach(o => {
+    const data = new Date(o.created_at).toLocaleDateString('pl-PL');
+    if (lista) {
+      ul.appendChild(trElement('li', 'osiag',
+        `${o.nazwa} – ${o.cwiczenie}: +${o.procent}% (szacowany max ${o.poprzedni} → ${o.nowy} kg) · ${data}`));
+      return;
+    }
+    const k = trElement('div', 'osiagKarta' + (String(o.user_id) === String(mojeId) ? ' moj' : ''));
+    k.append(trElement('div', 'osiagProcent', '+' + String(o.procent).replace('.', ',') + '%'),
+      trElement('div', 'osiagKto', o.nazwa),
+      trElement('div', 'osiagCw', o.cwiczenie),
+      trElement('div', 'osiagKg', `${o.poprzedni} → ${o.nowy} kg`),
+      trElement('div', 'osiagData', data));
+    karty.append(k);
+  });
+}
+
+// ===== PULPIT TRENINGU (układ „Pulpit treningu”): skrót wszystkich podstron =====
+function trBlokPulpitu(klucz, tytul, zakladka) {
+  const s = trElement('section', 'trPulpitBlok');
+  s.dataset.blok = klucz;
+  const g = trElement('div', 'trPulpitGora');
+  g.append(trElement('h3', 'trPulpitTytul', tytul));
+  if (zakladka) g.append(trPrzycisk('Otwórz →', 'trPulpitIdz', () => trIdzDoZakladki(zakladka)));
+  s.append(g);
+  return s;
+}
+
+function trIdzDoZakladki(zakladka, cel) {
+  pokazTr(zakladka);
+  const e = el(cel || zakladka);
+  if (e && e.scrollIntoView) e.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function trBlokDzis() {
+  const s = trBlokPulpitu('dzis', 'Dziś', null);
+  if (aktywnyTrening) {
+    const zap = aktywneCw.filter(c => (zapisane[c.nazwa] || []).length).length;
+    const pasek = document.createElement('progress');
+    pasek.className = 'trPulpitPasek';
+    pasek.max = Math.max(aktywneCw.length, 1);
+    pasek.value = zap;
+    s.append(trElement('p', 'trPulpitDuzy', aktywnyTrening.nazwa),
+      trElement('p', 'trPulpitOpis', `${zap}/${aktywneCw.length} ${trSlowo(aktywneCw.length, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń')} zapisane`),
+      pasek, trPrzycisk('Przejdź do treningu →', 'trPulpitAkcja', () => trIdzDoZakladki('trSesja', 'trAktywny')));
+    return s;
+  }
+  const dzis = (trTreningiDane || []).filter(t => t.data === dzisiaj());
+  if (dzis.length) {
+    s.append(trElement('p', 'trPulpitDuzy', dzis[0].nazwa), trElement('p', 'trPulpitOpis', 'Zaczęty dziś, teraz zamknięty.'),
+      trPrzycisk('Kontynuuj →', 'trPulpitAkcja', async () => {
+        pokazTr('trSesja');
+        el('trWybor').value = String(dzis[0].id);
+        await edytujWybranyTrening();
+      }));
+    return s;
+  }
+  s.append(trElement('p', 'trPulpitOpis', 'Dziś jeszcze bez treningu. Zacznij z planu obok albo wolny trening.'),
+    trPrzycisk('Wolny trening', 'trPulpitAkcja', () => {
+      pokazTr('trSesja');
+      if (trUklad === 'okienko') trOtworzOkno('formularz');
+      else el('trNazwa').focus();
+    }));
+  return s;
+}
+
+function trBlokPlany() {
+  const s = trBlokPulpitu('plany', 'Plany', 'trPlany');
+  if (!trPlanyDane) { s.append(trElement('p', 'trPulpitOpis', 'Wczytywanie…')); return s; }
+  if (trPlanyDane.length === 0) {
+    s.append(trElement('p', 'trPulpitOpis', 'Nie masz jeszcze planów.'));
+    return s;
+  }
+  const lista = trElement('div', 'trPulpitPlany');
+  trPlanyDane.slice(0, 6).forEach(p => lista.append(trStartPlanuBtn(p, '▶ ' + p.nazwa)));
+  s.append(lista);
+  if (trPlanyDane.length > 6) s.append(trElement('p', 'trPulpitOpis', `i jeszcze ${trPlanyDane.length - 6}`));
+  return s;
+}
+
+function trBlokStaty() {
+  const s = trBlokPulpitu('staty', 'Statystyki', 'trStaty');
+  const dzis = dzisiaj();
+  const pon = trPoniedzialek(dzis);
+  const daty = (trTreningiDane || []).map(t => t.data).filter(d => d <= dzis);
+  const wTyg = daty.filter(d => d >= pon).length;
+  const wMies = daty.filter(d => d.slice(0, 7) === dzis.slice(0, 7)).length;
+  s.append(trElement('p', 'trPulpitOpis',
+    `${wTyg} ${trSlowo(wTyg, 'trening', 'treningi', 'treningów')} w tym tygodniu · ${wMies} w tym miesiącu`));
+  // słupki: treningi w 8 ostatnich tygodniach (CSS, bez Chart.js)
+  const tygodnie = [];
+  for (let i = 7; i >= 0; i--) {
+    const od = trDodajDni(pon, -7 * i);
+    const doDnia = trDodajDni(od, 7);
+    tygodnie.push({ od, ile: daty.filter(d => d >= od && d < doDnia).length });
+  }
+  const max = Math.max(1, ...tygodnie.map(t => t.ile));
+  const slupki = trElement('div', 'trSlupki');
+  slupki.setAttribute('role', 'img');
+  slupki.setAttribute('aria-label', 'Treningi w ostatnich 8 tygodniach: ' + tygodnie.map(t => t.ile).join(', '));
+  tygodnie.forEach(t => {
+    const kol = trElement('div', 'trSlupekKol');
+    const slupek = trElement('span', 'trSlupek' + (t.ile ? '' : ' zero'));
+    slupek.style.height = Math.round(t.ile / max * 100) + '%';
+    slupek.title = `Tydzień od ${trDataZ(t.od).toLocaleDateString('pl-PL')}: ${t.ile}`;
+    kol.append(trElement('span', 'trSlupekLiczba', t.ile || ''), slupek,
+      trElement('span', 'trSlupekPodpis', trDataZ(t.od).toLocaleDateString('pl-PL', { day: 'numeric', month: 'numeric' })));
+    slupki.append(kol);
+  });
+  s.append(slupki);
+  return s;
+}
+
+function trBlokOsiagi() {
+  const s = trBlokPulpitu('osiagi', 'Nowe osiągi', 'trOsiagi');
+  if (!trOsiagiDane) { s.append(trElement('p', 'trPulpitOpis', 'Wczytywanie…')); return s; }
+  if (trOsiagiDane.length === 0) { s.append(trElement('p', 'trPulpitOpis', 'Na razie brak osiągów.')); return s; }
+  const ul = trElement('ul', 'trPulpitOsiagi');
+  trOsiagiDane.slice(0, 3).forEach(o => {
+    const li = trElement('li');
+    li.append(trElement('b', 'osiagProcent', '+' + String(o.procent).replace('.', ',') + '%'), ` ${o.nazwa} · ${o.cwiczenie}`);
+    ul.append(li);
+  });
+  s.append(ul);
+  return s;
+}
+
+function trRysujPulpit() {
+  const box = el('trPulpit');
+  if (!box) return;
+  box.hidden = trUklad !== 'pulpit';
+  if (trUklad !== 'pulpit') return;
+  box.innerHTML = '';
+  box.append(trBlokDzis(), trBlokPlany(), trBlokStaty(), trBlokOsiagi());
+  // osiągi dla pulpitu, gdy zakładka Nowe osiągi jeszcze ich nie wczytała
+  if (trOsiagiDane === null && !trOsiagiPulpitPobrane) {
+    trOsiagiPulpitPobrane = true;
+    db.from('osiagi').select('*').order('created_at', { ascending: false }).limit(30).then(({ data, error }) => {
+      if (!error && data && trOsiagiDane === null) { trOsiagiDane = data; trRysujPulpit(); }
+    });
+  }
+}
+
+// ===== start: pasek, menu, okienko, skróty klawiszowe =====
+(function () {
+  const trening = el('trening');
+  if (!trening || !el('trPasek')) return;
+  trening.dataset.uklad = trUklad;
+  el('trPulpit').hidden = trUklad !== 'pulpit';
+  el('trWidokBtn').onclick = () => trOtworzMenu('widok');
+  el('trUkladBtn').onclick = () => trOtworzMenu('uklad');
+  el('trWidokMenu').addEventListener('keydown', trKlawiszeMenu);
+  el('trUkladMenu').addEventListener('keydown', trKlawiszeMenu);
+  document.addEventListener('click', e => {
+    if (trOtwarteMenu && !e.target.closest('.trMenuBox')) trZamknijMenu();
+  });
+  el('trNowyBtn').onclick = () => trOtworzOkno('formularz');
+  const okno = el('trOkno');
+  el('trOknoZamknij').onclick = trZamknijOkno;
+  okno.addEventListener('close', trPoZamknieciuOkna);
+  okno.addEventListener('click', e => { if (e.target === okno) trZamknijOkno(); });   // klik w tło
+  // Enter w polu nazwy tworzy plan / zaczyna wolny trening
+  el('planNazwa').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); dodajPlan(); } });
+  el('trNazwa').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); dodajTrening(); } });
+  document.querySelectorAll('.osiagiFiltrBtn').forEach(b => {
+    b.onclick = () => { trOsiagiFiltr = b.dataset.filtr; trRysujOsiagi(); };
+  });
+  // zmiana szerokości okna włącza lub wyłącza panel obok listy w układzie „Dwie kolumny”
+  const zmiana = () => { if (trPlanyDane) trRysujPlany(); };
+  if (TR_SZEROKI.addEventListener) TR_SZEROKI.addEventListener('change', zmiana);
+  else if (TR_SZEROKI.addListener) TR_SZEROKI.addListener(zmiana);
+  el('formularzSerii').dataset.widok = trWidoki.trening;
+  trPokazHistorie();
+  trRysujStatyWidok();
+  trRysujOsiagi();
+  trUstawIkonyPaska();
+})();
 
 // ===== dopasowanie układu z app.html (sam HTML zostaje bez zmian) =====
 (function () {

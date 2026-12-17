@@ -323,16 +323,50 @@
       <!-- lista zadań -->
       <div id="zadaniaLista">
         <h2>Zadania</h2>
-        <p>
-          <input id="zadanieTytul" type="text" placeholder="Tytuł zadania">
-          Termin: <input id="zadanieTermin" type="date">
-        </p>
-        <p><textarea id="zadanieOpis" rows="3" cols="40" placeholder="Opis (opcjonalnie)"></textarea></p>
-        <p>
-          <button class="btn" onclick="dodajZadanie()">Dodaj zadanie</button>
-          <button class="btn" onclick="wczytajZadania()">Odśwież</button>
-        </p>
+        <!-- pasek: + Zadanie (układy z okienkiem), Odśwież, Widok ▾ (wygląd listy), Układ ▾ (układ strony) -->
+        <div id="zadPasek">
+          <button id="zadNowyBtn" class="btn" type="button" hidden>+ Zadanie</button>
+          <button id="zadOdswiez" class="btn" type="button" onclick="wczytajZadania()">Odśwież</button>
+          <button id="zadEksportBtn" class="btn" type="button" aria-haspopup="dialog">⬇ Eksport</button>
+          <div id="zadWidok" class="zadMenuBox">
+            <button id="zadWidokBtn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false"
+                    aria-controls="zadWidokMenu"><span id="zadWidokIkona" aria-hidden="true">☰</span> Widok ▾</button>
+            <div id="zadWidokMenu" class="zadMenu" role="menu" aria-label="Wygląd listy zadań" hidden>
+              <button class="btn zadMenuOpcja" type="button" role="menuitemradio" data-wartosc="lista"><span class="zadMenuZnak" aria-hidden="true">☰</span> Lista<span class="zadMenuWybrany" aria-hidden="true"></span></button>
+              <button class="btn zadMenuOpcja" type="button" role="menuitemradio" data-wartosc="karty"><span class="zadMenuZnak" aria-hidden="true">▤</span> Karty<span class="zadMenuWybrany" aria-hidden="true"></span></button>
+              <button class="btn zadMenuOpcja" type="button" role="menuitemradio" data-wartosc="kanban"><span class="zadMenuZnak" aria-hidden="true">▥</span> Kanban<span class="zadMenuWybrany" aria-hidden="true"></span></button>
+              <button class="btn zadMenuOpcja" type="button" role="menuitemradio" data-wartosc="tabela"><span class="zadMenuZnak" aria-hidden="true">▦</span> Tabela<span class="zadMenuWybrany" aria-hidden="true"></span></button>
+              <button class="btn zadMenuOpcja" type="button" role="menuitemradio" data-wartosc="terminy"><span class="zadMenuZnak" aria-hidden="true">◷</span> Grupy po terminie<span class="zadMenuWybrany" aria-hidden="true"></span></button>
+            </div>
+          </div>
+          <div id="zadUklad" class="zadMenuBox">
+            <button id="zadUkladBtn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false"
+                    aria-controls="zadUkladMenu"><span id="zadUkladIkona" aria-hidden="true">◫</span> Układ ▾</button>
+            <div id="zadUkladMenu" class="zadMenu" role="menu" aria-label="Układ strony zadań" hidden>
+              <button class="btn zadMenuOpcja" type="button" role="menuitemradio" data-wartosc="obok"><span class="zadMenuZnak" aria-hidden="true">◫</span> Lista + szczegóły obok<span class="zadMenuWybrany" aria-hidden="true"></span></button>
+              <button class="btn zadMenuOpcja" type="button" role="menuitemradio" data-wartosc="okienko"><span class="zadMenuZnak" aria-hidden="true">⧉</span> Formularz w okienku<span class="zadMenuWybrany" aria-hidden="true"></span></button>
+              <button class="btn zadMenuOpcja" type="button" role="menuitemradio" data-wartosc="klasyczny"><span class="zadMenuZnak" aria-hidden="true">▭</span> Formularz na górze<span class="zadMenuWybrany" aria-hidden="true"></span></button>
+            </div>
+          </div>
+        </div>
+        <!-- formularz dodawania: na stałe w układzie „formularz na górze”, w pozostałych przenoszony do okienka -->
+        <div id="zadFormularz">
+          <p>
+            <input id="zadanieTytul" type="text" placeholder="Tytuł zadania">
+            Termin: <input id="zadanieTermin" type="date">
+          </p>
+          <p><textarea id="zadanieOpis" rows="3" cols="40" placeholder="Opis (opcjonalnie)"></textarea></p>
+          <p>
+            <button class="btn" onclick="dodajZadanie()">Dodaj zadanie</button>
+          </p>
+        </div>
         <ul id="listaZadan"></ul>
+        <div id="zadWidoki" hidden></div>
+        <dialog id="zadOkno" aria-labelledby="zadOknoTytul">
+          <h3 id="zadOknoTytul">Nowe zadanie</h3>
+          <div id="zadOknoTresc"></div>
+          <p class="zadOknoPrzyciski"><button id="zadOknoAnuluj" class="btn" type="button">Anuluj</button></p>
+        </dialog>
       </div>
 
       <!-- szczegóły zadania -->
@@ -340,6 +374,7 @@
         <p style="margin-top: 0px;padding-top: 8px;">
           <button id="zamknijZadanie" class="btn" onclick="zamknijZadanie()">&larr; Wróć do listy</button>
           <button id="odswiezSzczegoly" class="btn" onclick="odswiezSzczegoly()">Odśwież</button>
+          <button id="szEksportBtn" class="btn" type="button" aria-haspopup="dialog">⬇ Eksportuj to zadanie</button>
         </p>
 
         <div id="szSzczegolyCon">
@@ -403,6 +438,45 @@
 
       </div>
 
+      <!-- układ „lista + szczegóły obok”, gdy nic nie jest otwarte -->
+      <p id="zadWybierz" hidden>Wybierz zadanie z listy, żeby zobaczyć szczegóły.</p>
+
+      <!-- eksport zadań do pliku Markdown (.md): przycisk ⬇ Eksport w pasku albo ⬇ Eksportuj to zadanie w szczegółach -->
+      <dialog id="zadEksOkno" aria-labelledby="zadEksTytul">
+        <div class="zadEksGora">
+          <h3 id="zadEksTytul">Eksport zadań</h3>
+          <button id="zadEksZamknij" class="btn" type="button" aria-label="Zamknij">✕</button>
+        </div>
+        <fieldset id="zadEksZakres">
+          <legend>Zadania</legend>
+          <label><input type="radio" name="zadEksZakres" value="wszystkie"> wszystkie</label>
+          <label><input type="radio" name="zadEksZakres" value="niezrobione"> tylko niezrobione</label>
+          <label><input type="radio" name="zadEksZakres" value="wybrane" checked> wybrane <span id="zadEksIleWybranych"></span></label>
+        </fieldset>
+        <div id="zadEksWybor">
+          <p class="zadEksSzybkie">
+            <button class="btn" type="button" data-zaznacz="wszystkie">Zaznacz wszystkie</button>
+            <button class="btn" type="button" data-zaznacz="niezrobione">Niezrobione</button>
+            <button class="btn" type="button" data-zaznacz="zadne">Odznacz</button>
+          </p>
+          <ul id="zadEksLista"></ul>
+        </div>
+        <fieldset id="zadEksOpcje">
+          <legend>Dołącz</legend>
+          <label><input type="checkbox" id="zadEksOpisy" checked> opisy</label>
+          <label><input type="checkbox" id="zadEksPodzadania" checked> podzadania</label>
+          <label><input type="checkbox" id="zadEksKomentarze" checked> komentarze</label>
+          <label><input type="checkbox" id="zadEksOsoby" checked> osoby</label>
+        </fieldset>
+        <label class="zadEksEtykieta" for="zadEksPodglad">Podgląd (Markdown)</label>
+        <textarea id="zadEksPodglad" rows="10" readonly></textarea>
+        <p id="zadEksInfo" aria-live="polite"></p>
+        <p class="zadEksPrzyciski">
+          <button id="zadEksKopiuj" class="btn" type="button">Kopiuj</button>
+          <button id="zadEksPobierz" class="btn" type="button">⬇ Pobierz plik .md</button>
+        </p>
+      </dialog>
+
     </div>
     <!-- ===================== KONIEC ZADAŃ ===================== -->
 
@@ -419,66 +493,115 @@
     <div id="trening" hidden>
       <div id="trNav">
         <h2>Trening</h2>
+        <!-- pasek: + Plan / + Trening (układ z okienkiem), Widok ▾ (wygląd bieżącej podstrony), Układ ▾ (układ strony) -->
+        <div id="trPasek">
+          <button id="trNowyBtn" class="btn" type="button" hidden>+ Plan</button>
+          <div id="trWidok" class="trMenuBox">
+            <button id="trWidokBtn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false"
+                    aria-controls="trWidokMenu"><span id="trWidokIkona" aria-hidden="true">☰</span> Widok ▾</button>
+            <div id="trWidokMenu" class="trMenu" role="menu" aria-label="Wygląd podstrony" hidden></div>
+          </div>
+          <div id="trUklad" class="trMenuBox">
+            <button id="trUkladBtn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false"
+                    aria-controls="trUkladMenu"><span id="trUkladIkona" aria-hidden="true">◫</span> Układ ▾</button>
+            <div id="trUkladMenu" class="trMenu" role="menu" aria-label="Układ strony treningu" hidden></div>
+          </div>
+        </div>
       </div>
 
+      <!-- pulpit (układ „Pulpit treningu”): skrót wszystkich podstron w blokach -->
+      <div id="trPulpit" hidden></div>
 
       <!-- ---------- PLANY ---------- -->
       <div id="trPlany">
-        <h3>Nowy plan</h3>
-        <p>
-          <input id="planNazwa" type="text" placeholder="Nazwa planu, np. Push / Pull / Legs">
-          <button class="btn" onclick="dodajPlan()">Utwórz plan</button>
-        </p>
+        <div id="trNowyPlan">
+          <h3>Nowy plan</h3>
+          <p>
+            <input id="planNazwa" type="text" placeholder="Nazwa planu, np. Push / Pull / Legs">
+            <button class="btn" onclick="dodajPlan()">Utwórz plan</button>
+          </p>
+        </div>
 
-        <h3>Moje plany</h3>
-        <div id="listaPlanow"></div>
+        <div id="trMojePlany">
+          <h3>Moje plany</h3>
+          <div id="listaPlanow"></div>
+        </div>
+
+        <!-- wybrany plan obok listy (widok „Szczegóły obok” albo układ „Dwie kolumny”) -->
+        <div id="trPlanPanel" hidden></div>
       </div>
 
       <!-- ---------- TRENING ---------- -->
       <div id="trSesja" hidden>
-        <h3>Zacznij trening</h3>
-        <p>
-          Z planu: <select id="sesjaPlan"></select>
-          <button  class="btn" onclick="zacznijZPlanu()">Zacznij z planu</button>
-        </p>
-        <p>
-          Wolny trening:
-          <input id="trNazwa" type="text" placeholder="Nazwa treningu, np. Push">
-          <button class="btn" onclick="dodajTrening()">Zacznij trening</button>
-        </p>
+        <div id="trStart">
+          <h3>Zacznij trening</h3>
+          <p>
+            Z planu: <select id="sesjaPlan"></select>
+            <button  class="btn" onclick="zacznijZPlanu()">Zacznij z planu</button>
+          </p>
+          <p>
+            Wolny trening:
+            <input id="trNazwa" type="text" placeholder="Nazwa treningu, np. Push">
+            <button class="btn" onclick="dodajTrening()">Zacznij trening</button>
+          </p>
+        </div>
 
-        <h3>Aktywny trening: <span id="aktywnyNazwa">brak</span></h3>
-        <div id="formularzSerii"></div>
-        <button id="zapiszWyniki" onclick="zapiszWyniki()" hidden>Zapisz wyniki</button>
+        <div id="trAktywny">
+          <h3>Aktywny trening: <span id="aktywnyNazwa">brak</span></h3>
+          <div id="formularzSerii"></div>
+          <button id="zapiszWyniki" onclick="zapiszWyniki()" hidden>Zapisz wyniki</button>
+        </div>
 
-        <h3>Historia i wolne serie</h3>
-        <p>
-          Trening: <select id="trWybor" onchange="wczytajSerie()"></select>
-          <button class="btn-usun" onclick="usunTrening()">Usuń trening</button>
-        </p>
-        <p>
-          <input id="serCw" type="text" placeholder="Ćwiczenie">
-          <input id="serPow" type="number" placeholder="Powtórzenia">
-          <input id="serKg" type="number" step="0.5" placeholder="Kg">
-          <button class="btn" onclick="dodajSerie()">Dodaj serię</button>
-        </p>
-        <ul id="listaSerii"></ul>
+        <div id="trHistoria">
+          <h3>Historia i wolne serie</h3>
+          <p id="trHistoriaWybor">
+            Trening: <select id="trWybor" onchange="wczytajSerie()"></select>
+            <button class="btn-usun" onclick="usunTrening()">Usuń trening</button>
+          </p>
+          <p>
+            <input id="serCw" type="text" placeholder="Ćwiczenie">
+            <input id="serPow" type="number" placeholder="Powtórzenia">
+            <input id="serKg" type="number" step="0.5" placeholder="Kg">
+            <button class="btn" onclick="dodajSerie()">Dodaj serię</button>
+          </p>
+          <ul id="listaSerii"></ul>
+          <!-- historia jako oś czasu albo kalendarz -->
+          <div id="trHistoriaWidok" hidden></div>
+        </div>
       </div>
 
       <!-- ---------- STATYSTYKI ---------- -->
       <div id="trStaty" hidden>
-        <h3>Progres ćwiczenia</h3>
-        <p>
-          Ćwiczenie: <select id="statCw" onchange="rysujStaty()"></select>
-          <button class="btn" onclick="wczytajStaty()">Odśwież</button>
-        </p>
-        <p id="statPodsumowanie"></p>
-        <div id="wykresCwBox"><canvas id="wykresCw"></canvas></div>
+        <div id="trStatyKafelki" hidden></div>
+        <div id="trStatyCw">
+          <h3>Progres ćwiczenia</h3>
+          <p>
+            Ćwiczenie: <select id="statCw" onchange="rysujStaty()"></select>
+            <button class="btn" onclick="wczytajStaty()">Odśwież</button>
+          </p>
+          <p id="statPodsumowanie"></p>
+          <div id="wykresCwBox"><canvas id="wykresCw"></canvas></div>
+        </div>
 
-        <h3>Progres wszystkich ćwiczeń (%)</h3>
-        <div id="wykresWszystkieBox"><canvas id="wykresWszystkie"></canvas></div>
+        <div id="trStatyWszystkie">
+          <h3>Progres wszystkich ćwiczeń (%)</h3>
+          <div id="wykresWszystkieBox"><canvas id="wykresWszystkie"></canvas></div>
+        </div>
+
+        <!-- widoki „Rekordy” i „Siatka wykresów” -->
+        <div id="trRekordy" hidden></div>
+        <div id="trSiatka" hidden></div>
       </div>
     </div>
+
+    <!-- okienko treningu: formularz (układ „Formularz w okienku”) albo plan (widoki bez panelu obok) -->
+    <dialog id="trOkno" aria-labelledby="trOknoTytul">
+      <div class="trOknoGora">
+        <h3 id="trOknoTytul">Nowy plan</h3>
+        <button id="trOknoZamknij" class="btn" type="button" aria-label="Zamknij">✕</button>
+      </div>
+      <div id="trOknoTresc"></div>
+    </dialog>
 
     <!-- ===================== NAUKA ===================== -->
     <!-- obsługa: js/nauka.js, fiszki.js, sciagi.js, sesje.js; zakładki przełącza pokazNa() z podmenu Nauka -->

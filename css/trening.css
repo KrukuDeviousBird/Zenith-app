@@ -322,3 +322,1013 @@ ul#listaSerii {
 .planPusty {
   opacity: 0.7;
 }
+
+/* =====================================================================
+   WIDOKI I UKŁADY TRENINGU (przyciski Widok ▾ i Układ ▾)
+   Najpierw mechanika (układ, pozycjonowanie), potem wygląd w kolorach aplikacji.
+   ===================================================================== */
+
+/* --- mechanika --- */
+#trening [hidden],
+#trOkno [hidden] {
+    display: none !important;
+}
+
+#trNav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+#trPasek {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-left: auto;
+}
+
+.trMenuBox {
+    position: relative;
+}
+
+.trMenu {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    min-width: 210px;
+}
+
+.trMenuOpcja {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.trMenuWybrany {
+    margin-left: auto;
+}
+
+.trUkryty {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/* układ „Formularz w okienku”: formularze są w okienku po kliknięciu + Plan / + Trening */
+#trening[data-uklad="okienko"] #trNowyPlan,
+#trening[data-uklad="okienko"] #trStart {
+    display: none;
+}
+
+/* w okienku tytuł jest w nagłówku okienka, więc nagłówek formularza znika */
+#trOkno #trNowyPlan > h3,
+#trOkno #trStart > h3 {
+    display: none;
+}
+
+/* Plany z panelem obok (widok „Szczegóły obok” albo układ „Dwie kolumny”) */
+@media (min-width: 700px) {
+    #trPlany.trZPanelem:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(250px, 2fr) 3fr;
+        column-gap: 16px;
+        align-items: start;
+    }
+    #trPlany.trZPanelem #trNowyPlan,
+    #trPlany.trZPanelem #trMojePlany {
+        grid-column: 1;
+        min-width: 0;
+    }
+    #trPlany.trZPanelem #trPlanPanel {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        position: sticky;
+        top: 8px;
+        min-width: 0;
+    }
+}
+
+/* układ „Dwie kolumny” na szerokim ekranie */
+@media (min-width: 900px) {
+    #trening[data-uklad="kolumny"] #trSesja:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(280px, 2fr) 3fr;
+        column-gap: 16px;
+        align-items: start;
+    }
+    #trening[data-uklad="kolumny"] #trStart {
+        grid-column: 1;
+        grid-row: 1;
+        min-width: 0;
+    }
+    #trening[data-uklad="kolumny"] #trHistoria {
+        grid-column: 1;
+        grid-row: 2;
+        min-width: 0;
+    }
+    #trening[data-uklad="kolumny"] #trAktywny {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        min-width: 0;
+    }
+    #trening[data-uklad="kolumny"] #trStaty:not([hidden]),
+    #trening[data-uklad="kolumny"] #trOsiagi:not([hidden]) {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        column-gap: 16px;
+        align-items: start;
+    }
+    #trening[data-uklad="kolumny"] #trStaty > *,
+    #trening[data-uklad="kolumny"] #trOsiagi > * {
+        min-width: 0;
+    }
+    #trening[data-uklad="kolumny"] #trStatyKafelki,
+    #trening[data-uklad="kolumny"] #trRekordy,
+    #trening[data-uklad="kolumny"] #trSiatka {
+        grid-column: 1 / -1;
+    }
+}
+
+/* pulpit: bloki w siatce */
+#trPulpit {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px;
+    padding: 8px;
+}
+
+.trPulpitGora,
+.trPlanGora,
+.trRekordyGora,
+.trKalGora,
+.trSkupienieGora,
+.trWykresGora {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.trPulpitIdz,
+.trPlanGora .planAkcje {
+    margin-left: auto;
+}
+
+.trPulpitPlany {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.trSlupki {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+    height: 110px;
+}
+
+.trSlupekKol {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    min-width: 0;
+}
+
+.trSlupek {
+    display: block;
+    width: 70%;
+    min-height: 2px;
+}
+
+/* plany: karty, tabela, nazwy, kompakt */
+.trPlanKarty {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 10px;
+}
+
+.trPlanKarta {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    cursor: pointer;
+}
+
+.trPlanAkcje {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: auto;
+}
+
+.trPlanNazwy,
+.trPlanKompakt {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.trPlanNazwa {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    text-align: left;
+}
+
+.trPlanNazwa .trPlanMeta,
+.trPlanLinia .trPlanMeta {
+    margin-left: auto;
+}
+
+.trPlanLinia {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.trPlanNazwaBtn {
+    min-width: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+/* tabele (plany, tabela serii, rekordy) */
+.trTabelaPrzewijanie {
+    overflow-x: auto;
+}
+
+.trTabela {
+    border-collapse: collapse;
+    width: 100%;
+}
+
+.trTabela th,
+.trTabela td {
+    text-align: left;
+    vertical-align: middle;
+}
+
+.trTabela .trLiczbaKol {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.trTabela .trAkcjeKol,
+.trTabela .trTabAkcje {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.trPlanWiersz,
+.trRekordWiersz {
+    cursor: pointer;
+}
+
+.trSeriaKom {
+    white-space: nowrap;
+}
+
+.trTabCw .cwStatus {
+    display: block;
+}
+
+.trTabAkcje .cwPostep {
+    display: inline-flex;
+    margin-right: 8px;
+}
+
+/* tryb skupienia: widać tylko bieżące ćwiczenie */
+#formularzSerii[data-widok="skupienie"] #blokiCw .cwBlok:not(.trBiezacy) {
+    display: none;
+}
+
+.trSkupieniePasek {
+    flex: 1;
+    min-width: 100px;
+}
+
+.trSkupieniePrzyciski {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+/* historia: oś czasu i kalendarz */
+.trHistNaglowek {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    text-align: left;
+}
+
+.trHistMeta {
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+.trHistCw {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+}
+
+.trHistCwSerie {
+    margin-left: auto;
+}
+
+.trHistAkcje {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.trKalLicznik {
+    margin-left: auto;
+}
+
+.trKalSiatka {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+}
+
+.trKalDzien {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: 52px;
+    min-width: 0;
+}
+
+/* statystyki: kafelki i siatka wykresów */
+#trStatyKafelki {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+}
+
+.trSiatkaWykresow {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 10px;
+}
+
+.trWykresKarta {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    text-align: left;
+}
+
+.trWykresGora {
+    width: 100%;
+    flex-wrap: nowrap;
+}
+
+.trWykresNazwa {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.trWykresZmiana {
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+.trWykresPudelko {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 90px;
+    overflow: hidden;
+}
+
+.trWykresPudelko canvas {
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* osiągi jako karty */
+#osiagiKarty {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 10px;
+}
+
+/* okienko */
+#trOkno {
+    padding: 0;
+    width: min(560px, 94vw);
+    max-height: 88vh;
+}
+
+.trOknoGora {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#trOknoZamknij {
+    margin-left: auto;
+}
+
+/* --- wygląd (kolory aplikacji; możesz go dowolnie zmieniać) --- */
+#trNav #trPasek .btn {
+    width: auto;
+    height: auto;
+    min-height: 30px;
+    padding: 0 12px;
+    white-space: nowrap;
+}
+
+#trNav #trPasek .btn * {
+    background-color: transparent;
+}
+
+.trMenu {
+    gap: 2px;
+    padding: 4px;
+    background-color: #080A0F;
+    border: 1px solid #A7A7E1;
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+}
+
+#trNav .trMenu .trMenuOpcja.btn {
+    width: 100%;
+    min-height: 32px;
+    padding: 0 10px;
+    border-color: transparent;
+    border-radius: 5px;
+    background-color: transparent;
+    color: white;
+}
+
+#trNav .trMenu .trMenuOpcja.btn.aktywna {
+    color: #A7A7E1;
+    font-weight: 600;
+}
+
+#trNav .trMenu .trMenuOpcja.btn:hover,
+#trNav .trMenu .trMenuOpcja.btn:focus-visible {
+    background-color: #A7A7E1;
+    color: black;
+    outline: none;
+}
+
+.trMenuZnak {
+    display: inline-block;
+    width: 1.2em;
+    text-align: center;
+}
+
+.trMenuWybrany {
+    min-width: 1em;
+    padding-left: 12px;
+    text-align: right;
+}
+
+.trMenuGrupa {
+    padding: 6px 10px 2px;
+    font-size: 0.8em;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #A7A7E1;
+}
+
+/* przyciski tworzone w widokach: bez sztywnej wysokości 4vh */
+#trening .trPlanKarty .btn,
+#trening .trPlanTabela .btn,
+#trening .trPlanNazwy .btn,
+#trening .trPlanKompakt .btn,
+#trening .trPlanSzczegoly .btn,
+#trening .trTabelaSerii .btn,
+#trening .trHistTrening .btn,
+#trening .trHistTrening .btn-usun,
+#trening .trHistWiecej,
+#trening .trKalGora .btn,
+#trening .trRekordyGora .btn,
+#trening .trRekordyTabela .btn,
+#trening .trSkupieniePrzyciski .btn,
+#trPulpit .btn,
+#trOkno .btn,
+#trOkno .btn-usun,
+#osiagiFiltr .btn {
+    height: auto;
+    min-height: 30px;
+    padding: 0 10px;
+}
+
+/* przezroczyste tło w kartach (style.css daje tło każdemu elementowi) */
+.trPlanKarta *:not(button):not(input):not(select),
+.trPulpitBlok *:not(button):not(input):not(select):not(progress),
+.trKafel *,
+.osiagKarta *,
+.trHistTrening *:not(button):not(input):not(select),
+.trKalDzien *,
+.trWykresKarta *,
+.trPlanNazwa *,
+.trHistNaglowek *,
+.trTabela *:not(button):not(input):not(select),
+#trPlanPanel *:not(button):not(input):not(select),
+#trOkno *:not(button):not(input):not(select) {
+    background-color: transparent;
+}
+
+/* karty i bloki */
+.trPlanKarta,
+.trPulpitBlok,
+.trKafel,
+.osiagKarta,
+.trWykresKarta.btn,
+#trPlanPanel,
+.trKalWybrany {
+    border: 1px solid #423B49;
+    border-radius: 8px;
+    padding: 10px 12px;
+    background-color: #0F1219;
+    color: #E5E7EB;
+}
+
+.trPlanKarta:hover,
+.trPlanKarta.wybrany,
+.trPlanLinia.wybrany,
+.trPlanWiersz.wybrany td,
+.osiagKarta.moj {
+    border-color: #A7A7E1;
+}
+
+.trPlanWiersz.wybrany td,
+.trPlanLinia.wybrany {
+    background-color: rgba(167, 167, 225, 0.12);
+}
+
+.trPlanKartaNazwa,
+.trPulpitTytul,
+.trPlanTytul {
+    margin: 0;
+}
+
+.trPlanMeta,
+.trPulpitOpis,
+.trHistMeta,
+.trHistTydzienMeta,
+.trKalLicznik,
+.trKafelOpis,
+.osiagData,
+.trHistInfo,
+.trHistPusto,
+.trPanelPusty,
+.trPusto {
+    color: #9CA3AF;
+    font-size: 0.9em;
+}
+
+.trPlanKartaCw {
+    margin: 0;
+    padding-left: 18px;
+}
+
+.trPlanWiecej {
+    list-style: none;
+    margin-left: -18px;
+    color: #9CA3AF;
+    font-style: italic;
+}
+
+.trPlanNazwaBtn.btn {
+    background-color: transparent;
+    border-color: transparent;
+    color: #E5E7EB;
+    font-weight: 600;
+    padding: 0 4px;
+}
+
+.trPlanNazwaBtn.btn:hover {
+    color: black;
+}
+
+.trPlanNazwa.btn {
+    height: auto;
+    min-height: 38px;
+    padding: 6px 10px;
+}
+
+.trPlanNazwa.wybrany {
+    border-color: #A7A7E1;
+    background-color: rgba(167, 167, 225, 0.15);
+}
+
+.trPlanNazwaTekst {
+    font-weight: 600;
+}
+
+.trPlanLinia {
+    padding: 2px 6px;
+    border-bottom: 1px solid #1F2430;
+    border-radius: 4px;
+}
+
+/* tabele */
+.trTabela th,
+.trTabela td {
+    padding: 6px 8px;
+    border-bottom: 1px solid #1F2430;
+}
+
+.trTabela thead th {
+    color: #A7A7E1;
+    border-bottom: 1px solid #423B49;
+    font-weight: 600;
+}
+
+#trening .trTabela .trSortuj.btn {
+    background-color: transparent;
+    border-color: transparent;
+    color: #A7A7E1;
+    font-weight: 600;
+    padding: 0 2px;
+    min-height: 24px;
+}
+
+#trening .trTabela .trSortuj.btn:hover {
+    color: black;
+    background-color: #A7A7E1;
+}
+
+.trTabela tbody tr:hover td,
+.trTabela tbody tr:hover th {
+    background-color: rgba(167, 167, 225, 0.08);
+}
+
+.trData {
+    color: #9CA3AF;
+}
+
+.trTabelaSerii .trSeriaKom input {
+    width: 3.4em;
+    padding: 0 3px;
+}
+
+.trTabelaSerii th,
+.trTabelaSerii td {
+    padding: 4px 5px;
+}
+
+.trTabelaSerii .trTabPlus .btn,
+.trTabelaSerii .trTabAkcje {
+    white-space: nowrap;
+}
+
+.trPlanKartaNazwa .trPlanNazwaBtn {
+    font-size: 1.05em;
+}
+
+.trTabelaSerii .cwNazwa,
+.trTabelaSerii .cwPostep,
+.trTabelaSerii .cwKropki,
+.trTabelaSerii .cwLicznik {
+    background-color: transparent;
+}
+
+.trRazy {
+    padding: 0 3px;
+    color: #9CA3AF;
+}
+
+.trProgres.wzrost,
+.trWykresZmiana.wzrost {
+    color: #45FD3E;
+}
+
+.trProgres.spadek,
+.trWykresZmiana.spadek {
+    color: #FF6B6B;
+}
+
+/* tryb skupienia */
+.trSkupienieGora {
+    margin: 8px 0;
+}
+
+.trSkupienieNr {
+    font-weight: 600;
+    color: #A7A7E1;
+}
+
+.trSkupieniePasek,
+.trPulpitPasek {
+    accent-color: #A7A7E1;
+    height: 10px;
+}
+
+.trPulpitPasek {
+    width: 100%;
+}
+
+#formularzSerii[data-widok="skupienie"] .cwBlok.trBiezacy {
+    border: 1px solid #A7A7E1;
+    border-radius: 8px;
+    padding: 10px;
+}
+
+#formularzSerii[data-widok="skupienie"] .cwBlok.trBiezacy .cwNazwa {
+    font-size: 1.2em;
+}
+
+#formularzSerii[data-widok="skupienie"] .cwBlok.trBiezacy .wiersz {
+    font-size: 1.1em;
+    margin: 8px 0;
+}
+
+#formularzSerii[data-widok="skupienie"] .cwBlok.trBiezacy input.wKg,
+#formularzSerii[data-widok="skupienie"] .cwBlok.trBiezacy input.wPow {
+    width: 5em;
+    height: 40px;
+    font-size: 1.1em;
+    text-align: center;
+}
+
+.trSkupieniePrzyciski {
+    margin: 10px 0;
+}
+
+/* historia */
+.trHistTydzien {
+    margin-bottom: 14px;
+    padding-left: 12px;
+    border-left: 2px solid #423B49;
+}
+
+.trHistTydzienTytul {
+    margin: 4px 0 8px;
+    color: #A7A7E1;
+}
+
+.trHistTrening {
+    margin-bottom: 6px;
+}
+
+#trening .trHistNaglowek.btn {
+    min-height: 38px;
+    padding: 6px 10px;
+}
+
+.trHistTrening.otwarty .trHistNaglowek {
+    border-color: #45FD3E;
+}
+
+.trHistData {
+    min-width: 6.5em;
+    color: #A7A7E1;
+}
+
+.trHistNaglowek:hover .trHistData,
+.trHistNaglowek:hover .trHistMeta {
+    color: black;
+}
+
+.trHistNazwa {
+    font-weight: 600;
+}
+
+.trHistSzczegoly {
+    padding: 8px 8px 8px 28px;
+}
+
+.trHistCw {
+    padding: 3px 0;
+    border-bottom: 1px solid #1F2430;
+}
+
+.trHistCwNazwa {
+    font-weight: 600;
+}
+
+.trHistCwSerie {
+    color: #9CA3AF;
+}
+
+.trHistAkcje {
+    margin-top: 8px;
+}
+
+.trKalGora {
+    margin-bottom: 8px;
+}
+
+.trKalTytul {
+    margin: 0;
+    min-width: 9em;
+    text-align: center;
+}
+
+.trKalNazwaDnia {
+    text-align: center;
+    color: #9CA3AF;
+    font-size: 0.85em;
+}
+
+#trening .trKalDzien.btn {
+    height: auto;
+    padding: 4px 2px;
+    border-color: #1F2430;
+    background-color: #0F1219;
+}
+
+#trening .trKalDzien.innyMiesiac {
+    opacity: 0.4;
+}
+
+#trening .trKalDzien.maTrening {
+    border-color: #423B49;
+    background-color: #1A1726;
+}
+
+#trening .trKalDzien.dzis {
+    border-color: #A7A7E1;
+}
+
+#trening .trKalDzien.wybrany {
+    background-color: #A7A7E1;
+    color: black;
+}
+
+#trening .trKalDzien:hover {
+    background-color: #A7A7E1;
+    color: black;
+}
+
+.trKalKropki {
+    color: #45FD3E;
+    font-size: 0.7em;
+    letter-spacing: 1px;
+}
+
+.trKalWybrany {
+    margin-top: 10px;
+}
+
+.trKalWybranyTytul {
+    margin: 0 0 8px;
+}
+
+/* statystyki */
+.trKafel {
+    text-align: center;
+}
+
+.trKafelLiczba {
+    font-size: 2em;
+    font-weight: 700;
+    color: #A7A7E1;
+}
+
+.trKafelRekord .trKafelLiczba {
+    color: #45FD3E;
+}
+
+#trStatyKafelki {
+    margin-bottom: 12px;
+}
+
+#trening .trWykresKarta.btn {
+    height: auto;
+}
+
+#trening .trWykresKarta.btn:hover {
+    border-color: #A7A7E1;
+    background-color: #161A24;
+    color: #E5E7EB;
+}
+
+.trWykresNazwa {
+    font-weight: 600;
+}
+
+#trening .trRekordCw.btn {
+    background-color: transparent;
+    border-color: transparent;
+    color: #E5E7EB;
+    font-weight: 600;
+    padding: 0 4px;
+}
+
+#trening .trRekordCw.btn:hover {
+    background-color: #A7A7E1;
+    color: black;
+}
+
+/* osiągi */
+#osiagiFiltr .osiagiFiltrBtn[aria-pressed="true"] {
+    border-color: #A7A7E1;
+    color: #A7A7E1;
+}
+
+.osiagProcent {
+    font-size: 1.6em;
+    font-weight: 700;
+    color: #45FD3E;
+}
+
+.osiagKto {
+    font-weight: 600;
+}
+
+.osiagCw {
+    color: #A7A7E1;
+}
+
+/* pulpit */
+.trPulpitDuzy {
+    margin: 6px 0 2px;
+    font-size: 1.3em;
+    font-weight: 700;
+}
+
+.trPulpitBlok .trPulpitAkcja {
+    margin-top: 8px;
+}
+
+.trPulpitOsiagi {
+    margin: 6px 0 0;
+    padding-left: 0;
+    list-style: none;
+}
+
+.trPulpitOsiagi .osiagProcent {
+    font-size: 1em;
+    margin-right: 4px;
+}
+
+.trSlupki {
+    margin-top: 8px;
+}
+
+.trPulpitBlok .trSlupek {
+    background-color: #A7A7E1;
+    border-radius: 3px 3px 0 0;
+}
+
+.trPulpitBlok .trSlupek.zero {
+    background-color: #423B49;
+}
+
+.trSlupekLiczba,
+.trSlupekPodpis {
+    font-size: 0.75em;
+    color: #9CA3AF;
+}
+
+/* okienko */
+#trOkno {
+    border: 1px solid #A7A7E1;
+    border-radius: 10px;
+    background-color: #080A0F;
+    color: #E5E7EB;
+}
+
+#trOkno::backdrop {
+    background: rgba(0, 0, 0, 0.6);
+}
+
+.trOknoGora {
+    padding: 10px 14px;
+    border-bottom: 1px solid #423B49;
+}
+
+.trOknoGora h3 {
+    margin: 0;
+}
+
+#trOknoTresc {
+    padding: 10px 14px 14px;
+}
+
+#trOkno input,
+#trOkno select {
+    background-color: #423B49;
+    border: 1px solid #A7A7E1;
+    border-radius: 3px;
+    color: #E5E7EB;
+    min-height: 28px;
+}

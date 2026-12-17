@@ -1,6 +1,141 @@
 let otwarteId = null;       // id aktualnie otwartego zadania
 let otwarteZadanie = null;  // jego dane
 
+// Wygląd listy (przycisk Widok ▾): lista (dawny wygląd), karty, kanban, tabela, grupy po terminie.
+// Układ strony (przycisk Układ ▾): lista + szczegóły obok (domyślny), formularz w okienku, obecny
+// (formularz na górze, szczegóły zamiast listy). Oba wybory zapamiętane w przeglądarce.
+const ZAD_WIDOKI = ['lista', 'karty', 'kanban', 'tabela', 'terminy'];   // kolejność jak w menu
+const ZAD_WIDOK_ZNAK = { lista: '☰', karty: '▤', kanban: '▥', tabela: '▦', terminy: '◷' };
+const ZAD_UKLADY = ['obok', 'okienko', 'klasyczny'];
+const ZAD_UKLAD_ZNAK = { obok: '◫', okienko: '⧉', klasyczny: '▭' };
+const ZAD_WIDOK_KLUCZ = 'zenithWidokZadan';
+const ZAD_UKLAD_KLUCZ = 'zenithUkladZadan';
+const ZAD_SZEROKI = window.matchMedia('(min-width: 800px)');   // węższy ekran: układ „obok” działa jak obecny
+
+let zadWidok = 'lista';
+let zadUklad = 'obok';
+try {
+  const w = localStorage.getItem(ZAD_WIDOK_KLUCZ);
+  if (ZAD_WIDOKI.includes(w)) zadWidok = w;
+  const u = localStorage.getItem(ZAD_UKLAD_KLUCZ);
+  if (ZAD_UKLADY.includes(u)) zadUklad = u;
+} catch (e) { /* brak localStorage: wartości domyślne */ }
+let zadDane = [];                              // zadania z bazy (od najnowszych)
+let zadLicznik = {};                           // task_id -> { razem, zrobione } podzadań
+let zadNazwy = {};                             // user_id -> nazwa
+let zadWczytano = false;
+let zadSort = { kol: null, rosnaco: true };    // tabela: null = od najnowszych
+
+// ===== pomocniki =====
+
+function zadEl(tag, klasa, tekst) {
+  const e = document.createElement(tag);
+  if (klasa) e.className = klasa;
+  if (tekst !== undefined && tekst !== null) e.textContent = tekst;
+  return e;
+}
+
+// dzisiejsza data liczona lokalnie (nie z serwera), RRRR-MM-DD
+function zadTekstDaty(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+const zadDzis = () => zadTekstDaty(new Date());
+
+function zadDodajDni(iso, n) {
+  const [r, m, d] = iso.split('-').map(Number);
+  return zadTekstDaty(new Date(r, m - 1, d + n));
+}
+
+// termin po ludzku: dziś, jutro, wczoraj, „14 gru” (z rokiem, gdy inny niż bieżący)
+function zadOpisTerminu(iso) {
+  if (!iso) return '';
+  const dzis = zadDzis();
+  if (iso === dzis) return 'dziś';
+  if (iso === zadDodajDni(dzis, 1)) return 'jutro';
+  if (iso === zadDodajDni(dzis, -1)) return 'wczoraj';
+  const [r, m, d] = iso.split('-').map(Number);
+  const opcje = { day: 'numeric', month: 'short' };
+  if (r !== new Date().getFullYear()) opcje.year = 'numeric';
+  return new Date(r, m - 1, d).toLocaleDateString('pl-PL', opcje);
+}
+
+const zadPoTerminie = (z) => !z.done && !!z.due_date && z.due_date < zadDzis();
+const zadMoje = (z) => z.user_id === mojeId;
+const zadSzerokiObok = () => zadUklad === 'obok' && ZAD_SZEROKI.matches;
+
+// przycisk z tytułem (otwiera zadanie)
+function zadTytulBtn(z) {
+  const b = zadEl('button', 'btn zadTytulBtn');
+  b.type = 'button';
+  b.append(zadEl('span', 'zadTytul', z.title));
+  b.onclick = () => otworzZadanie(z.id);
+  return b;
+}
+
+// kliknięcie w kartę/wiersz poza przyciskami i polami też otwiera zadanie
+function zadKlikOtwiera(e, z) {
+  e.addEventListener('click', (ev) => {
+    if (ev.target.closest('button, input, a, summary, label')) return;
+    otworzZadanie(z.id);
+  });
+}
+
+// termin, podzadania i autor (przy cudzych zadaniach)
+function zadMeta(z) {
+  const meta = zadEl('span', 'zadMeta');
+  if (z.due_date) {
+    const t = zadEl('span', 'zadTermin' + (zadPoTerminie(z) ? ' poTerminie' : ''), zadOpisTerminu(z.due_date));
+    t.title = 'Termin: ' + z.due_date + (zadPoTerminie(z) ? ' (po terminie)' : '');
+    meta.append(t);
+  }
+  const l = zadLicznik[z.id];
+  if (l) {
+    const p = zadEl('span', 'zadPodzadania', '☑ ' + l.zrobione + '/' + l.razem);
+    p.title = 'Podzadania: ' + l.zrobione + ' z ' + l.razem;
+    meta.append(p);
+  }
+  if (!zadMoje(z)) meta.append(zadEl('span', 'zadAutor', 'od: ' + (zadNazwy[z.user_id] || 'nieznany')));
+  return meta;
+}
+
+// pasek postępu podzadań (gdy zadanie je ma)
+function zadPostep(z) {
+  const l = zadLicznik[z.id];
+  if (!l) return null;
+  const p = zadEl('progress', 'zadPasek');
+  p.max = l.razem;
+  p.value = l.zrobione;
+  p.setAttribute('aria-label', 'Podzadania: ' + l.zrobione + ' z ' + l.razem);
+  return p;
+}
+
+// checkbox „zrobione”: zmienia tylko właściciel (jak edycja w szczegółach)
+function zadCheckbox(z) {
+  const cb = zadEl('input', 'zadCheck');
+  cb.type = 'checkbox';
+  cb.checked = !!z.done;
+  cb.setAttribute('aria-label', (z.done ? 'Zrobione: ' : 'Oznacz jako zrobione: ') + z.title);
+  if (!zadMoje(z)) {
+    cb.disabled = true;
+    cb.title = 'Stan zmienia tylko właściciel zadania';
+  }
+  cb.onchange = () => zadPrzelaczZrobione(z, cb.checked);
+  return cb;
+}
+
+async function zadPrzelaczZrobione(z, zrobione) {
+  const { error } = await db.from('tasks').update({ done: zrobione }).eq('id', z.id);
+  if (error) { alert('Błąd: ' + error.message); rysujZadania(); return; }
+  z.done = zrobione;
+  rysujZadania();
+  if (otwarteId === z.id) odswiezSzczegoly();
+}
+
+// klasy wspólne dla elementu zadania
+function zadKlasy(bazowa, z) {
+  return bazowa + (z.done ? ' zrobione' : '') + (zadPoTerminie(z) ? ' poTerminie' : '') + (otwarteId === z.id ? ' otwarte' : '');
+}
+
 // ====================== LISTA ZADAŃ ======================
 
 async function wczytajZadania() {
@@ -18,40 +153,407 @@ async function wczytajZadania() {
     if (p.done) licznik[p.task_id].zrobione++;
   });
 
-  const nazwy = await nazwyUzytkownikow(zadania.map((z) => z.user_id));
+  zadDane = zadania || [];
+  zadLicznik = licznik;
+  zadNazwy = await nazwyUzytkownikow(zadDane.map((z) => z.user_id));
+  zadWczytano = true;
+  rysujZadania();
+}
 
-  const lista = el('listaZadan');
-  lista.innerHTML = '';
-  if (zadania.length === 0) {
-    const pusty = document.createElement('li');
-    pusty.textContent = 'Brak zadań.';
-    lista.append(pusty);
+// rysuje wybrany wygląd z danych w pamięci (bez zapytania do bazy)
+function rysujZadania() {
+  const ul = el('listaZadan');
+  const inne = el('zadWidoki');
+  // fokus wraca na ten sam element po przerysowaniu (np. po odhaczeniu)
+  const aktywny = document.activeElement;
+  let fokus = null;
+  if (aktywny && (ul.contains(aktywny) || inne.contains(aktywny))) {
+    const nosnik = aktywny.closest('[data-id]');
+    fokus = nosnik ? { id: nosnik.dataset.id, klasa: aktywny.classList[aktywny.classList.length - 1] } : null;
+  }
+
+  ul.innerHTML = '';
+  inne.replaceChildren();
+  inne.dataset.widok = zadWidok;
+  ul.hidden = zadWidok !== 'lista';
+  inne.hidden = zadWidok === 'lista';
+
+  if (zadDane.length === 0) {
+    if (zadWidok === 'lista') {
+      const pusty = document.createElement('li');
+      pusty.textContent = 'Brak zadań.';
+      ul.append(pusty);
+    } else {
+      inne.append(zadEl('p', 'zadPusto', 'Brak zadań.'));
+    }
     return;
   }
 
-  zadania.forEach((z) => {
-    const li = document.createElement('li');
+  if (zadWidok === 'lista') zadDane.forEach((z) => ul.append(zbudujZadLi(z)));
+  else if (zadWidok === 'karty') inne.append(zbudujZadKarty(zadDane));
+  else if (zadWidok === 'kanban') inne.append(zbudujZadKanban(zadDane));
+  else if (zadWidok === 'tabela') inne.append(zbudujZadTabele(zadDane));
+  else inne.append(zbudujZadTerminy(zadDane));
 
-    const tytul = document.createElement(z.done ? 's' : 'b'); // <s> = przekreślenie, bez CSS
-    tytul.textContent = z.title;
+  if (fokus) {
+    const cel = document.querySelector('#zadaniaLista [data-id="' + fokus.id + '"] .' + fokus.klasa);
+    if (cel) cel.focus();
+  }
+}
 
-    let info = '';
-    if (z.due_date) info += ' | termin: ' + z.due_date;
-    const l = licznik[z.id];
-    if (l) info += ' | podzadania: ' + l.zrobione + '/' + l.razem;
-    if (z.user_id !== mojeId) info += ' | od: ' + (nazwy[z.user_id] || 'nieznany');
-    const opis = document.createElement('span');
-    opis.textContent = info + ' ';
+// ===== Lista: dawny wygląd (tytuł | termin | podzadania | od kogo | Otwórz) =====
+function zbudujZadLi(z) {
+  const li = document.createElement('li');
+  li.dataset.id = z.id;
+  if (otwarteId === z.id) li.className = 'otwarte';
 
-    const otworz = document.createElement('button');
-    otworz.className = 'btn';
-    otworz.textContent = 'Otwórz';
-    otworz.onclick = () => otworzZadanie(z.id);
+  const tytul = document.createElement(z.done ? 's' : 'b'); // <s> = przekreślenie, bez CSS
+  tytul.textContent = z.title;
 
-    li.append(tytul, opis, otworz);
-    lista.append(li);
+  let info = '';
+  if (z.due_date) info += ' | termin: ' + z.due_date;
+  const l = zadLicznik[z.id];
+  if (l) info += ' | podzadania: ' + l.zrobione + '/' + l.razem;
+  if (z.user_id !== mojeId) info += ' | od: ' + (zadNazwy[z.user_id] || 'nieznany');
+  const opis = document.createElement('span');
+  opis.textContent = info + ' ';
+
+  const otworz = document.createElement('button');
+  otworz.className = 'btn zadOtworz';
+  otworz.textContent = 'Otwórz';
+  otworz.onclick = () => otworzZadanie(z.id);
+
+  li.append(tytul, opis, otworz);
+  return li;
+}
+
+// ===== Karty: tytuł, termin, postęp podzadań, początek opisu =====
+function zbudujZadKarte(z) {
+  const karta = zadEl('div', zadKlasy('zadKarta', z));
+  karta.dataset.id = z.id;
+  const gora = zadEl('div', 'zadKartaGora');
+  gora.append(zadCheckbox(z), zadTytulBtn(z));
+  karta.append(gora, zadMeta(z));
+  const pasek = zadPostep(z);
+  if (pasek) karta.append(pasek);
+  if (z.description) karta.append(zadEl('div', 'zadOpis', z.description));
+  zadKlikOtwiera(karta, z);
+  return karta;
+}
+
+function zbudujZadKarty(dane) {
+  const box = zadEl('div', 'zadKarty');
+  dane.forEach((z) => box.append(zbudujZadKarte(z)));
+  return box;
+}
+
+// ===== Kanban: Do zrobienia / Zrobione, strzałka przenosi (tylko własne) =====
+function zbudujZadKanban(dane) {
+  const box = zadEl('div', 'zadKanban');
+  [
+    { stan: 'doZrobienia', tytul: 'Do zrobienia', lista: dane.filter((z) => !z.done) },
+    { stan: 'zrobione', tytul: 'Zrobione', lista: dane.filter((z) => z.done) },
+  ].forEach((k) => {
+    const kolumna = zadEl('section', 'zadKolumna');
+    kolumna.dataset.stan = k.stan;
+    kolumna.setAttribute('aria-label', k.tytul);
+    kolumna.append(zadEl('h4', 'zadKolumnaTytul', k.tytul + ' (' + k.lista.length + ')'));
+    if (!k.lista.length) kolumna.append(zadEl('p', 'zadPusto', k.stan === 'zrobione' ? 'Nic jeszcze nie zrobiono.' : 'Wszystko zrobione ✓'));
+    k.lista.forEach((z) => {
+      const karta = zadEl('div', zadKlasy('zadKanbanKarta', z));
+      karta.dataset.id = z.id;
+      const gora = zadEl('div', 'zadKartaGora');
+      gora.append(zadTytulBtn(z));
+      if (zadMoje(z)) {
+        const przenies = zadEl('button', 'btn zadPrzenies', z.done ? '←' : '→');
+        przenies.type = 'button';
+        przenies.title = z.done ? 'Przywróć do zrobienia' : 'Oznacz jako zrobione';
+        przenies.setAttribute('aria-label', przenies.title + ': ' + z.title);
+        przenies.onclick = () => zadPrzelaczZrobione(z, !z.done);
+        if (z.done) gora.prepend(przenies); else gora.append(przenies);
+      }
+      karta.append(gora, zadMeta(z));
+      const pasek = zadPostep(z);
+      if (pasek) karta.append(pasek);
+      zadKlikOtwiera(karta, z);
+      kolumna.append(karta);
+    });
+    box.append(kolumna);
+  });
+  return box;
+}
+
+// ===== Tabela: ✓, Tytuł, Termin, Podzadania, Od kogo, Dodano; nagłówki sortują =====
+const ZAD_KOLUMNY = [
+  { kol: 'zrobione', tytul: '✓', klucz: (z) => (z.done ? '1' : '0') },
+  { kol: 'tytul', tytul: 'Tytuł', klucz: (z) => (z.title || '').toLowerCase() },
+  { kol: 'termin', tytul: 'Termin', klucz: (z) => z.due_date || '' },
+  { kol: 'podzadania', tytul: 'Podzadania', klucz: (z) => {
+    const l = zadLicznik[z.id];
+    return l ? String(Math.round((l.zrobione / l.razem) * 1000)).padStart(4, '0') : '';
+  } },
+  { kol: 'autor', tytul: 'Od kogo', klucz: (z) => (zadMoje(z) ? '' : (zadNazwy[z.user_id] || '').toLowerCase()) },
+  { kol: 'dodano', tytul: 'Dodano', klucz: (z) => z.created_at || '' },
+];
+
+function sortujZadania(dane) {
+  const k = ZAD_KOLUMNY.find((c) => c.kol === zadSort.kol);
+  if (!k) return dane;
+  const kierunek = zadSort.rosnaco ? 1 : -1;
+  return [...dane].sort((a, b) => {
+    const ka = k.klucz(a);
+    const kb = k.klucz(b);
+    if (ka === '' && kb !== '') return 1;        // puste zawsze na końcu
+    if (kb === '' && ka !== '') return -1;
+    return ka.localeCompare(kb, 'pl') * kierunek;
   });
 }
+
+// klik w nagłówek: rosnąco, malejąco, potem od najnowszych
+function sortujTabeleZadan(kol) {
+  if (zadSort.kol !== kol) zadSort = { kol, rosnaco: true };
+  else if (zadSort.rosnaco) zadSort.rosnaco = false;
+  else zadSort = { kol: null, rosnaco: true };
+  rysujZadania();
+  const b = document.querySelector('#zadTabela th[data-kol="' + kol + '"] button');
+  if (b) b.focus();
+}
+
+function zbudujZadTabele(dane) {
+  const tabela = zadEl('table', 'zadTabela');
+  tabela.id = 'zadTabela';
+  const naglowek = document.createElement('tr');
+  ZAD_KOLUMNY.forEach((c) => {
+    const th = document.createElement('th');
+    th.dataset.kol = c.kol;
+    const aktywna = zadSort.kol === c.kol;
+    th.setAttribute('aria-sort', aktywna ? (zadSort.rosnaco ? 'ascending' : 'descending') : 'none');
+    const b = zadEl('button', 'btn zadSortuj', c.tytul + (aktywna ? (zadSort.rosnaco ? ' ▲' : ' ▼') : ''));
+    b.type = 'button';
+    if (c.kol === 'zrobione') b.setAttribute('aria-label', 'Sortuj po stanie (zrobione)');
+    b.onclick = () => sortujTabeleZadan(c.kol);
+    th.append(b);
+    naglowek.append(th);
+  });
+  const thead = document.createElement('thead');
+  thead.append(naglowek);
+  const tbody = document.createElement('tbody');
+  sortujZadania(dane).forEach((z) => {
+    const tr = zadEl('tr', zadKlasy('zadWierszTabeli', z));
+    tr.dataset.id = z.id;
+    const komorka = (klasa, ...dzieci) => {
+      const td = zadEl('td', klasa);
+      td.append(...dzieci);
+      tr.append(td);
+      return td;
+    };
+    komorka('zadTabCheck', zadCheckbox(z));
+    komorka('zadTabTytul', zadTytulBtn(z));
+    const termin = komorka('zadTermin' + (zadPoTerminie(z) ? ' poTerminie' : ''), zadOpisTerminu(z.due_date));
+    if (z.due_date) termin.title = z.due_date;
+    const l = zadLicznik[z.id];
+    komorka('zadPodzadania', l ? l.zrobione + '/' + l.razem : '');
+    komorka('zadAutor', zadMoje(z) ? 'Ty' : (zadNazwy[z.user_id] || 'nieznany'));
+    komorka('zadData', z.created_at ? new Date(z.created_at).toLocaleDateString('pl-PL') : '');
+    zadKlikOtwiera(tr, z);
+    tbody.append(tr);
+  });
+  tabela.append(thead, tbody);
+  return tabela;
+}
+
+// ===== Grupy po terminie: Po terminie, Dziś, Ten tydzień, Później, Bez terminu, Zrobione (zwinięte) =====
+function zadGrupy(dane) {
+  const dzis = zadDzis();
+  const dzienTygodnia = (new Date().getDay() + 6) % 7;          // pn = 0
+  const niedziela = zadDodajDni(dzis, 6 - dzienTygodnia);
+  const grupy = [
+    { klucz: 'poTerminie', tytul: 'Po terminie', lista: [] },
+    { klucz: 'dzis', tytul: 'Dziś', lista: [] },
+    { klucz: 'tydzien', tytul: 'Ten tydzień', lista: [] },
+    { klucz: 'pozniej', tytul: 'Później', lista: [] },
+    { klucz: 'bezTerminu', tytul: 'Bez terminu', lista: [] },
+    { klucz: 'zrobione', tytul: 'Zrobione', lista: [] },
+  ];
+  const g = Object.fromEntries(grupy.map((x) => [x.klucz, x.lista]));
+  dane.forEach((z) => {
+    if (z.done) g.zrobione.push(z);
+    else if (!z.due_date) g.bezTerminu.push(z);
+    else if (z.due_date < dzis) g.poTerminie.push(z);
+    else if (z.due_date === dzis) g.dzis.push(z);
+    else if (z.due_date <= niedziela) g.tydzien.push(z);
+    else g.pozniej.push(z);
+  });
+  // w grupach z terminem: od najbliższego
+  ['poTerminie', 'tydzien', 'pozniej'].forEach((k) => g[k].sort((a, b) => a.due_date.localeCompare(b.due_date)));
+  return grupy.filter((x) => x.lista.length);
+}
+
+function zbudujZadWiersz(z) {
+  const li = zadEl('li', zadKlasy('zadWiersz', z));
+  li.dataset.id = z.id;
+  li.append(zadCheckbox(z), zadTytulBtn(z), zadMeta(z));
+  zadKlikOtwiera(li, z);
+  return li;
+}
+
+function zbudujZadTerminy(dane) {
+  const box = zadEl('div', 'zadTerminy');
+  zadGrupy(dane).forEach((gr) => {
+    const zwijana = gr.klucz === 'zrobione';
+    const sekcja = zadEl(zwijana ? 'details' : 'section', 'zadGrupa');
+    sekcja.dataset.grupa = gr.klucz;
+    const tytul = zadEl(zwijana ? 'summary' : 'h4', 'zadGrupaTytul', gr.tytul + ' (' + gr.lista.length + ')');
+    const ul = zadEl('ul', 'zadGrupaLista');
+    gr.lista.forEach((z) => ul.append(zbudujZadWiersz(z)));
+    sekcja.append(tytul, ul);
+    box.append(sekcja);
+  });
+  return box;
+}
+
+// ===== układ strony i panele =====
+
+// które części widać: lista, szczegóły, podpowiedź „wybierz zadanie”
+function zadPokazPanele() {
+  const obok = zadSzerokiObok();
+  const otwarte = otwarteId !== null;
+  el('zadania').dataset.uklad = zadUklad;
+  el('zadania').classList.toggle('zadObok', obok);
+  el('zadaniaLista').hidden = otwarte && !obok;
+  el('zadanieSzczegoly').hidden = !otwarte;
+  el('zadWybierz').hidden = !obok || otwarte;
+  el('zamknijZadanie').textContent = obok ? '✕ Zamknij' : '← Wróć do listy';
+  // formularz: na stałe tylko w obecnym układzie, w pozostałych w okienku (+ Zadanie)
+  const wOknie = el('zadOkno').open;
+  el('zadFormularz').hidden = zadUklad !== 'klasyczny' && !wOknie;
+  el('zadNowyBtn').hidden = zadUklad === 'klasyczny';
+}
+
+function zadOtworzOkno() {
+  const okno = el('zadOkno');
+  if (okno.open) return;
+  const formularz = el('zadFormularz');
+  el('zadOknoTresc').append(formularz);
+  formularz.hidden = false;
+  okno.showModal();
+  el('zadanieTytul').focus();
+}
+
+function zadZamknijOkno() {
+  const okno = el('zadOkno');
+  if (!okno.open) return;
+  okno.close();
+  zadPoZamknieciuOkna();   // od razu, bo zdarzenie „close” przychodzi z opóźnieniem
+}
+
+// po zamknięciu okienka formularz wraca na swoje miejsce pod paskiem
+// (wołane z zadZamknijOkno i ze zdarzenia „close” po Esc; drugie wywołanie nic nie zmienia)
+function zadPoZamknieciuOkna() {
+  const formularz = el('zadFormularz');
+  if (el('zadPasek').nextElementSibling === formularz) return;
+  el('zadPasek').after(formularz);
+  zadPokazPanele();
+  if (!el('zadNowyBtn').hidden) el('zadNowyBtn').focus();
+}
+
+// ===== przyciski Widok ▾ i Układ ▾ (wspólna obsługa menu) =====
+
+const ZAD_MENU = {
+  widok: { box: 'zadWidok', btn: 'zadWidokBtn', menu: 'zadWidokMenu', ikona: 'zadWidokIkona', znaki: ZAD_WIDOK_ZNAK, wartosc: () => zadWidok },
+  uklad: { box: 'zadUklad', btn: 'zadUkladBtn', menu: 'zadUkladMenu', ikona: 'zadUkladIkona', znaki: ZAD_UKLAD_ZNAK, wartosc: () => zadUklad },
+};
+
+function pokazWybraneZadan() {
+  Object.values(ZAD_MENU).forEach((m) => {
+    el(m.ikona).textContent = m.znaki[m.wartosc()];
+    el(m.menu).querySelectorAll('.zadMenuOpcja').forEach((o) => {
+      const wybrany = o.dataset.wartosc === m.wartosc();
+      o.setAttribute('aria-checked', wybrany ? 'true' : 'false');
+      o.classList.toggle('aktywna', wybrany);
+      o.querySelector('.zadMenuWybrany').textContent = wybrany ? ' ✓' : '';
+    });
+  });
+}
+
+function otworzMenuZadan(rodzaj) {
+  Object.keys(ZAD_MENU).forEach((k) => { if (k !== rodzaj) zamknijMenuZadan(k, false); });
+  const m = ZAD_MENU[rodzaj];
+  el(m.menu).hidden = false;
+  el(m.btn).setAttribute('aria-expanded', 'true');
+  const wybrany = el(m.menu).querySelector('.zadMenuOpcja[aria-checked="true"]');
+  if (wybrany) wybrany.focus();
+}
+
+function zamknijMenuZadan(rodzaj, wrocFokus) {
+  const m = ZAD_MENU[rodzaj];
+  if (el(m.menu).hidden) return;
+  el(m.menu).hidden = true;
+  el(m.btn).setAttribute('aria-expanded', 'false');
+  if (wrocFokus) el(m.btn).focus();
+}
+
+function ustawWidokZadan(widok) {
+  if (!ZAD_WIDOKI.includes(widok)) return;
+  zadWidok = widok;
+  try { localStorage.setItem(ZAD_WIDOK_KLUCZ, widok); } catch (e) { /* tylko do przeładowania */ }
+  pokazWybraneZadan();
+  zamknijMenuZadan('widok', true);
+  rysujZadania();
+}
+
+function ustawUkladZadan(uklad) {
+  if (!ZAD_UKLADY.includes(uklad)) return;
+  zadUklad = uklad;
+  try { localStorage.setItem(ZAD_UKLAD_KLUCZ, uklad); } catch (e) { /* tylko do przeładowania */ }
+  pokazWybraneZadan();
+  zamknijMenuZadan('uklad', true);
+  zadPokazPanele();
+}
+
+// podpięcie zdarzeń paska, menu i okienka (HTML jest w app.html)
+(function () {
+  if (!el('zadPasek')) { console.error('Brak #zadPasek w app.html'); return; }
+  pokazWybraneZadan();
+  zadPokazPanele();
+  ZAD_SZEROKI.addEventListener('change', zadPokazPanele);
+
+  Object.entries(ZAD_MENU).forEach(([rodzaj, m]) => {
+    const menu = el(m.menu);
+    const ustaw = rodzaj === 'widok' ? ustawWidokZadan : ustawUkladZadan;
+    el(m.btn).addEventListener('click', () => (menu.hidden ? otworzMenuZadan(rodzaj) : zamknijMenuZadan(rodzaj, true)));
+    el(m.btn).addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' && menu.hidden) { e.preventDefault(); otworzMenuZadan(rodzaj); }
+    });
+    menu.querySelectorAll('.zadMenuOpcja').forEach((o) => o.addEventListener('click', () => ustaw(o.dataset.wartosc)));
+    menu.addEventListener('keydown', (e) => {
+      const opcje = [...menu.querySelectorAll('.zadMenuOpcja')];
+      const i = opcje.indexOf(document.activeElement);
+      if (e.key === 'Escape') { e.preventDefault(); zamknijMenuZadan(rodzaj, true); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); opcje[(i + 1) % opcje.length].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); opcje[(i - 1 + opcje.length) % opcje.length].focus(); }
+      else if (e.key === 'Home') { e.preventDefault(); opcje[0].focus(); }
+      else if (e.key === 'End') { e.preventDefault(); opcje[opcje.length - 1].focus(); }
+      else if (e.key === 'Tab') zamknijMenuZadan(rodzaj, false);
+    });
+    document.addEventListener('click', (e) => { if (!el(m.box).contains(e.target)) zamknijMenuZadan(rodzaj, false); });
+  });
+
+  // okienko dodawania: + Zadanie, Anuluj, klik w tło, Esc (sam dialog)
+  const okno = el('zadOkno');
+  el('zadNowyBtn').addEventListener('click', zadOtworzOkno);
+  el('zadOknoAnuluj').addEventListener('click', zadZamknijOkno);
+  okno.addEventListener('click', (e) => { if (e.target === okno) zadZamknijOkno(); });
+  okno.addEventListener('close', zadPoZamknieciuOkna);
+
+  // Enter w tytule lub terminie i Ctrl+Enter w opisie dodaje zadanie
+  ['zadanieTytul', 'zadanieTermin'].forEach((id) => el(id).addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); dodajZadanie(); }
+  }));
+  el('zadanieOpis').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); dodajZadanie(); }
+  });
+})();
 
 async function dodajZadanie() {
   const tytul = el('zadanieTytul').value.trim();
@@ -67,6 +569,7 @@ async function dodajZadanie() {
   el('zadanieTytul').value = '';
   el('zadanieOpis').value = '';
   el('zadanieTermin').value = '';
+  zadZamknijOkno();
   wczytajZadania();
 }
 
@@ -74,16 +577,15 @@ async function dodajZadanie() {
 
 async function otworzZadanie(id) {
   otwarteId = id;
-  el('zadaniaLista').hidden = true;
-  el('zadanieSzczegoly').hidden = false;
+  zadPokazPanele();
+  if (zadWczytano) rysujZadania();   // podświetlenie otwartego na liście (układ obok)
   await odswiezSzczegoly();
 }
 
 function zamknijZadanie() {
   otwarteId = null;
   otwarteZadanie = null;
-  el('zadanieSzczegoly').hidden = true;
-  el('zadaniaLista').hidden = false;
+  zadPokazPanele();
   wczytajZadania();
 }
 
@@ -95,6 +597,9 @@ async function odswiezSzczegoly() {
     return;
   }
   otwarteZadanie = data;
+  // lista obok widzi od razu nowy tytuł, termin i stan
+  const iLista = zadDane.findIndex((z) => z.id === data.id);
+  if (iLista >= 0) { zadDane[iLista] = data; rysujZadania(); }
   const wlasciciel = data.user_id === mojeId;
   const nazwy = await nazwyUzytkownikow([data.user_id]);
 
@@ -231,6 +736,12 @@ function rysujPodzadania() {
   pasek.max = Math.max(podDane.length, 1);
   pasek.value = zrobione;
   pasek.setAttribute('aria-label', 'Postęp podzadań: ' + procent + '%');
+  // licznik podzadań na liście zadań bez ponownego zapytania
+  if (zadWczytano && otwarteId !== null) {
+    if (podDane.length) zadLicznik[otwarteId] = { razem: podDane.length, zrobione };
+    else delete zadLicznik[otwarteId];
+    rysujZadania();
+  }
 
   const lista = el('szPodzadania');
   lista.innerHTML = '';
@@ -626,3 +1137,313 @@ async function dodajKomentarz() {
   el('komTresc').value = '';
   wczytajKomentarze();
 }
+// ====================== EKSPORT DO PLIKU (Markdown .md) ======================
+// Przycisk „⬇ Eksport” w pasku listy i „⬇ Eksportuj to zadanie” w szczegółach otwierają okienko #zadEksOkno:
+// zakres (wszystkie / niezrobione / wybrane, domyślnie wybrane), co dołączyć, podgląd, Kopiuj i Pobierz plik.
+// Podzadania, komentarze i osoby są pobierane raz przy otwarciu okienka, potem podgląd liczy się z pamięci.
+
+const ZAD_EKS_KLUCZ = 'zenithEksportZadan';   // zapamiętane opcje „Dołącz”
+const ZAD_EKS_OPCJE = { opisy: 'zadEksOpisy', podzadania: 'zadEksPodzadania', komentarze: 'zadEksKomentarze', osoby: 'zadEksOsoby' };
+let zadEksWybrane = new Set();   // id zaznaczonych zadań (zostają do przeładowania strony)
+let zadEksDane = null;           // { pod, kom, osoby, nazwy } dla zadań z listy
+let zadEksNr = 0;                // numer otwarcia (spóźnione wczytanie z poprzedniego otwarcia jest pomijane)
+
+// wszystkie zadania, które można wyeksportować (lista + otwarte zadanie, gdyby go na liście nie było)
+function zadEksZadania() {
+  const lista = zadDane.slice();
+  if (otwarteZadanie && !lista.some((z) => z.id === otwarteZadanie.id)) lista.push(otwarteZadanie);
+  // niezrobione na górze według terminu (bez terminu na końcu), potem zrobione; dalej od najnowszych
+  return lista.sort((a, b) => (a.done - b.done)
+    || ((a.due_date || '9999') < (b.due_date || '9999') ? -1 : (a.due_date || '9999') > (b.due_date || '9999') ? 1 : 0)
+    || String(b.created_at || '').localeCompare(String(a.created_at || '')));
+}
+
+function zadEksZakres() {
+  const z = document.querySelector('input[name="zadEksZakres"]:checked');
+  return z ? z.value : 'wybrane';
+}
+
+function zadEksOpcje() {
+  const o = {};
+  Object.entries(ZAD_EKS_OPCJE).forEach(([k, id]) => { o[k] = el(id).checked; });
+  return o;
+}
+
+function zadEksWczytajOpcje() {
+  let o = {};
+  try { o = JSON.parse(localStorage.getItem(ZAD_EKS_KLUCZ)) || {}; } catch (e) { o = {}; }
+  Object.entries(ZAD_EKS_OPCJE).forEach(([k, id]) => { el(id).checked = o[k] !== false; });
+}
+
+function zadEksZapiszOpcje() {
+  try { localStorage.setItem(ZAD_EKS_KLUCZ, JSON.stringify(zadEksOpcje())); } catch (e) { /* tylko do przeładowania */ }
+}
+
+// zadania, które trafią do pliku (w kolejności z okienka)
+function zadEksDoEksportu() {
+  const zakres = zadEksZakres();
+  return zadEksZadania().filter((z) => zakres === 'wszystkie' || (zakres === 'niezrobione' ? !z.done : zadEksWybrane.has(z.id)));
+}
+
+// wiersze tabeli porcjami: id po 100 w zapytaniu i po 1000 wierszy (limit Supabase)
+async function zadEksPobierz(tabela, kolumny, ids, porzadek) {
+  const wynik = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const czesc = ids.slice(i, i + 100);
+    for (let od = 0; ; od += 1000) {
+      let q = db.from(tabela).select(kolumny).in('task_id', czesc);
+      porzadek.forEach((k) => { q = q.order(k); });
+      const { data, error } = await q.range(od, od + 999);
+      if (error) throw error;
+      wynik.push(...data);
+      if (data.length < 1000) break;
+    }
+  }
+  return wynik;
+}
+
+async function zadEksWczytajDane(nr) {
+  const zadania = zadEksZadania();
+  const ids = zadania.map((z) => z.id);
+  const grupuj = (wiersze) => {
+    const g = {};
+    wiersze.forEach((w) => { (g[w.task_id] = g[w.task_id] || []).push(w); });
+    return g;
+  };
+  try {
+    const [pod, kom, osoby] = await Promise.all([
+      zadEksPobierz('subtasks', 'id, task_id, title, description, done, created_at', ids, ['created_at', 'id']),
+      zadEksPobierz('task_comments', 'id, task_id, user_id, body, created_at', ids, ['created_at', 'id']),
+      zadEksPobierz('task_members', 'task_id, user_id', ids, ['task_id', 'user_id'])
+    ]);
+    const nazwy = await nazwyUzytkownikow([...zadania.map((z) => z.user_id), ...kom.map((k) => k.user_id), ...osoby.map((o) => o.user_id)]);
+    if (nr !== zadEksNr) return;
+    zadEksDane = { pod: grupuj(pod), kom: grupuj(kom), osoby: grupuj(osoby), nazwy };
+    el('zadEksInfo').classList.remove('zadEksBlad');
+  } catch (e) {
+    if (nr !== zadEksNr) return;
+    zadEksDane = { pod: {}, kom: {}, osoby: {}, nazwy: zadNazwy, blad: e.message || String(e) };
+  }
+  zadEksOdswiez();
+}
+
+// termin opisowo: „2026-12-20 (za 3 dni)”, „2026-12-15 (po terminie: 2 dni)”
+function zadEksTermin(z) {
+  if (!z.due_date) return 'brak';
+  const [r1, m1, d1] = zadDzis().split('-').map(Number);
+  const [r2, m2, d2] = z.due_date.split('-').map(Number);
+  const dni = Math.round((Date.UTC(r2, m2 - 1, d2) - Date.UTC(r1, m1 - 1, d1)) / 86400000);
+  const ile = (n) => n + (n === 1 ? ' dzień' : ' dni');
+  let opis;
+  if (dni === 0) opis = 'dziś';
+  else if (dni === 1) opis = 'jutro';
+  else if (dni > 1) opis = 'za ' + ile(dni);
+  else if (z.done) opis = dni === -1 ? 'wczoraj' : ile(-dni) + ' temu';
+  else opis = 'po terminie: ' + ile(-dni);
+  return z.due_date + ' (' + opis + ')';
+}
+
+// tekst wielolinijkowy jako cytat Markdown (nagłówki i listy z treści nie psują struktury pliku)
+function zadEksCytat(tekst, wciecie) {
+  return String(tekst).replace(/\r\n?/g, '\n').trim().split('\n')
+    .map((l) => wciecie + '>' + (l.trim() ? ' ' + l : '')).join('\n');
+}
+
+function zadEksData(iso) {
+  return iso ? new Date(iso).toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+}
+
+// cały plik Markdown
+function zadEksMarkdown(zadania, opcje, dane) {
+  const d = dane || { pod: {}, kom: {}, osoby: {}, nazwy: zadNazwy };
+  const nazwa = (id) => (d.nazwy && d.nazwy[id]) || zadNazwy[id] || 'nieznany';
+  const zrobione = zadania.filter((z) => z.done).length;
+  const linie = [];
+  linie.push('# ' + (zadania.length === 1 ? 'Zadanie' : 'Zadania') + ' – eksport ' + zadEksData(new Date().toISOString()));
+  linie.push('');
+  linie.push('Zadań: ' + zadania.length + ' · niezrobione: ' + (zadania.length - zrobione) + ' · zrobione: ' + zrobione);
+
+  zadania.forEach((z) => {
+    linie.push('', '---', '');
+    linie.push('## [' + (z.done ? 'x' : ' ') + '] ' + z.title.replace(/\s*\n\s*/g, ' '));
+    linie.push('');
+    linie.push('- Termin: ' + zadEksTermin(z));
+    linie.push('- Stan: ' + (z.done ? 'zrobione' : 'do zrobienia'));
+    if (opcje.osoby) {
+      linie.push('- Właściciel: ' + nazwa(z.user_id));
+      const osoby = (d.osoby[z.id] || []).map((o) => nazwa(o.user_id));
+      if (osoby.length) linie.push('- Osoby: ' + osoby.join(', '));
+    }
+    if (z.created_at) linie.push('- Dodano: ' + zadEksData(z.created_at));
+
+    if (opcje.opisy && z.description && z.description.trim()) {
+      linie.push('', '### Opis', '', zadEksCytat(z.description, ''));
+    }
+    const pod = d.pod[z.id] || [];
+    if (opcje.podzadania && pod.length) {
+      linie.push('', '### Podzadania (' + pod.filter((s) => s.done).length + '/' + pod.length + ')', '');
+      pod.forEach((s) => {
+        linie.push('- [' + (s.done ? 'x' : ' ') + '] ' + s.title.replace(/\s*\n\s*/g, ' '));
+        if (opcje.opisy && s.description && s.description.trim()) linie.push(zadEksCytat(s.description, '  '));
+      });
+    }
+    const kom = d.kom[z.id] || [];
+    if (opcje.komentarze && kom.length) {
+      linie.push('', '### Komentarze (' + kom.length + ')', '');
+      kom.forEach((k) => {
+        linie.push('- **' + nazwa(k.user_id) + '**, ' + zadEksData(k.created_at) + ':');
+        linie.push(zadEksCytat(k.body || '', '  '));
+      });
+    }
+  });
+  return linie.join('\n') + '\n';
+}
+
+// nazwa pliku: zadania-2026-12-17.md albo zadanie-raport-kwartalny-2026-12-17.md
+function zadEksNazwaPliku(zadania) {
+  if (zadania.length !== 1) return 'zadania-' + zadDzis() + '.md';
+  const slug = zadania[0].title.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
+  return 'zadanie-' + (slug ? slug + '-' : '') + zadDzis() + '.md';
+}
+
+// lista zadań z checkboxami (zakres „wybrane”)
+function zadEksRysujListe() {
+  const ul = el('zadEksLista');
+  ul.innerHTML = '';
+  const zadania = zadEksZadania();
+  if (zadania.length === 0) {
+    ul.append(zadEl('li', 'zadEksPusto', 'Brak zadań.'));
+    return;
+  }
+  zadania.forEach((z) => {
+    const li = zadEl('li', 'zadEksZadanie' + (z.done ? ' zrobione' : '') + (zadPoTerminie(z) ? ' poTerminie' : ''));
+    const label = document.createElement('label');
+    const cb = zadEl('input', 'zadEksCheck');
+    cb.type = 'checkbox';
+    cb.value = z.id;
+    cb.checked = zadEksWybrane.has(z.id);
+    cb.onchange = () => {
+      if (cb.checked) zadEksWybrane.add(z.id); else zadEksWybrane.delete(z.id);
+      zadEksOdswiez();
+    };
+    label.append(cb, ' ', zadEl('span', 'zadEksNazwa', z.title));
+    if (z.due_date) label.append(' ', zadEl('span', 'zadEksTermin', zadOpisTerminu(z.due_date)));
+    if (!zadMoje(z)) label.append(' ', zadEl('span', 'zadEksAutor', 'od: ' + (zadNazwy[z.user_id] || 'nieznany')));
+    li.append(label);
+    ul.append(li);
+  });
+}
+
+// podgląd, licznik i przyciski
+function zadEksOdswiez() {
+  const zakres = zadEksZakres();
+  el('zadEksWybor').hidden = zakres !== 'wybrane';
+  el('zadEksIleWybranych').textContent = '(' + zadEksZadania().filter((z) => zadEksWybrane.has(z.id)).length + ')';
+  const zadania = zadEksDoEksportu();
+  const info = el('zadEksInfo');
+  const brak = zadania.length === 0;
+  el('zadEksKopiuj').disabled = brak;
+  el('zadEksPobierz').disabled = brak;
+  if (brak) {
+    el('zadEksPodglad').value = '';
+    info.textContent = zakres === 'wybrane' ? 'Zaznacz zadania na liście powyżej.' : 'Brak zadań do eksportu.';
+    return;
+  }
+  const md = zadEksMarkdown(zadania, zadEksOpcje(), zadEksDane);
+  el('zadEksPodglad').value = md;
+  const kb = new Blob([md]).size / 1024;
+  let tekst = zadania.length + ' ' + (zadania.length === 1 ? 'zadanie' : (zadania.length % 10 >= 2 && zadania.length % 10 <= 4 && !(zadania.length % 100 >= 12 && zadania.length % 100 <= 14) ? 'zadania' : 'zadań'))
+    + ' · ' + kb.toFixed(1).replace('.', ',') + ' KB · ' + zadEksNazwaPliku(zadania);
+  if (!zadEksDane) tekst += ' · wczytuję podzadania i komentarze…';
+  else if (zadEksDane.blad) tekst += ' · nie udało się wczytać podzadań, komentarzy i osób: ' + zadEksDane.blad;
+  info.textContent = tekst;
+  info.classList.toggle('zadEksBlad', !!(zadEksDane && zadEksDane.blad));
+}
+
+// otwiera okienko; z id (szczegóły) zaznacza tylko to zadanie
+async function zadEksOtworz(id) {
+  const okno = el('zadEksOkno');
+  if (!zadWczytano) await wczytajZadania();
+  if (id !== undefined && id !== null) zadEksWybrane = new Set([id]);
+  const istniejace = new Set(zadEksZadania().map((z) => z.id));
+  zadEksWybrane = new Set([...zadEksWybrane].filter((x) => istniejace.has(x)));
+  document.querySelector('input[name="zadEksZakres"][value="wybrane"]').checked = true;
+  el('zadEksTytul').textContent = id !== undefined && id !== null ? 'Eksport zadania' : 'Eksport zadań';
+  zadEksWczytajOpcje();
+  zadEksDane = null;
+  zadEksRysujListe();
+  zadEksOdswiez();
+  if (!okno.open) okno.showModal();
+  const pierwszy = el('zadEksLista').querySelector('.zadEksCheck:checked') || el('zadEksLista').querySelector('.zadEksCheck');
+  (id !== undefined && id !== null ? el('zadEksPobierz') : (pierwszy || el('zadEksZamknij'))).focus();
+  await zadEksWczytajDane(++zadEksNr);
+}
+
+function zadEksZamknij() {
+  const okno = el('zadEksOkno');
+  if (okno.open) okno.close();
+}
+
+function zadEksZaznacz(co) {
+  const zadania = zadEksZadania();
+  if (co === 'wszystkie') zadEksWybrane = new Set(zadania.map((z) => z.id));
+  else if (co === 'niezrobione') zadEksWybrane = new Set(zadania.filter((z) => !z.done).map((z) => z.id));
+  else zadEksWybrane = new Set();
+  zadEksRysujListe();
+  zadEksOdswiez();
+}
+
+function zadEksPobierzPlik() {
+  const zadania = zadEksDoEksportu();
+  if (!zadania.length) return;
+  const md = zadEksMarkdown(zadania, zadEksOpcje(), zadEksDane);
+  const url = URL.createObjectURL(new Blob([md], { type: 'text/markdown;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = zadEksNazwaPliku(zadania);
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  zadEksMignij(el('zadEksPobierz'), 'Pobrano ✓');
+}
+
+async function zadEksKopiuj() {
+  const pole = el('zadEksPodglad');
+  if (!pole.value) return;
+  let udane = false;
+  try {
+    await navigator.clipboard.writeText(pole.value);
+    udane = true;
+  } catch (e) {
+    // zapasowo (np. strona bez HTTPS): zaznaczenie podglądu i execCommand
+    pole.focus();
+    pole.select();
+    try { udane = document.execCommand('copy'); } catch (e2) { udane = false; }
+  }
+  if (udane) zadEksMignij(el('zadEksKopiuj'), 'Skopiowano ✓');
+  else alert('Nie udało się skopiować. Zaznacz podgląd (Ctrl+A) i skopiuj ręcznie (Ctrl+C).');
+}
+
+function zadEksMignij(przycisk, tekst) {
+  if (!przycisk.dataset.tekst) przycisk.dataset.tekst = przycisk.textContent;
+  przycisk.textContent = tekst;
+  clearTimeout(przycisk._mig);
+  przycisk._mig = setTimeout(() => { przycisk.textContent = przycisk.dataset.tekst; }, 1500);
+}
+
+// podpięcie zdarzeń okienka eksportu
+(function () {
+  const okno = el('zadEksOkno');
+  if (!okno) { console.error('Brak #zadEksOkno w app.html'); return; }
+  el('zadEksportBtn').addEventListener('click', () => zadEksOtworz());
+  el('szEksportBtn').addEventListener('click', () => { if (otwarteId !== null) zadEksOtworz(otwarteId); });
+  el('zadEksZamknij').addEventListener('click', zadEksZamknij);
+  okno.addEventListener('click', (e) => { if (e.target === okno) zadEksZamknij(); });   // klik w tło
+  document.querySelectorAll('input[name="zadEksZakres"]').forEach((r) => r.addEventListener('change', zadEksOdswiez));
+  Object.values(ZAD_EKS_OPCJE).forEach((id) => el(id).addEventListener('change', () => { zadEksZapiszOpcje(); zadEksOdswiez(); }));
+  okno.querySelectorAll('[data-zaznacz]').forEach((b) => b.addEventListener('click', () => zadEksZaznacz(b.dataset.zaznacz)));
+  el('zadEksKopiuj').addEventListener('click', zadEksKopiuj);
+  el('zadEksPobierz').addEventListener('click', zadEksPobierzPlik);
+})();

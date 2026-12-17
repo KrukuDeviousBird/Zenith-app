@@ -713,3 +713,705 @@ h3 {
 .podKlasyczna {
     margin-top: 0;
 }
+
+/* =====================================================================
+   LISTA ZADAŃ: wyglądy (Widok ▾) i układy strony (Układ ▾).
+   Najpierw mechanika, potem wygląd w kolorach aplikacji (napisany przez Claude, możesz zmieniać).
+   ===================================================================== */
+
+/* --- mechanika --- */
+#zadania[hidden],
+#zadania [hidden] { display: none; }
+
+#zadPasek {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.zadMenuBox {
+    position: relative;
+}
+
+#zadUklad {
+    margin-left: auto;
+}
+
+.zadMenu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    min-width: 200px;
+}
+
+#zadUkladMenu {
+    left: auto;
+    right: 0;
+}
+
+.zadMenuOpcja {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.zadMenuWybrany {
+    margin-left: auto;
+}
+
+/* układ: lista + szczegóły obok (tylko na szerokim ekranie, klasa zadObok z JS) */
+#zadania.zadObok:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(280px, 2fr) 3fr;
+    gap: 14px;
+    align-items: start;
+}
+
+#zadania.zadObok #zadaniaLista {
+    grid-column: 1;
+    grid-row: 1;
+    position: sticky;
+    top: 0;
+    max-height: calc(100vh - 20px);
+    overflow-y: auto;
+}
+
+#zadania.zadObok #zadanieSzczegoly,
+#zadania.zadObok #zadWybierz {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+}
+
+/* wspólne części zadania */
+.zadTytulBtn {
+    min-width: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.zadMeta {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+}
+
+.zadKartaGora {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.zadKartaGora .zadTytulBtn {
+    flex: 1;
+}
+
+.zadPasek {
+    display: block;
+    width: 100%;
+    height: 8px;
+}
+
+.zadKarta,
+.zadKanbanKarta,
+.zadWiersz,
+.zadWierszTabeli {
+    cursor: pointer;
+}
+
+/* karty */
+.zadKarty {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 10px;
+}
+
+.zadKarta,
+.zadKanbanKarta {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.zadOpis {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+/* kanban */
+.zadKanban {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    align-items: start;
+}
+
+.zadKolumna {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+/* tabela */
+.zadTabela {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.zadTabela th {
+    text-align: left;
+    white-space: nowrap;
+}
+
+/* grupy po terminie */
+.zadGrupaLista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.zadWiersz {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+}
+
+.zadWiersz .zadTytulBtn {
+    flex: 1 1 160px;
+}
+
+/* okienko dodawania */
+#zadOkno {
+    width: min(480px, calc(100vw - 32px));
+}
+
+#zadOkno #zadanieOpis {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* wąsko: kanban jedna kolumna pod drugą, tabela przewijana w bok */
+@media (max-width: 600px) {
+    .zadKanban { grid-template-columns: 1fr; }
+    #zadWidoki[data-widok="tabela"] { overflow-x: auto; }
+}
+
+/* --- wygląd --- */
+#zadWidoki *:not(button):not(input):not(progress) {
+    background-color: transparent;
+}
+
+#zadaniaLista .zadTytulBtn.btn {
+    height: auto;
+    min-height: 26px;
+    padding: 0;
+    border: none;
+    background-color: transparent;
+    color: white;
+    font: inherit;
+    font-weight: 600;
+}
+
+#zadaniaLista .zadTytulBtn.btn:hover,
+#zadaniaLista .zadTytulBtn.btn:focus-visible {
+    background-color: transparent;
+    color: #A7A7E1;
+}
+
+.zrobione .zadTytul {
+    text-decoration: line-through;
+    opacity: 0.6;
+}
+
+.zadMeta {
+    font-size: 0.82em;
+    color: #9CA3AF;
+}
+
+.zadTermin.poTerminie {
+    color: #F87171;
+    font-weight: 600;
+}
+
+.zadAutor {
+    font-style: italic;
+}
+
+.zadPasek {
+    appearance: none;
+    border: 1px solid #423B49;
+    border-radius: 4px;
+    background-color: #423B49;
+    overflow: hidden;
+}
+
+.zadPasek::-webkit-progress-bar {
+    background-color: #423B49;
+}
+
+.zadPasek::-webkit-progress-value {
+    background-color: #A7A7E1;
+}
+
+.zadPasek::-moz-progress-bar {
+    background-color: #A7A7E1;
+}
+
+.zadCheck {
+    accent-color: #A7A7E1;
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+
+.zadKarta,
+.zadKanbanKarta {
+    padding: 10px;
+    border: 1px solid #423B49;
+    border-radius: 8px;
+    transition: 0.3s;
+}
+
+.zadKarta:hover,
+.zadKanbanKarta:hover,
+.zadKarta:focus-within,
+.zadKanbanKarta:focus-within {
+    border-color: #A7A7E1;
+}
+
+.zadKarta.poTerminie,
+.zadKanbanKarta.poTerminie {
+    border-left: 3px solid #F87171;
+}
+
+.zadOpis {
+    color: #D1D5DB;
+    font-size: 0.88em;
+}
+
+.zadKolumna {
+    padding: 8px;
+    border: 1px dashed #423B49;
+    border-radius: 8px;
+}
+
+.zadKolumna[data-stan="zrobione"] {
+    border-color: #A7A7E1;
+}
+
+.zadKolumnaTytul,
+.zadGrupaTytul {
+    margin: 0 0 4px;
+    padding: 0;
+    border: none;
+    color: #A7A7E1;
+    font-size: 0.85em;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+#zadaniaLista .zadPrzenies.btn {
+    width: 28px;
+    height: 26px;
+    padding: 0;
+    flex-shrink: 0;
+}
+
+.zadPusto {
+    margin: 0;
+    opacity: 0.6;
+    font-style: italic;
+    font-size: 0.9em;
+    color: #E5E7EB;
+}
+
+.zadTabela {
+    color: white;
+}
+
+.zadTabela th,
+.zadTabela td {
+    padding: 6px 8px;
+    border-bottom: 1px solid #423B49;
+}
+
+.zadTabela thead th {
+    border-bottom: 2px solid #A7A7E1;
+}
+
+.zadTabela tbody tr {
+    transition: 0.2s;
+}
+
+.zadTabela tbody tr:hover {
+    background-color: #423B49;
+}
+
+.zadTabela .zadMeta,
+.zadTabela .zadData,
+.zadTabela .zadAutor,
+.zadTabela .zadPodzadania {
+    color: #9CA3AF;
+    font-size: 0.88em;
+}
+
+#zadaniaLista .zadSortuj.btn {
+    height: auto;
+    padding: 0;
+    border: none;
+    background-color: transparent;
+    color: #A7A7E1;
+    font: inherit;
+    font-weight: 600;
+}
+
+#zadaniaLista .zadSortuj.btn:hover,
+#zadaniaLista .zadSortuj.btn:focus-visible {
+    background-color: transparent;
+    color: white;
+    outline: none;
+    text-decoration: underline;
+}
+
+.zadGrupa {
+    margin-bottom: 12px;
+}
+
+.zadGrupa[data-grupa="poTerminie"] .zadGrupaTytul {
+    color: #F87171;
+}
+
+details.zadGrupa > summary {
+    cursor: pointer;
+}
+
+.zadWiersz {
+    padding: 4px 8px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: white;
+    transition: 0.3s;
+}
+
+.zadWiersz:hover,
+.zadWiersz:focus-within {
+    background-color: #423B49;
+    border-color: #A7A7E1;
+}
+
+.zadWiersz:hover *:not(button):not(input) {
+    background-color: transparent;
+}
+
+/* otwarte zadanie w układzie obok */
+#listaZadan li.otwarte,
+.zadKarta.otwarte,
+.zadKanbanKarta.otwarte,
+.zadWiersz.otwarte {
+    border-color: #A7A7E1;
+    box-shadow: inset 3px 0 0 #A7A7E1;
+}
+
+.zadTabela tr.otwarte {
+    background-color: #423B49;
+}
+
+#zadWybierz {
+    margin: 0;
+    padding: 40px 16px;
+    border: 1px dashed #423B49;
+    border-radius: 8px;
+    color: #9CA3AF;
+    text-align: center;
+}
+
+#zadOkno {
+    padding: 16px;
+    border: 1px solid #A7A7E1;
+    border-radius: 10px;
+    background-color: #080A0F;
+    color: #E5E7EB;
+}
+
+#zadOkno::backdrop {
+    background-color: rgba(0, 0, 0, 0.6);
+}
+
+#zadOkno h3 {
+    margin-top: 0;
+    color: #A7A7E1;
+}
+
+.zadOknoPrzyciski {
+    margin: 4px 0 0;
+    text-align: right;
+}
+
+/* --- pasek i menu Widok ▾ / Układ ▾ (wygląd jak menu w Linkach) --- */
+#zadPasek .btn {
+    height: auto;
+    min-height: 30px;
+    padding: 0 12px;
+    white-space: nowrap;
+}
+
+#zadPasek .btn * {
+    background-color: transparent;
+}
+
+.zadMenu {
+    gap: 2px;
+    padding: 4px;
+    background-color: #080A0F;
+    border: 1px solid #A7A7E1;
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+}
+
+#zadaniaLista .zadMenuOpcja.btn {
+    width: 100%;
+    min-height: 32px;
+    padding: 0 10px;
+    border-color: transparent;
+    border-radius: 5px;
+    background-color: transparent;
+    color: white;
+}
+
+#zadaniaLista .zadMenuOpcja.btn.aktywna {
+    color: #A7A7E1;
+    font-weight: 600;
+}
+
+#zadaniaLista .zadMenuOpcja.btn:hover,
+#zadaniaLista .zadMenuOpcja.btn:focus-visible {
+    background-color: #A7A7E1;
+    color: black;
+    outline: none;
+}
+
+.zadMenuZnak {
+    display: inline-block;
+    width: 1.2em;
+    text-align: center;
+}
+
+.zadMenuWybrany {
+    min-width: 1em;
+    padding-left: 12px;
+    text-align: right;
+}
+
+/* ===== Eksport zadań do pliku .md (okienko #zadEksOkno) ===== */
+/* mechanika */
+#zadEksOkno {
+    width: min(640px, 94vw);
+    max-height: 90vh;
+    overflow-y: auto;
+    box-sizing: border-box;
+}
+
+#zadEksOkno [hidden] {
+    display: none !important;
+}
+
+.zadEksGora {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#zadEksZamknij {
+    margin-left: auto;
+}
+
+#zadEksZakres,
+#zadEksOpcje {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+}
+
+#zadEksLista {
+    max-height: 200px;
+    overflow-y: auto;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.zadEksZadanie label {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    cursor: pointer;
+}
+
+.zadEksNazwa {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.zadEksTermin,
+.zadEksAutor {
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+.zadEksAutor + .zadEksTermin,
+.zadEksTermin + .zadEksAutor {
+    margin-left: 0;
+}
+
+.zadEksEtykieta {
+    display: block;
+}
+
+#zadEksPodglad {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+    font-family: Consolas, "Cascadia Mono", Menlo, "DejaVu Sans Mono", monospace;
+    white-space: pre;
+    overflow: auto;
+}
+
+.zadEksPrzyciski {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+/* wygląd (kolory aplikacji; możesz go dowolnie zmieniać) */
+#zadEksOkno {
+    padding: 14px 16px;
+    border: 1px solid #A7A7E1;
+    border-radius: 10px;
+    background-color: #080A0F;
+    color: #E5E7EB;
+}
+
+#zadEksOkno::backdrop {
+    background: rgba(0, 0, 0, 0.6);
+}
+
+#zadEksOkno *:not(button):not(input):not(textarea) {
+    background-color: transparent;
+}
+
+.zadEksGora h3 {
+    margin: 0;
+}
+
+#zadEksOkno .btn {
+    height: auto;
+    min-height: 30px;
+    padding: 0 12px;
+}
+
+#zadEksOkno fieldset {
+    margin: 12px 0 6px;
+    padding: 6px 10px 8px;
+    border: 1px solid #423B49;
+    border-radius: 6px;
+}
+
+#zadEksOkno legend {
+    padding: 0 4px;
+    color: #A7A7E1;
+}
+
+#zadEksOkno input[type="radio"],
+#zadEksOkno input[type="checkbox"] {
+    accent-color: #A7A7E1;
+}
+
+#zadEksIleWybranych {
+    color: #9CA3AF;
+}
+
+.zadEksSzybkie {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 6px 0;
+}
+
+#zadEksLista {
+    border: 1px solid #423B49;
+    border-radius: 6px;
+}
+
+.zadEksZadanie {
+    padding: 4px 8px;
+    border-bottom: 1px solid #1F2430;
+}
+
+.zadEksZadanie:last-child {
+    border-bottom: none;
+}
+
+#zadEksOkno .zadEksZadanie:hover {
+    background-color: rgba(167, 167, 225, 0.08);
+}
+
+.zadEksZadanie.zrobione .zadEksNazwa {
+    text-decoration: line-through;
+    color: #9CA3AF;
+}
+
+.zadEksTermin,
+.zadEksAutor {
+    font-size: 0.85em;
+    color: #9CA3AF;
+}
+
+.zadEksZadanie.poTerminie .zadEksTermin {
+    color: #FF6B6B;
+}
+
+.zadEksPusto {
+    padding: 6px 8px;
+    color: #9CA3AF;
+}
+
+.zadEksEtykieta {
+    margin: 10px 0 4px;
+    color: #A7A7E1;
+}
+
+#zadEksPodglad {
+    min-height: 180px;
+    padding: 8px;
+    font-size: 0.85em;
+    line-height: 1.4;
+    color: #E5E7EB;
+    background-color: #0F1219;
+    border-color: #423B49;
+}
+
+#zadEksInfo {
+    margin: 6px 0;
+    font-size: 0.85em;
+    color: #9CA3AF;
+}
+
+#zadEksInfo.zadEksBlad {
+    color: #FF6B6B;
+}

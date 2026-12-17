@@ -259,11 +259,51 @@ function rysujLinki() {
 //  └──────────────────┴─────┘
 const LINK_TAB_NAZWA = 18;                   // szerokość kolumny nazw (w znakach)
 
+// Znaki ramek (─ │ ┌ ═ ...), ▸ i … często nie istnieją w czcionce o stałej szerokości
+// (np. na Androidzie) i przychodzą z innej czcionki, o innej szerokości i wysokości.
+// Dlatego ramki rysuje CSS: każdy znak ramki to pusta kratka szerokości 1 znaku
+// (.linkZnak[data-z], linie z linear-gradient w linki.css), a ciąg kresek ─/═ to jeden pasek
+// dokładnie na N znaków (.linkKreska[data-z]). ▸ i … zostają znakami, ale w kratce 1 znaku.
+function wpiszZnakiTabeli(rodzic, tekst) {
+  const znaki = [...tekst];
+  let zwykly = '';
+  const dopiszZwykly = () => { if (zwykly) rodzic.append(zwykly); zwykly = ''; };
+  for (let i = 0; i < znaki.length; i++) {
+    const z = znaki[i];
+    if (z === '─' || z === '═') {
+      let n = 1;
+      while (znaki[i + n] === z) n++;
+      dopiszZwykly();
+      const kreska = document.createElement('span');
+      kreska.className = 'linkKreska';
+      kreska.dataset.z = z;
+      kreska.style.width = n + 'ch';
+      rodzic.append(kreska);
+      i += n - 1;
+    } else if (/[─-╿]/.test(z)) {
+      dopiszZwykly();
+      const kratka = document.createElement('span');
+      kratka.className = 'linkZnak';
+      kratka.dataset.z = z;
+      rodzic.append(kratka);
+    } else if (/[…▀-◿]/.test(z)) {
+      dopiszZwykly();
+      const kratka = document.createElement('span');
+      kratka.className = 'linkZnak';
+      kratka.textContent = z;
+      rodzic.append(kratka);
+    } else {
+      zwykly += z;
+    }
+  }
+  dopiszZwykly();
+}
+
 // kawałek tekstu w tabelce; ramki dostają klasę linkRamka (osobny kolor)
 function kawalekTabeli(tekst, klasa) {
   const s = document.createElement('span');
   s.className = klasa;
-  s.textContent = tekst;
+  wpiszZnakiTabeli(s, tekst);
   return s;
 }
 
@@ -272,7 +312,7 @@ function liniaTabeliLinkow(lewy, srodek, prawy, znak) {
   const d = document.createElement('div');
   d.className = 'linkTabLinia linkRamka';
   d.setAttribute('aria-hidden', 'true');
-  d.textContent = lewy + znak.repeat(LINK_TAB_NAZWA + 2) + srodek + znak.repeat(5) + prawy;
+  wpiszZnakiTabeli(d, lewy + znak.repeat(LINK_TAB_NAZWA + 2) + srodek + znak.repeat(5) + prawy);
   return d;
 }
 
