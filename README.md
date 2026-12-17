@@ -26,14 +26,24 @@ Osobista aplikacja webowa „wszystko w jednym": **strona główna** z planem dn
 - **5 wyglądów listy** (przycisk Widok ▾): lista, karty z postępem podzadań, kanban (Do zrobienia / Zrobione), tabela z sortowaniem, grupy po terminie (po terminie, dziś, ten tydzień, później, bez terminu, zrobione),
 - **3 układy strony** (przycisk Układ ▾): lista i otwarte zadanie obok siebie (domyślny), formularz dodawania w okienku, formularz na górze,
 - **eksport do pliku Markdown (.md)**: przycisk ⬇ Eksport (wybrane, niezrobione albo wszystkie zadania, z opisami, podzadaniami, komentarzami i osobami do wyboru, z podglądem) i ⬇ Eksportuj to zadanie w szczegółach; plik można pobrać albo skopiować,
-- podzadania z własnymi opisami i paskiem postępu,
-- komentarze do zadań,
+- podzadania z własnymi opisami (z linkami) i paskiem postępu,
+- komentarze jako dymki czatu: Twoje po prawej, cudze po lewej z avatarem, nazwą i znaczkiem admin/właściciel; kliknięcie avatara albo nazwy otwiera profil tej osoby,
+- **pliki i zdjęcia** w opisie zadania i w komentarzach (patrz „Załączniki”),
 - dodawanie innych użytkowników do zadania (wspólna praca),
-- edycja i usuwanie zadania dostępne dla jego właściciela.
+- edycja i usuwanie zadania dla jego właściciela: przycisk ✎ Edytuj w prawym dolnym rogu górnego pola zamienia podgląd w formularz (Enter w tytule albo Ctrl+Enter w opisie zapisuje, Esc anuluje).
 
 ### Notatki
 - notatki z tytułem i treścią, z zachowaniem nowych linii,
 - lista od najnowszej, usuwanie notatek.
+
+### Załączniki (zadania, komentarze, notatki)
+- piszesz tekst i w dowolnym miejscu wrzucasz plik albo zdjęcie: przeciągnij je do pola, wklej (Ctrl+V) albo kliknij 📎 Dodaj plik,
+- plik widać jako `nazwa.rozszerzenie` z rozmiarem, kliknięcie otwiera go w nowej karcie,
+- zdjęcia wyświetlają się od razu; w edytorze zmienisz ich rozmiar uchwytami po bokach (jak w Jirze), dwuklik przywraca oryginalny rozmiar, a kliknięcie zdjęcia w treści pokazuje je na całym ekranie,
+- pliki trafiają do prywatnego Supabase Storage (oryginały, do 50 MB na plik); widzi je tylko ten, kto ma dostęp do zadania albo notatki,
+- usunięcie zadania, komentarza albo notatki usuwa też jej pliki.
+- **linki**: przycisk 🔗 Link wstawia klikalny link (nazwa ↗) wybrany z Twoich Linków (z wyszukiwarką) albo nowy, który od razu możesz też zapisać w sekcji Linki; zaznaczony tekst staje się nazwą linku. Kliknięcie linku w treści otwiera stronę w nowej karcie, klikalne są też wklejone adresy https://…; w eksporcie .md linki zostają działające.
+- link możesz też po prostu **wpisać**: `[nazwa][adres]` albo `[nazwa](adres)` (adres może być bez https://) zamienia się od razu w klikalny link; działa w opisie zadania, komentarzach, notatkach i w opisie podzadania (podzadania mają tylko linki, bez plików).
 
 ### Trening
 - **Plany treningowe**: tworzysz plan, nadajesz mu nazwę i dodajesz ćwiczenia (nazwa + liczba serii). Plany i ćwiczenia edytujesz w miejscu.
@@ -112,7 +122,8 @@ zenith-app/
 │   ├── uzytkownicy.sql   # SQL dla sekcji Użytkownicy (role, blokada, udostępnienia, statystyki)
 │   ├── admin.sql         # SQL dla sekcji Admin (PIN-y, sesje, dziennik, konsola)
 │   ├── changelog.sql     # SQL dla sekcji Changelog (wpisy administratora)
-│   └── kalendarz.sql     # SQL dla sekcji Kalendarz (wydarzenia i osoby)
+│   ├── kalendarz.sql     # SQL dla sekcji Kalendarz (wydarzenia i osoby)
+│   └── zalaczniki.sql    # SQL dla załączników (tabela + prywatny kubełek Storage)
 ├── index.html            # strona logowania
 ├── app.html              # aplikacja (dostępna po zalogowaniu)
 ├── css/
@@ -129,6 +140,7 @@ zenith-app/
 │   ├── changelog.css     # sekcja Changelog
 │   ├── glowna.css        # strona główna
 │   ├── kalendarz.css     # kalendarz
+│   ├── zalaczniki.css    # edytor z plikami i zdjęciami, podgląd zdjęcia
 │   ├── hasla.css         # sekcja Hasła
 │   └── zasoby.css        # paski w zakładce Resources
 ├── img/
@@ -136,6 +148,7 @@ zenith-app/
 ├── supabase/functions/db-resources/index.ts   # opcjonalna Edge Function (CPU i RAM w Resources)
 └── js/
     ├── baza.js           # połączenie z Supabase (URL i klucz publiczny), funkcje wspólne
+    ├── zalaczniki.js     # pliki i zdjęcia w zadaniach, komentarzach i notatkach (Supabase Storage)
     ├── auth.js           # logowanie i rejestracja
     ├── app.js            # sprawdzenie sesji, wylogowanie, przełączanie sekcji (pokaz)
     ├── menu.js           # menu boczne
@@ -156,12 +169,12 @@ zenith-app/
     └── zasoby.js         # zakładka Resources (baza danych i GitHub Pages)
 ```
 
-Kolejność skryptów w `app.html` ma znaczenie: najpierw biblioteki (Supabase, Chart.js), potem `baza.js`, moduły sekcji, `zasoby.js`, `changelog.js`, `glowna.js` i `kalendarz.js` przed `menu.js`, a na końcu `app.js`.
+Kolejność skryptów w `app.html` ma znaczenie: najpierw biblioteki (Supabase, Chart.js), potem `baza.js` i `zalaczniki.js`, moduły sekcji, `zasoby.js`, `changelog.js`, `glowna.js` i `kalendarz.js` przed `menu.js`, a na końcu `app.js`.
 
 ## Uruchomienie
 
 1. **Utwórz projekt w Supabase** (darmowy plan wystarczy).
-2. **Utwórz tabele** w SQL Editor (patrz sekcja „Baza danych"): wklej i uruchom po kolei pliki z folderu `sql/`: `schema.sql` (trening, osiągi), `nauka.sql` (Nauka), `linki.sql` (Linki) , `uzytkownicy.sql` (Użytkownicy; potem odkomentuj i uruchom jego ostatni fragment ze swoją nazwą, żeby zostać administratorem) `admin.sql` (konsola Admin; PIN-y ustawisz przy pierwszym wejściu do sekcji) `changelog.sql` (Changelog) i `kalendarz.sql` (Kalendarz). Skrypty same włączają Row Level Security; dla pozostałych tabel włącz je ręcznie.
+2. **Utwórz tabele** w SQL Editor (patrz sekcja „Baza danych"): wklej i uruchom po kolei pliki z folderu `sql/`: `schema.sql` (trening, osiągi), `nauka.sql` (Nauka), `linki.sql` (Linki) , `uzytkownicy.sql` (Użytkownicy; potem odkomentuj i uruchom jego ostatni fragment ze swoją nazwą, żeby zostać administratorem) `admin.sql` (konsola Admin; PIN-y ustawisz przy pierwszym wejściu do sekcji) `changelog.sql` (Changelog), `kalendarz.sql` (Kalendarz) i `zalaczniki.sql` (pliki i zdjęcia; tworzy też prywatny kubełek Storage). Skrypty same włączają Row Level Security; dla pozostałych tabel włącz je ręcznie.
 3. **Wyłącz potwierdzanie e-maili**: *Authentication → Sign In / Providers → Email → Confirm email* (logowanie używa nazwy użytkownika zamiast prawdziwego adresu).
 4. **Wpisz dane projektu** w `js/baza.js`: adres projektu (Project URL) i klucz publiczny (`anon` / publishable key).
 5. **Otwórz `index.html`** (strona logowania) lokalnie (najlepiej przez prosty serwer, np. rozszerzenie Live Server w VS Code albo `python -m http.server`). Szyfrowanie haseł wymaga bezpiecznego kontekstu, więc działa na `localhost` i na HTTPS, ale nie z adresu `file://` w niektórych przeglądarkach.
@@ -188,6 +201,7 @@ Aplikacja korzysta z tabel (wszystkie z włączonym RLS, każdy użytkownik widz
 | `sesje_nauki`, `sciagi` | czas nauki i ściągi |
 | `changelog` | wpisy changelogu (czytają wszyscy zalogowani, dodaje i zmienia tylko administrator) |
 | `wydarzenia`, `wydarzenia_osoby` | wydarzenia kalendarza i osoby w nich (widzi je właściciel i dodane osoby) |
+| `zalaczniki` | pliki i zdjęcia z zadań, komentarzy i notatek (same pliki leżą w prywatnym kubełku Storage `zalaczniki`) |
 
 <details>
 <summary>Skrypt SQL dla modułu Trening i osiągów</summary>

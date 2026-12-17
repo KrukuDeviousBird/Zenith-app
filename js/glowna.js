@@ -671,8 +671,8 @@ async function glPobierzDoSzukania() {
   const dane = (w) => (w.error ? [] : w.data || []);
   const wpis = (rodzaj, id, tytul, tekst, extra) => ({ rodzaj, id, tytul: tytul || '', tekst: tekst || '', szukaj: glNormalizuj((tytul || '') + ' ' + (tekst || '')), ...extra });
   glSzukajDane = [].concat(
-    dane(z).map((x) => wpis('zadanie', x.id, x.title, x.description)),
-    dane(n).map((x) => wpis('notatka', x.id, x.title, x.content)),
+    dane(z).map((x) => wpis('zadanie', x.id, x.title, zalTekst(x.description))),
+    dane(n).map((x) => wpis('notatka', x.id, x.title, zalTekst(x.content))),
     dane(l).map((x) => wpis('link', x.id, (x.nazwa || '').trim() || x.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''),
       [x.url, x.opis, (x.kategorie || []).map((k) => '#' + k).join(' ')].filter(Boolean).join(' '), { url: x.url })),
     dane(s).map((x) => wpis('sciaga', x.id, x.tytul, (x.tagi || '') + ' ' + (x.tresc || ''))),

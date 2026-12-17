@@ -45,7 +45,7 @@ async function start() {
   // (sejf z hasłami wczytuje się dopiero po odblokowaniu hasłem głównym,
   //  kalendarz od razu, bo przypomnienia działają w każdej sekcji;
   //  a trening sam się wczytuje, gdy #aplikacja staje się widoczna: patrz koniec trening.js)
-  ['wczytajZadania', 'wczytajNotatki', 'wczytajNauke', 'wczytajLinki', 'wczytajKalendarz'].forEach((nazwa) => {
+  ['wczytajZadania', 'wczytajNotatki', 'wczytajNauke', 'wczytajLinki', 'wczytajKalendarz', 'zalSprzatnij'].forEach((nazwa) => {
     if (typeof window[nazwa] !== 'function') {
       console.error('Brak funkcji ' + nazwa + ' (plik z js/ się nie wczytał albo ma błąd składni)');
       return;

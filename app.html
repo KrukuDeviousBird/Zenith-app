@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="./css/changelog.css">
   <link rel="stylesheet" href="./css/glowna.css">
   <link rel="stylesheet" href="./css/kalendarz.css">
+  <link rel="stylesheet" href="./css/zalaczniki.css">
 </head>
 
 <body>
@@ -317,6 +318,33 @@
       </div>
     </dialog>
 
+    <!-- okienko „Wstaw link” (przycisk 🔗 Link w edytorach z załącznikami); poza sekcjami, bo działa w zadaniach i notatkach -->
+    <dialog id="zalLinkOkno" aria-labelledby="zalLinkTytul">
+      <div class="zalLinkGora">
+        <h3 id="zalLinkTytul">Wstaw link</h3>
+        <button id="zalLinkZamknij" class="btn" type="button" aria-label="Zamknij">✕</button>
+      </div>
+      <div id="zalLinkZakladki" role="tablist" aria-label="Skąd link">
+        <button id="zalLinkZakMoje" class="btn zalLinkZakladka" type="button" role="tab" aria-controls="zalLinkMoje" aria-selected="true">Moje linki</button>
+        <button id="zalLinkZakNowy" class="btn zalLinkZakladka" type="button" role="tab" aria-controls="zalLinkNowy" aria-selected="false">Nowy link</button>
+      </div>
+      <div id="zalLinkMoje" role="tabpanel" aria-labelledby="zalLinkZakMoje">
+        <input id="zalLinkSzukaj" type="search" placeholder="Szukaj w moich linkach (nazwa, adres, kategoria)" autocomplete="off">
+        <p id="zalLinkInfo" role="status"></p>
+        <ul id="zalLinkLista" role="listbox" aria-label="Moje linki"></ul>
+      </div>
+      <div id="zalLinkNowy" role="tabpanel" aria-labelledby="zalLinkZakNowy" hidden>
+        <label class="zalLinkPole">Adres strony <input id="zalLinkUrl" type="text" inputmode="url" placeholder="np. github.com albo https://..." autocomplete="off"></label>
+        <label class="zalLinkPole">Nazwa (opcjonalnie) <input id="zalLinkNazwa" type="text" maxlength="200" placeholder="Tekst, który będzie widać w treści" autocomplete="off"></label>
+        <label id="zalLinkZapiszL"><input id="zalLinkZapisz" type="checkbox" checked> Zapisz też w moich Linkach</label>
+        <p id="zalLinkBlad" role="alert" hidden></p>
+        <p class="zalLinkPrzyciski">
+          <button id="zalLinkAnuluj" class="btn" type="button">Anuluj</button>
+          <button id="zalLinkWstaw" class="btn" type="button">Wstaw link</button>
+        </p>
+      </div>
+    </dialog>
+
     <!-- ===================== ZADANIA ===================== -->
     <div id="zadania" hidden>
 
@@ -355,7 +383,7 @@
             <input id="zadanieTytul" type="text" placeholder="Tytuł zadania">
             Termin: <input id="zadanieTermin" type="date">
           </p>
-          <p><textarea id="zadanieOpis" rows="3" cols="40" placeholder="Opis (opcjonalnie)"></textarea></p>
+          <p><textarea id="zadanieOpis" rows="3" cols="40" placeholder="Opis (opcjonalnie)" data-zalaczniki></textarea></p>
           <p>
             <button class="btn" onclick="dodajZadanie()">Dodaj zadanie</button>
           </p>
@@ -377,24 +405,29 @@
           <button id="szEksportBtn" class="btn" type="button" aria-haspopup="dialog">⬇ Eksportuj to zadanie</button>
         </p>
 
+        <!-- zadanie: podgląd, a po kliknięciu „Edytuj” (tylko właściciel) formularz w tym samym polu -->
         <div id="szSzczegolyCon">
-          <h2 id="szTytul"></h2>
-          <p id="szInfo"></p>
-          <div id="szOpis"></div>
-        </div>
-
-
-        <!-- edycja (widoczna tylko dla właściciela) -->
-        <div id="szEdycja" hidden>
-          <h3>Edytuj zadanie</h3>
-          <p><input id="edTytul" type="text" placeholder="Tytuł"></p>
-          <p><textarea id="edOpis" rows="3" cols="40" placeholder="Opis"></textarea></p>
-          <p id="edTerminP">
-            Termin: <input id="edTermin" type="date">
-            <label><input id="edGotowe" type="checkbox"> Zrobione</label>
-          </p>
-          <button class="btn" onclick="zapiszZadanie()">Zapisz zmiany</button>
-          <button id="delete" class="btn-usun" onclick="usunZadanie()">Usuń zadanie</button>
+          <div id="szWidok">
+            <h2 id="szTytul"></h2>
+            <p id="szInfo"></p>
+            <div id="szOpis"></div>
+          </div>
+          <div id="szEdycja" hidden>
+            <p><input id="edTytul" type="text" placeholder="Tytuł" aria-label="Tytuł zadania"></p>
+            <p><textarea id="edOpis" rows="3" cols="40" placeholder="Opis" aria-label="Opis zadania" data-zalaczniki></textarea></p>
+            <p id="edTerminP">
+              Termin: <input id="edTermin" type="date">
+              <label><input id="edGotowe" type="checkbox"> Zrobione</label>
+            </p>
+            <p class="szEdycjaPrzyciski">
+              <button id="delete" class="btn-usun" type="button" onclick="usunZadanie()">Usuń zadanie</button>
+              <span class="szEdycjaPrawe">
+                <button id="szAnulujBtn" class="btn" type="button" onclick="zadKoniecEdycji()">Anuluj</button>
+                <button id="szZapiszBtn" class="btn" type="button" onclick="zapiszZadanie()">Zapisz zmiany</button>
+              </span>
+            </p>
+          </div>
+          <button id="szEdytujBtn" class="btn" type="button" onclick="zadEdytuj()" hidden>✎ Edytuj</button>
         </div>
 
         <div id="szCzlonkowieCon">
@@ -425,14 +458,14 @@
           <p id="szPostep"></p>
           <div id="szPodzadania"></div>
           <p><input id="podTytul" type="text" placeholder="Tytuł podzadania"></p>
-          <p><textarea id="podOpis" rows="2" cols="40" placeholder="Opis podzadania (opcjonalnie)"></textarea></p>
+          <p><textarea id="podOpis" rows="2" cols="40" placeholder="Opis podzadania (opcjonalnie)" data-zalaczniki="linki"></textarea></p>
           <button class="btn" onclick="dodajPodzadanie()">Dodaj podzadanie</button>
         </div>
 
         <div id="szKomentarzeCon">
           <h3>Komentarze</h3>
           <ul id="szKomentarze"></ul>
-          <p><textarea id="komTresc" rows="3" cols="40" placeholder="Napisz komentarz"></textarea></p>
+          <p><textarea id="komTresc" rows="3" cols="40" placeholder="Napisz komentarz" data-zalaczniki></textarea></p>
           <button id="dodajKomentarz" class="btn" onclick="dodajKomentarz()">Dodaj komentarz</button>
         </div>
 
@@ -484,7 +517,7 @@
     <div id="notatki" hidden>
       <h2>Notatki</h2>
       <p><input id="notatkaTytul" type="text" placeholder="Tytuł"></p>
-      <p><textarea id="notatkaTresc" rows="4" cols="40" placeholder="Treść"></textarea></p>
+      <p><textarea id="notatkaTresc" rows="4" cols="40" placeholder="Treść" data-zalaczniki></textarea></p>
       <button id="zapiszNotatke" class="btn" onclick="dodajNotatke()">Zapisz notatkę</button>
       <ul id="listaNotatek"></ul>
     </div>
@@ -1158,6 +1191,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
   <script src="js/baza.js"></script>
+  <script src="js/zalaczniki.js"></script> <!-- przed modułami: edytor z plikami w zadaniach i notatkach -->
   <script src="js/zadania.js"></script>
   <script src="js/notatki.js"></script>
   <script src="js/trening.js"></script>

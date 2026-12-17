@@ -601,7 +601,7 @@ function rysujPodgladUd() {
     if (obiekt.opis) { const p = uzEl('p', 'uzUdOpis'); tekstZLiniami(p, obiekt.opis); tresc.append(p); }
   } else if (u.typ === 'notatka') {
     const d = uzEl('div', 'uzUdNotatka');
-    tekstZLiniami(d, obiekt.content || '');
+    zalRenderuj(d, obiekt.content || '');   // z plikami i zdjęciami
     tresc.append(d);
   } else if (u.typ === 'sciaga') {
     const d = uzEl('div', 'uzUdSciaga');

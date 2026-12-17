@@ -1,0 +1,578 @@
+/* =====================================================================
+   ZAŁĄCZNIKI: edytor z plikami i zdjęciami (zadania, komentarze, notatki)
+   Najpierw mechanika (układ, uchwyty skalowania, podgląd), potem wygląd w kolorach aplikacji.
+   ===================================================================== */
+
+/* --- mechanika --- */
+.zalPole {
+    position: relative;
+    max-width: 100%;
+}
+
+/* oryginalne pole tekstowe zostaje w DOM, ale ukryte (jego .value czyta edytor) */
+.zalPole > textarea[hidden],
+.zalWyborPliku[hidden] {
+    display: none !important;
+}
+
+.zalEdytor {
+    min-height: 4.5em;
+    max-height: 60vh;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    cursor: text;
+    outline: none;
+}
+
+/* podpowiedź w pustym polu (jak placeholder) */
+.zalEdytor.zalPusty::before {
+    content: attr(data-placeholder);
+    pointer-events: none;
+}
+
+.zalPasekEdytora {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+/* plik: nazwa.rozszerzenie w linii tekstu */
+.zalPlik,
+.zalWysylanie {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    max-width: 100%;
+    vertical-align: baseline;
+    white-space: nowrap;
+}
+
+.zalPlikNazwa {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* zdjęcie: szerokość z data-szer (ustawiana w JS), wysokość z proporcji */
+.zalObraz {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
+    vertical-align: bottom;
+    line-height: 0;
+}
+
+.zalObraz img {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-height: 24px;
+}
+
+.zalTresc .zalObraz {
+    cursor: zoom-in;
+}
+
+/* uchwyty skalowania (tylko w edytorze), widoczne po najechaniu albo w trakcie */
+.zalUchwyt {
+    position: absolute;
+    top: 50%;
+    width: 8px;
+    height: 40px;
+    max-height: 60%;
+    transform: translateY(-50%);
+    cursor: ew-resize;
+    opacity: 0;
+    touch-action: none;
+}
+
+.zalUchwyt-lewy {
+    left: -4px;
+}
+
+.zalUchwyt-prawy {
+    right: -4px;
+}
+
+.zalEdytor .zalObraz:hover .zalUchwyt,
+.zalObraz.zalSkalowany .zalUchwyt {
+    opacity: 1;
+}
+
+.zalObraz.zalSkalowany {
+    user-select: none;
+}
+
+/* szerokość w trakcie skalowania */
+.zalObraz[data-rozmiar]::after {
+    content: attr(data-rozmiar);
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    line-height: 1.4;
+}
+
+/* podgląd zdjęcia na całym ekranie */
+#zalPodglad {
+    width: 96vw;
+    max-width: 96vw;
+    height: 94vh;
+    max-height: 94vh;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+#zalPodglad[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.zalPodgladGora {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#zalPodgladNazwa {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* naturalny rozmiar, duże zdjęcia pomniejszone do okna (bez powiększania małych) */
+#zalPodgladObraz {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-width: 100%;
+    max-height: 100%;
+    margin: auto;
+    object-fit: contain;
+    cursor: zoom-out;
+}
+
+/* --- wygląd (kolory aplikacji; możesz go dowolnie zmieniać) --- */
+.zalEdytor {
+    box-sizing: border-box;
+    padding: 6px 8px;
+    background-color: #423B49;
+    border: 1px solid #A7A7E1;
+    border-radius: 5px;
+    color: #E5E7EB;
+    line-height: 1.45;
+}
+
+.zalEdytor * {
+    background-color: transparent;
+}
+
+.zalEdytor:focus {
+    box-shadow: 0 0 0 2px rgba(167, 167, 225, 0.45);
+}
+
+.zalEdytor.zalPusty::before {
+    color: #9CA3AF;
+}
+
+.zalPole.zalNadPolem .zalEdytor {
+    border-style: dashed;
+    background-color: #4E4560;
+}
+
+.zalPasekEdytora {
+    margin-top: 4px;
+}
+
+.zalPasekEdytora .btn {
+    height: auto;
+    min-height: 26px;
+    padding: 0 10px;
+}
+
+.zalPodpowiedz {
+    font-size: 0.8em;
+    color: #9CA3AF;
+}
+
+.zalPlik,
+.zalWysylanie {
+    padding: 1px 8px;
+    border: 1px solid #A7A7E1;
+    border-radius: 12px;
+    background-color: rgba(167, 167, 225, 0.12);
+    color: #E5E7EB;
+    font-size: 0.92em;
+    text-decoration: none;
+}
+
+.zalPlik * {
+    background-color: transparent;
+}
+
+a.zalPlik:hover,
+a.zalPlik:focus-visible {
+    background-color: #A7A7E1;
+    color: black;
+    outline: none;
+}
+
+.zalPlikRozmiar {
+    font-size: 0.85em;
+    color: #9CA3AF;
+}
+
+a.zalPlik:hover .zalPlikRozmiar {
+    color: #2B2B3A;
+}
+
+.zalWysylanie {
+    border-style: dashed;
+    color: #9CA3AF;
+}
+
+.zalBrak {
+    opacity: 0.6;
+    border-style: dashed;
+}
+
+.zalObraz {
+    margin: 4px 0;
+    border-radius: 4px;
+}
+
+.zalObraz img {
+    border-radius: 4px;
+    background-color: #1A1D26;
+}
+
+.zalEdytor .zalObraz:hover img,
+.zalObraz.zalSkalowany img {
+    outline: 2px solid #A7A7E1;
+}
+
+.zalTresc .zalObraz:focus-visible img {
+    outline: 2px solid #A7A7E1;
+}
+
+.zalUchwyt {
+    background-color: #A7A7E1;
+    border: 1px solid #080A0F;
+    border-radius: 4px;
+}
+
+.zalObraz[data-rozmiar]::after {
+    padding: 1px 6px;
+    border-radius: 4px;
+    background-color: rgba(8, 10, 15, 0.8);
+    color: #E5E7EB;
+    font-size: 12px;
+}
+
+#zalPodglad {
+    border: 1px solid #A7A7E1;
+    border-radius: 10px;
+    background-color: #080A0F;
+    color: #E5E7EB;
+}
+
+#zalPodglad::backdrop {
+    background: rgba(0, 0, 0, 0.85);
+}
+
+#zalPodglad * {
+    background-color: transparent;
+}
+
+.zalPodgladGora {
+    padding: 8px 12px;
+    border-bottom: 1px solid #423B49;
+}
+
+.zalPodgladGora .btn {
+    display: inline-flex;
+    align-items: center;
+    height: auto;
+    min-height: 30px;
+    padding: 0 12px;
+    background-color: #423B49;
+    color: white;
+    text-decoration: none;
+}
+
+.zalPodgladGora .btn:hover {
+    background-color: #A7A7E1;
+    color: black;
+}
+
+#zalPodgladObraz {
+    padding: 8px;
+    box-sizing: border-box;
+}
+
+/* =====================================================================
+   LINKI W TREŚCI: [nazwa](adres) i okienko „Wstaw link” (#zalLinkOkno)
+   ===================================================================== */
+
+/* --- mechanika --- */
+.zalLink {
+    display: inline;
+    overflow-wrap: anywhere;
+}
+
+.zalLinkZnak {
+    margin-left: 2px;
+    font-size: 0.8em;
+}
+
+.zalEdytor .zalLink {
+    cursor: default;
+}
+
+#zalLinkOkno {
+    width: min(520px, calc(100vw - 32px));
+    max-height: min(640px, calc(100vh - 32px));
+    padding: 0;
+    box-sizing: border-box;
+}
+
+#zalLinkOkno[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+#zalLinkOkno [hidden] {
+    display: none !important;
+}
+
+.zalLinkGora,
+#zalLinkZakladki {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.zalLinkGora h3 {
+    flex: 1;
+    margin: 0;
+}
+
+#zalLinkMoje,
+#zalLinkNowy {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    overflow: hidden;
+}
+
+#zalLinkMoje {
+    flex: 1;
+}
+
+#zalLinkLista {
+    flex: 1;
+    min-height: 120px;
+    max-height: 360px;
+    overflow-y: auto;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.zalLinkPozycja {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    text-align: left;
+}
+
+.zalLinkIkona,
+.zalLinkLitera {
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+}
+
+.zalLinkLitera {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.zalLinkPozTeksty {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.zalLinkPozNazwa,
+.zalLinkPozAdres {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.zalLinkPole {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.zalLinkPrzyciski {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+/* --- wygląd (kolory aplikacji; możesz go dowolnie zmieniać) --- */
+.zalLink {
+    color: #A7A7E1;
+    text-decoration: underline;
+    text-decoration-color: rgba(167, 167, 225, 0.5);
+    text-underline-offset: 2px;
+    border-radius: 3px;
+}
+
+.zalLink * {
+    background-color: transparent;
+}
+
+a.zalLink:hover,
+a.zalLink:focus-visible {
+    color: #E5E7EB;
+    text-decoration-color: #E5E7EB;
+    outline: none;
+}
+
+.zalEdytor .zalLink {
+    padding: 0 2px;
+    background-color: rgba(167, 167, 225, 0.15);
+}
+
+.zalLinkZnak {
+    color: #9CA3AF;
+}
+
+#zalLinkOkno {
+    border: 1px solid #A7A7E1;
+    border-radius: 10px;
+    background-color: #080A0F;
+    color: #E5E7EB;
+}
+
+#zalLinkOkno::backdrop {
+    background: rgba(0, 0, 0, 0.7);
+}
+
+#zalLinkOkno * {
+    background-color: transparent;
+}
+
+.zalLinkGora {
+    padding: 10px 14px;
+    border-bottom: 1px solid #423B49;
+}
+
+.zalLinkGora h3 {
+    color: #A7A7E1;
+    font-size: 1.1em;
+    padding: 0;
+    border: none;
+}
+
+#zalLinkZakladki {
+    padding: 10px 14px 0;
+}
+
+#zalLinkMoje,
+#zalLinkNowy {
+    padding: 10px 14px 14px;
+}
+
+#zalLinkOkno .btn {
+    min-height: 30px;
+    padding: 0 12px;
+    border: 1px solid #423B49;
+    border-radius: 5px;
+    background-color: #423B49;
+    color: white;
+    cursor: pointer;
+}
+
+#zalLinkOkno .btn:hover {
+    background-color: #A7A7E1;
+    color: black;
+}
+
+#zalLinkOkno .zalLinkZakladka[aria-selected="true"] {
+    background-color: #A7A7E1;
+    color: black;
+}
+
+#zalLinkOkno input[type="text"],
+#zalLinkOkno input[type="search"] {
+    box-sizing: border-box;
+    width: 100%;
+    height: 32px;
+    padding: 0 8px;
+    border: 1px solid #A7A7E1;
+    border-radius: 5px;
+    background-color: #423B49;
+    color: #E5E7EB;
+}
+
+#zalLinkInfo {
+    margin: 0;
+    font-size: 0.85em;
+    color: #9CA3AF;
+}
+
+#zalLinkOkno .zalLinkPozycja {
+    min-height: 44px;
+    padding: 6px 10px;
+    border: 1px solid transparent;
+    background-color: transparent;
+    color: #E5E7EB;
+}
+
+#zalLinkOkno .zalLinkPozycja:hover,
+#zalLinkOkno .zalLinkPozycja[aria-selected="true"] {
+    border-color: #A7A7E1;
+    background-color: rgba(167, 167, 225, 0.12);
+    color: #E5E7EB;
+}
+
+.zalLinkLitera {
+    border-radius: 5px;
+    background-color: #423B49 !important;
+    color: #A7A7E1;
+    font-weight: bold;
+}
+
+.zalLinkPozAdres {
+    font-size: 0.82em;
+    color: #9CA3AF;
+}
+
+.zalLinkPole {
+    font-size: 0.9em;
+    color: #A7A7E1;
+}
+
+#zalLinkZapiszL {
+    font-size: 0.9em;
+}
+
+#zalLinkBlad {
+    margin: 0;
+    color: #F87171;
+    font-size: 0.9em;
+}
+
+.zalLinkPrzyciski {
+    margin: 4px 0 0;
+}

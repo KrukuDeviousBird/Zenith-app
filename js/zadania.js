@@ -158,6 +158,9 @@ async function wczytajZadania() {
   zadNazwy = await nazwyUzytkownikow(zadDane.map((z) => z.user_id));
   zadWczytano = true;
   rysujZadania();
+  // nazwy załączników z opisów (widok kart pokazuje opis jako „📎 nazwa”)
+  const zal = zadDane.flatMap((z) => zalIdy(z.description));
+  if (zal.length) zalPobierzDane(zal, true).then(rysujZadania);
 }
 
 // rysuje wybrany wygląd z danych w pamięci (bez zapytania do bazy)
@@ -236,7 +239,7 @@ function zbudujZadKarte(z) {
   karta.append(gora, zadMeta(z));
   const pasek = zadPostep(z);
   if (pasek) karta.append(pasek);
-  if (z.description) karta.append(zadEl('div', 'zadOpis', z.description));
+  if (z.description) karta.append(zadEl('div', 'zadOpis', zalTekst(z.description)));
   zadKlikOtwiera(karta, z);
   return karta;
 }
@@ -558,13 +561,16 @@ function ustawUkladZadan(uklad) {
 async function dodajZadanie() {
   const tytul = el('zadanieTytul').value.trim();
   if (!tytul) return;
+  await zalGotowe();   // pliki wrzucone w opis muszą się dosłać
 
-  const { error } = await db.from('tasks').insert({
+  const opis = el('zadanieOpis').value;
+  const { data, error } = await db.from('tasks').insert({
     title: tytul,
-    description: el('zadanieOpis').value,
+    description: opis,
     due_date: el('zadanieTermin').value || null
-  });
+  }).select('id').single();
   if (error) { alert('Błąd: ' + error.message); return; }
+  await zalPrzypisz(opis, 'zadanie', data.id);
 
   el('zadanieTytul').value = '';
   el('zadanieOpis').value = '';
@@ -576,6 +582,7 @@ async function dodajZadanie() {
 // ====================== SZCZEGÓŁY ZADANIA ======================
 
 async function otworzZadanie(id) {
+  if (zadEdycja) zadKoniecEdycji();
   otwarteId = id;
   zadPokazPanele();
   if (zadWczytano) rysujZadania();   // podświetlenie otwartego na liście (układ obok)
@@ -583,6 +590,7 @@ async function otworzZadanie(id) {
 }
 
 function zamknijZadanie() {
+  if (zadEdycja) zadKoniecEdycji();
   otwarteId = null;
   otwarteZadanie = null;
   zadPokazPanele();
@@ -608,38 +616,85 @@ async function odswiezSzczegoly() {
     'Właściciel: ' + (nazwy[data.user_id] || 'nieznany') +
     ' | Termin: ' + (data.due_date || 'brak') +
     ' | Status: ' + (data.done ? 'zrobione' : 'w toku');
-  tekstZLiniami(el('szOpis'), data.description || '(brak opisu)');
+  zalRenderuj(el('szOpis'), data.description || '(brak opisu)');   // tekst z plikami i zdjęciami
 
-  // edycja i dodawanie osób tylko dla właściciela
-  el('szEdycja').hidden = !wlasciciel;
+  // edycja (przycisk ✎ Edytuj w rogu pola) i dodawanie osób tylko dla właściciela
+  if (!wlasciciel && zadEdycja) zadKoniecEdycji();
+  el('szEdytujBtn').hidden = !wlasciciel || zadEdycja;
   el('szDodajCzlonka').hidden = !wlasciciel;
-  if (wlasciciel) {
-    el('edTytul').value = data.title;
-    el('edOpis').value = data.description || '';
-    el('edTermin').value = data.due_date || '';
-    el('edGotowe').checked = data.done;
-  }
 
   await Promise.all([wczytajCzlonkow(), wczytajPodzadania(), wczytajKomentarze()]);
 }
 
+// ===== EDYCJA W POLU ZADANIA =====
+// Podgląd (#szWidok) i formularz (#szEdycja) są w tym samym polu #szSzczegolyCon;
+// „✎ Edytuj” w prawym dolnym rogu przełącza na formularz.
+let zadEdycja = false;
+
+function zadEdytuj() {
+  const z = otwarteZadanie;
+  if (!z || z.user_id !== mojeId) return;
+  el('edTytul').value = z.title;
+  el('edOpis').value = z.description || '';
+  el('edTermin').value = z.due_date || '';
+  el('edGotowe').checked = !!z.done;
+  zadEdycja = true;
+  el('szWidok').hidden = true;
+  el('szEdytujBtn').hidden = true;
+  el('szEdycja').hidden = false;
+  el('edTytul').focus();
+}
+
+function zadKoniecEdycji() {
+  zadEdycja = false;
+  el('szEdycja').hidden = true;
+  el('szWidok').hidden = false;
+  const z = otwarteZadanie;
+  el('szEdytujBtn').hidden = !z || z.user_id !== mojeId;
+}
+
+// Enter w tytule i Ctrl+Enter w opisie zapisują, Esc anuluje
+(function zadPodepnijEdycje() {
+  const pole = el('szEdycja');
+  if (!pole) return;
+  pole.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (document.querySelector('dialog[open]')) return;   // np. okienko linku
+      e.preventDefault();
+      zadKoniecEdycji();
+      el('szEdytujBtn').focus();
+    } else if (e.key === 'Enter' && !e.target.closest('.zalEdytor') &&   // edytor opisu sam przesyła Ctrl+Enter do #edOpis
+               (e.target.id === 'edTytul' || e.target.id === 'edTermin' || e.ctrlKey)) {
+      e.preventDefault();
+      zapiszZadanie();
+    }
+  });
+})();
+
 async function zapiszZadanie() {
   const tytul = el('edTytul').value.trim();
   if (!tytul) { alert('Tytuł nie może być pusty.'); return; }
+  await zalGotowe();
 
+  const stary = (otwarteZadanie && otwarteZadanie.description) || '';
+  const opis = el('edOpis').value;
   const { error } = await db.from('tasks').update({
     title: tytul,
-    description: el('edOpis').value,
+    description: opis,
     due_date: el('edTermin').value || null,
     done: el('edGotowe').checked
   }).eq('id', otwarteId);
   if (error) { alert('Błąd: ' + error.message); return; }
+  await zalPrzypisz(opis, 'zadanie', otwarteId);
+  await zalUsunZbedne(stary, opis);   // pliki usunięte z opisu znikają też z Storage
 
+  zadKoniecEdycji();
   odswiezSzczegoly();
 }
 
 async function usunZadanie() {
-  if (!confirm('Usunąć zadanie razem z podzadaniami, komentarzami i listą osób?')) return;
+  if (!confirm('Usunąć zadanie razem z podzadaniami, komentarzami, załącznikami i listą osób?')) return;
+  await zalUsunObiektu('zadanie', otwarteId);   // pliki z opisu i komentarzy (przed zadaniem, bo uprawnienie sprawdza zadanie)
   const { error } = await db.from('tasks').delete().eq('id', otwarteId);
   if (error) { alert('Błąd: ' + error.message); return; }
   zamknijZadanie();
@@ -861,7 +916,7 @@ function zbudujPodWiersz(s) {
   wiersz.append(glowna);
   if (s.description && podRozwiniete.has(s.id)) {
     const opis = podElement('div', 'podOpis');
-    tekstZLiniami(opis, s.description);
+    zalRenderuj(opis, s.description);   // z klikalnymi linkami
     wiersz.append(opis);
   }
   return wiersz;
@@ -874,7 +929,7 @@ function zbudujPodKarte(s) {
   const gora = podElement('div', 'podKartaGora');
   gora.append(checkboxPodzadania(s), podElement('span', 'podTytul', s.title), akcjePodzadania(s));
   const opis = podElement('div', 'podOpis' + (s.description ? '' : ' pusty'));
-  tekstZLiniami(opis, s.description || '(brak opisu)');
+  zalRenderuj(opis, s.description || '(brak opisu)');
   karta.append(gora, opis, podElement('span', 'podData', 'dodano ' + podData(s)));
   return karta;
 }
@@ -904,7 +959,7 @@ function zbudujPodKanban(dane) {
       karta.append(gora);
       if (s.description) {
         const opis = podElement('div', 'podOpis podOpisSkrot');
-        opis.textContent = s.description;
+        zalRenderuj(opis, s.description);
         karta.append(opis);
       }
       kolumna.append(karta);
@@ -976,7 +1031,7 @@ function zbudujPodTabele(dane) {
     };
     komorka('podTabCheck', checkboxPodzadania(s));
     komorka('podTytul', s.title);
-    komorka('podOpis', (s.description || '').replace(/\s+/g, ' ')).title = s.description || '';
+    komorka('podOpis', zalTekst(s.description || '').replace(/\s+/g, ' ')).title = zalTekst(s.description || '', true);
     komorka('podData', podData(s));
     komorka('podTabAkcje', akcjePodzadania(s));
     tbody.append(tr);
@@ -996,7 +1051,7 @@ function zbudujPodKlasyczne(s) {
   tytul.textContent = s.title;
   naglowek.append(tytul);
   const opis = document.createElement('div');
-  tekstZLiniami(opis, s.description || '(brak opisu)');
+  zalRenderuj(opis, s.description || '(brak opisu)');
   const edytuj = podElement('button', 'btn', 'Edytuj');
   edytuj.onclick = () => edytujPodzadanie(s);
   szczegoly.append(naglowek, opis, edytuj, ' ', przyciskUsun('subtasks', s.id, wczytajPodzadania));
@@ -1089,54 +1144,168 @@ async function dodajPodzadanie() {
 
 // ====================== KOMENTARZE ======================
 
+// Dymki czatu: moje po prawej (w kolorze akcentu), cudze po lewej z avatarem i nazwą;
+// klik w avatar albo nazwę otwiera profil w zakładce Użytkownicy.
+
+// „przed chwilą”, „5 min temu”, „dziś 14:05”, „wczoraj 14:05”, „3 gru 14:05”
+function zadKomCzas(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return '';
+  const min = Math.floor((Date.now() - d.getTime()) / 60000);
+  const godz = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  if (min < 1) return 'przed chwilą';
+  if (min < 60) return min + ' min temu';
+  const dzis = new Date(); dzis.setHours(0, 0, 0, 0);
+  const dzien = new Date(d); dzien.setHours(0, 0, 0, 0);
+  const dni = Math.round((dzis - dzien) / 86400000);
+  if (dni === 0) return 'dziś ' + godz;
+  if (dni === 1) return 'wczoraj ' + godz;
+  const MIES = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
+  return d.getDate() + ' ' + MIES[d.getMonth()] +
+    (d.getFullYear() !== dzis.getFullYear() ? ' ' + d.getFullYear() : '') + ' ' + godz;
+}
+
+// profil osoby w zakładce Użytkownicy (siebie: Mój profil)
+function zadOtworzProfil(id) {
+  if (typeof pokazUz !== 'function') return;
+  pokaz('uzytkownicy');
+  if (id === mojeId) { pokazUz('uzProfil'); return; }
+  uzOsobaId = id;
+  pokazUz('uzOsoba');
+}
+
+// okrągły avatar (zdjęcie z profilu albo pierwsza litera) jako przycisk do profilu
+function zadKomAvatar(id, nazwa, avatar) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'komAvatar';
+  b.title = 'Profil: ' + nazwa;
+  b.setAttribute('aria-label', 'Otwórz profil: ' + nazwa);
+  if (avatar && /^data:image\//.test(avatar)) {
+    const img = document.createElement('img');
+    img.src = avatar;
+    img.alt = '';
+    b.append(img);
+  } else {
+    b.classList.add('komLitera');
+    b.textContent = (nazwa.trim()[0] || '?').toUpperCase();
+  }
+  b.onclick = () => zadOtworzProfil(id);
+  return b;
+}
+
+// avatary i role autorów (bez uzytkownicy.sql po prostu ich nie ma)
+async function zadKomProfile(ids) {
+  const avatary = {};
+  const admini = new Set();
+  if (!ids.length) return { avatary, admini };
+  try {
+    const [d, r] = await Promise.all([
+      db.from('profile_dodatki').select('user_id, avatar').in('user_id', ids),
+      db.from('role_uzytkownikow').select('user_id, rola').in('user_id', ids),
+    ]);
+    ((d && d.data) || []).forEach((x) => { avatary[x.user_id] = x.avatar; });
+    ((r && r.data) || []).forEach((x) => { if (x.rola === 'admin') admini.add(x.user_id); });
+  } catch (e) { /* brak tabel: komentarze bez avatarów */ }
+  return { avatary, admini };
+}
+
 async function wczytajKomentarze() {
   const { data, error } = await db.from('task_comments').select('*')
     .eq('task_id', otwarteId).order('created_at');
   if (error) { alert('Błąd: ' + error.message); return; }
 
-  const nazwy = await nazwyUzytkownikow(data.map((k) => k.user_id));
+  const ids = [...new Set(data.map((k) => k.user_id))];
+  const [nazwy, { avatary, admini }] = await Promise.all([nazwyUzytkownikow(ids), zadKomProfile(ids)]);
   const jestemWlascicielem = otwarteZadanie.user_id === mojeId;
 
   const lista = el('szKomentarze');
   lista.innerHTML = '';
   if (data.length === 0) {
     const pusty = document.createElement('li');
+    pusty.className = 'komPusto';
     pusty.textContent = 'Brak komentarzy.';
     lista.append(pusty);
     return;
   }
 
   data.forEach((k) => {
+    const moj = k.user_id === mojeId;
+    const nazwa = nazwy[k.user_id] || 'nieznany';
     const li = document.createElement('li');
+    li.className = 'komWpis' + (moj ? ' moj' : '');
 
-    const autor = document.createElement('b');
-    autor.textContent = nazwy[k.user_id] || 'nieznany';
-    const czas = document.createElement('small');
-    czas.textContent = ' (' + formatData(k.created_at) + ') ';
-    li.append(autor, czas);
+    const cialo = document.createElement('div');
+    cialo.className = 'komCialo';
+
+    const glowa = document.createElement('div');
+    glowa.className = 'komGlowa';
+    const autor = document.createElement('button');
+    autor.type = 'button';
+    autor.className = 'komAutor';
+    autor.textContent = moj ? 'Ty' : nazwa;
+    autor.title = 'Profil: ' + nazwa;
+    autor.onclick = () => zadOtworzProfil(k.user_id);
+    glowa.append(autor);
+    if (admini.has(k.user_id)) {
+      const rola = document.createElement('span');
+      rola.className = 'komRola';
+      rola.textContent = 'admin';
+      glowa.append(rola);
+    }
+    if (k.user_id === otwarteZadanie.user_id) {
+      const wl = document.createElement('span');
+      wl.className = 'komWlasciciel';
+      wl.textContent = 'właściciel';
+      glowa.append(wl);
+    }
+    const czas = document.createElement('time');
+    czas.className = 'komCzas';
+    czas.dateTime = k.created_at;
+    czas.textContent = zadKomCzas(k.created_at);
+    czas.title = formatData(k.created_at);
+    glowa.append(czas);
 
     // usuwać możesz swoje komentarze; właściciel zadania może usunąć każdy
-    if (k.user_id === mojeId || jestemWlascicielem) {
-      li.append(przyciskUsun('task_comments', k.id, wczytajKomentarze));
+    if (moj || jestemWlascicielem) {
+      const usun = document.createElement('button');
+      usun.type = 'button';
+      usun.textContent = 'Usuń';
+      usun.id = `usun-task_comments-${k.id}`;
+      usun.className = 'btn-usun komUsun';
+      usun.onclick = async () => {
+        const { error: e } = await db.from('task_comments').delete().eq('id', k.id);
+        if (e) { alert('Błąd: ' + e.message); return; }
+        await zalUsun(zalIdy(k.body));   // pliki z komentarza
+        wczytajKomentarze();
+      };
+      glowa.append(usun);
     }
 
-    const tresc = document.createElement('div');
-    tekstZLiniami(tresc, k.body);
-    li.append(tresc);
+    const dymek = document.createElement('div');
+    dymek.className = 'komTresc komDymek';
+    zalRenderuj(dymek, k.body);
+
+    cialo.append(glowa, dymek);
+    if (!moj) li.append(zadKomAvatar(k.user_id, nazwa, avatary[k.user_id]));   // swoje bez avatara
+    li.append(cialo);
     lista.append(li);
   });
 }
 
 async function dodajKomentarz() {
+  await zalGotowe();   // pliki wrzucone w komentarz muszą się dosłać
   const tresc = el('komTresc').value.trim();
   if (!tresc) return;
 
   const { error } = await db.from('task_comments').insert({ task_id: otwarteId, body: tresc });
   if (error) { alert('Błąd: ' + error.message); return; }
+  await zalPrzypisz(tresc, 'zadanie', otwarteId);   // pliki z komentarza należą do zadania
 
   el('komTresc').value = '';
   wczytajKomentarze();
 }
+
 // ====================== EKSPORT DO PLIKU (Markdown .md) ======================
 // Przycisk „⬇ Eksport” w pasku listy i „⬇ Eksportuj to zadanie” w szczegółach otwierają okienko #zadEksOkno:
 // zakres (wszystkie / niezrobione / wybrane, domyślnie wybrane), co dołączyć, podgląd, Kopiuj i Pobierz plik.
@@ -1217,6 +1386,8 @@ async function zadEksWczytajDane(nr) {
       zadEksPobierz('task_members', 'task_id, user_id', ids, ['task_id', 'user_id'])
     ]);
     const nazwy = await nazwyUzytkownikow([...zadania.map((z) => z.user_id), ...kom.map((k) => k.user_id), ...osoby.map((o) => o.user_id)]);
+    // nazwy załączników z opisów i komentarzy (w pliku jako „📎 nazwa”)
+    await zalPobierzDane([...zadania.map((z) => z.description), ...kom.map((k) => k.body)].flatMap(zalIdy), true);
     if (nr !== zadEksNr) return;
     zadEksDane = { pod: grupuj(pod), kom: grupuj(kom), osoby: grupuj(osoby), nazwy };
     el('zadEksInfo').classList.remove('zadEksBlad');
@@ -1277,14 +1448,14 @@ function zadEksMarkdown(zadania, opcje, dane) {
     if (z.created_at) linie.push('- Dodano: ' + zadEksData(z.created_at));
 
     if (opcje.opisy && z.description && z.description.trim()) {
-      linie.push('', '### Opis', '', zadEksCytat(z.description, ''));
+      linie.push('', '### Opis', '', zadEksCytat(zalTekst(z.description, true), ''));
     }
     const pod = d.pod[z.id] || [];
     if (opcje.podzadania && pod.length) {
       linie.push('', '### Podzadania (' + pod.filter((s) => s.done).length + '/' + pod.length + ')', '');
       pod.forEach((s) => {
         linie.push('- [' + (s.done ? 'x' : ' ') + '] ' + s.title.replace(/\s*\n\s*/g, ' '));
-        if (opcje.opisy && s.description && s.description.trim()) linie.push(zadEksCytat(s.description, '  '));
+        if (opcje.opisy && s.description && s.description.trim()) linie.push(zadEksCytat(zalTekst(s.description, true), '  '));
       });
     }
     const kom = d.kom[z.id] || [];
@@ -1292,7 +1463,7 @@ function zadEksMarkdown(zadania, opcje, dane) {
       linie.push('', '### Komentarze (' + kom.length + ')', '');
       kom.forEach((k) => {
         linie.push('- **' + nazwa(k.user_id) + '**, ' + zadEksData(k.created_at) + ':');
-        linie.push(zadEksCytat(k.body || '', '  '));
+        linie.push(zadEksCytat(zalTekst(k.body || '', true), '  '));
       });
     }
   });
