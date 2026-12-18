@@ -16,7 +16,7 @@ Osobista aplikacja webowa „wszystko w jednym": **strona główna** z planem dn
 - **Dostosuj**: kolejność bloków i ukrywanie niepotrzebnych (zapamiętane w przeglądarce).
 
 ### Kalendarz
-- wydarzenia z datą i godzinami (albo na cały dzień), miejscem, kategorią i kolorem, powtarzaniem (co dzień, tydzień, miesiąc, rok) i przypomnieniem na stronie,
+- wydarzenia z datą i godzinami (albo na cały dzień), miejscem, kategorią i kolorem (8 gotowych albo własny z koła barw), powtarzaniem (co dzień, tydzień, miesiąc, rok) i przypomnieniem na stronie,
 - **wspólne wydarzenia**: dodajesz osoby po nazwie i nadajesz im prawa (edycja, zapraszanie innych); usunąć wydarzenie może tylko właściciel, a pozostali mogą poprosić o usunięcie, które właściciel zatwierdza albo odrzuca,
 - w kalendarzu widać też terminy zadań,
 - cztery widoki przyciskiem **Widok ▾**: miesiąc (domyślny), tydzień z godzinami, lista, miesiąc + lista; filtr po kategoriach.
@@ -102,6 +102,7 @@ Osobista aplikacja webowa „wszystko w jednym": **strona główna** z planem dn
 - paski zużycia bazy: rozmiar bazy (względem limitu planu Free) i liczba połączeń, odświeżane co 30 s, gdy zakładka jest otwarta,
 - CPU i RAM wymagają opcjonalnej Supabase Edge Function `db-resources` (bez niej widać „n/d”),
 - grupa **GitHub Pages**: rozmiar repozytorium względem limitu 1 GB, wdrożenia w ostatniej godzinie (limit 10), zużycie limitu zapytań do API GitHuba i stan ostatniego wdrożenia. Dane z publicznego API (bez klucza), odświeżane co 10 minut. Repozytorium jest odczytywane z adresu strony `*.github.io`, a przy własnej domenie wpisz je w stałej `GITHUB` w `js/zasoby.js`.
+- **lampka zmian** (tylko admin): czerwona kropka obok nazwy w prawym górnym rogu mruga, gdy pliki strony różnią się od plików na GitHubie (np. praca lokalna przed commitem); po najechaniu pokazuje listę plików, po commicie znika.
 
 ## Technologie
 

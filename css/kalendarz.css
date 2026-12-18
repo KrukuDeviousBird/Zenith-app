@@ -917,3 +917,139 @@
 .kalPowiadomienieWpis .btn {
   padding: 0 10px;
 }
+
+/* ===== własny kolor wydarzenia: tęczowe kółko + koło barw w dymku (mechanika) ===== */
+.kalPoleKolor {
+  position: relative;
+}
+
+#kalKoloDymek {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  z-index: 5;
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: max-content;
+}
+
+#kalKoloDymek[hidden] {
+  display: none;
+}
+
+.kalKoloPole {
+  position: relative;
+  width: 180px;
+  height: 180px;
+  align-self: center;
+}
+
+#kalKolo {
+  display: block;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  cursor: crosshair;
+  touch-action: none;   /* przeciąganie palcem nie przewija strony */
+}
+
+#kalKoloZnacznik {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.kalKoloJasnoscL {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#kalKoloJasnosc {
+  flex: 1;
+}
+
+.kalKoloDol {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#kalKoloPodglad {
+  display: block;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+
+#kalKoloHex {
+  width: 8ch;
+  font-family: Consolas, monospace;
+}
+
+/* ===== własny kolor (wygląd w kolorach aplikacji) ===== */
+.kalKolorWlasny .kalKolorProbka {
+  background: conic-gradient(#F87171, #F59E0B, #FDE047, #45FD3E, #2DD4BF, #60A5FA, #A7A7E1, #F472B6, #F87171);
+}
+
+/* wybrany własny kolor: pełne kółko w środku tęczowego pierścienia */
+.kalKolorWlasny.maKolor .kalKolorProbka {
+  background:
+    radial-gradient(circle, var(--kal-wlasny) 0 52%, transparent 56%),
+    conic-gradient(#F87171, #F59E0B, #FDE047, #45FD3E, #2DD4BF, #60A5FA, #A7A7E1, #F472B6, #F87171);
+}
+
+#kalKoloDymek {
+  padding: 12px;
+  background-color: #11131A;
+  border: 1px solid #A7A7E1;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  color: #E5E7EB;
+}
+
+/* globalne * { background-color } w style.css: elementy dymku bez własnego tła (przycisk OK zostaje .btn) */
+.kalKoloPole,
+#kalKolo,
+.kalKoloJasnoscL,
+#kalKoloJasnosc,
+.kalKoloDol {
+  background-color: transparent;
+}
+
+#kalKolo:focus-visible {
+  outline: 2px solid #A7A7E1;
+  outline-offset: 3px;
+}
+
+#kalKoloZnacznik {
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 0 0 1px #080A0F, 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+
+.kalKoloJasnoscL {
+  font-size: 0.85em;
+  color: #A7A7E1;
+}
+
+#kalKoloJasnosc {
+  accent-color: #A7A7E1;
+}
+
+#kalKoloPodglad {
+  border: 2px solid #E5E7EB;
+}
+
+#kalKoloHex {
+  padding: 4px 6px;
+  background-color: #423B49;
+  color: #E5E7EB;
+  border: 1px solid #A7A7E1;
+  border-radius: 6px;
+}

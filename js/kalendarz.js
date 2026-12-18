@@ -835,13 +835,225 @@ function kalZbudujKolory() {
     l.append(r, probka);
     box.append(l);
   });
+  // własny kolor: tęczowe kółko, klik otwiera koło barw w dymku
+  const l = kalEl('label', 'kalKolor kalKolorWlasny');
+  l.title = 'Własny kolor';
+  const r = kalEl('input');
+  r.type = 'radio';
+  r.name = 'kalKolor';
+  r.value = '';
+  r.id = 'kalKolorWlasnyRadio';
+  r.setAttribute('aria-label', 'Własny kolor');
+  r.setAttribute('aria-haspopup', 'dialog');
+  r.setAttribute('aria-expanded', 'false');
+  r.setAttribute('aria-controls', 'kalKoloDymek');
+  r.addEventListener('click', () => (el('kalKoloDymek').hidden ? kalOtworzKolo() : kalZamknijKolo(false)));
+  r.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); kalOtworzKolo(); } });
+  l.append(r, kalEl('span', 'kalKolorProbka'));
+  box.append(l);
 }
 
 function kalUstawKolor(k) {
   const kolor = kalPoprawnyKolor(k).toUpperCase();
-  const radio = [...el('kalEdKolory').querySelectorAll('input')].find((r) => r.value.toUpperCase() === kolor)
-    || el('kalEdKolory').querySelector('input');
-  radio.checked = true;
+  const gotowy = [...el('kalEdKolory').querySelectorAll('input')]
+    .find((r) => r.id !== 'kalKolorWlasnyRadio' && r.value.toUpperCase() === kolor);
+  kalZamknijKolo(false);
+  if (gotowy) {
+    kalUstawWlasny(null);
+    gotowy.checked = true;
+  } else {
+    kalUstawWlasny(kolor);
+    el('kalKolorWlasnyRadio').checked = true;
+  }
+  kalKolorOstatni = kolor;
+}
+
+// ===== własny kolor: koło barw (odcień = kąt, nasycenie = odległość od środka, jasność = suwak) =====
+
+let kalKolo = { h: 0, s: 0, v: 1 };   // h 0–360, s i v 0–1
+let kalKoloRysowaneV = null;           // jasność, przy której koło jest narysowane
+let kalKolorOstatni = KAL_KOLORY[0];   // ostatni wybrany kolor (start koła, gdy własnego jeszcze nie ma)
+
+function kalHsvNaHex(h, s, v) {
+  const f = (n) => {
+    const k = (n + h / 60) % 6;
+    return v - v * s * Math.max(0, Math.min(k, 4 - k, 1));
+  };
+  return '#' + [f(5), f(3), f(1)].map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+function kalHexNaHsv(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16 & 255) / 255;
+  const g = (n >> 8 & 255) / 255;
+  const b = (n & 255) / 255;
+  const max = Math.max(r, g, b);
+  const d = max - Math.min(r, g, b);
+  let h = kalKolo.h;   // szary: odcień bez znaczenia, zostaje poprzedni
+  if (d) {
+    if (max === r) h = 60 * (((g - b) / d) % 6);
+    else if (max === g) h = 60 * ((b - r) / d + 2);
+    else h = 60 * ((r - g) / d + 4);
+    if (h < 0) h += 360;
+  }
+  return { h, s: max ? d / max : 0, v: max };
+}
+
+// tęczowe kółko pokazuje wybrany własny kolor w środku (null = jeszcze brak)
+function kalUstawWlasny(kolor) {
+  const radio = el('kalKolorWlasnyRadio');
+  if (!radio) return;
+  const l = radio.parentElement;
+  radio.value = kolor || '';
+  l.classList.toggle('maKolor', !!kolor);
+  if (kolor) l.style.setProperty('--kal-wlasny', kolor);
+  else l.style.removeProperty('--kal-wlasny');
+  l.title = kolor ? 'Własny kolor: ' + kolor : 'Własny kolor';
+}
+
+function kalRysujKolo() {
+  const c = el('kalKolo');
+  const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+  const rozmiar = Math.round(180 * dpr);
+  if (c.width !== rozmiar) { c.width = rozmiar; c.height = rozmiar; kalKoloRysowaneV = null; }
+  if (kalKoloRysowaneV === kalKolo.v) return;
+  const ctx = c.getContext('2d');
+  const obraz = ctx.createImageData(rozmiar, rozmiar);
+  const r = rozmiar / 2;
+  for (let y = 0; y < rozmiar; y++) {
+    for (let x = 0; x < rozmiar; x++) {
+      const dx = x + 0.5 - r;
+      const dy = y + 0.5 - r;
+      const odl = Math.sqrt(dx * dx + dy * dy);
+      const krycie = Math.max(0, Math.min(1, r - odl));   // wygładzony brzeg
+      if (!krycie) continue;
+      let h = Math.atan2(dy, dx) * 180 / Math.PI;
+      if (h < 0) h += 360;
+      const hex = kalHsvNaHex(h, Math.min(1, odl / r), kalKolo.v);
+      const n = parseInt(hex.slice(1), 16);
+      const i = (y * rozmiar + x) * 4;
+      obraz.data[i] = n >> 16 & 255;
+      obraz.data[i + 1] = n >> 8 & 255;
+      obraz.data[i + 2] = n & 255;
+      obraz.data[i + 3] = Math.round(krycie * 255);
+    }
+  }
+  ctx.putImageData(obraz, 0, 0);
+  kalKoloRysowaneV = kalKolo.v;
+}
+
+// zrodlo: 'hex' (nie nadpisuj wpisywanego tekstu)
+function kalKoloPokaz(zrodlo) {
+  const hex = kalHsvNaHex(kalKolo.h, kalKolo.s, kalKolo.v);
+  kalRysujKolo();
+  const c = el('kalKolo');
+  const r = c.clientWidth / 2 || 90;
+  const kat = kalKolo.h * Math.PI / 180;
+  const z = el('kalKoloZnacznik');
+  z.style.left = (r + Math.cos(kat) * kalKolo.s * r) + 'px';
+  z.style.top = (r + Math.sin(kat) * kalKolo.s * r) + 'px';
+  z.style.backgroundColor = hex;
+  c.setAttribute('aria-valuetext', 'odcień ' + Math.round(kalKolo.h) + '°, nasycenie ' + Math.round(kalKolo.s * 100) + '%, ' + hex);
+  el('kalKoloJasnosc').value = String(Math.round(kalKolo.v * 100));
+  el('kalKoloPodglad').style.backgroundColor = hex;
+  if (zrodlo !== 'hex') el('kalKoloHex').value = hex;
+  // od razu w formularzu: zaznaczone tęczowe kółko i kolor w nagłówku okienka
+  kalUstawWlasny(hex);
+  el('kalKolorWlasnyRadio').checked = true;
+  el('kalOknoKolor').style.backgroundColor = hex;
+  kalKolorOstatni = hex;
+}
+
+function kalOtworzKolo() {
+  const d = el('kalKoloDymek');
+  const radio = el('kalKolorWlasnyRadio');
+  const start = radio.value || kalKolorOstatni;
+  kalKolo = kalHexNaHsv(kalPoprawnyKolor(start));
+  d.hidden = false;
+  radio.setAttribute('aria-expanded', 'true');
+  kalKoloPokaz();
+  d.scrollIntoView({ block: 'nearest' });
+  el('kalKolo').focus();
+}
+
+function kalZamknijKolo(fokusNaKolko) {
+  const d = el('kalKoloDymek');
+  if (!d || d.hidden) return;
+  d.hidden = true;
+  const radio = el('kalKolorWlasnyRadio');
+  if (radio) {
+    radio.setAttribute('aria-expanded', 'false');
+    if (fokusNaKolko) radio.focus();
+  }
+}
+
+// punkt na kole (współrzędne ekranu) → odcień i nasycenie; poza kołem = brzeg
+function kalKoloZPunktu(e) {
+  const p = el('kalKolo').getBoundingClientRect();
+  const r = p.width / 2;
+  const dx = e.clientX - p.left - r;
+  const dy = e.clientY - p.top - r;
+  let h = Math.atan2(dy, dx) * 180 / Math.PI;
+  if (h < 0) h += 360;
+  kalKolo.h = h;
+  kalKolo.s = Math.min(1, Math.sqrt(dx * dx + dy * dy) / r);
+  kalKoloPokaz();
+}
+
+function kalPodepnijKolo() {
+  const c = el('kalKolo');
+  const d = el('kalKoloDymek');
+  c.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    c.focus();
+    try { c.setPointerCapture(e.pointerId); } catch (blad) { /* starsza przeglądarka */ }
+    kalKoloZPunktu(e);
+  });
+  c.addEventListener('pointermove', (e) => { if (e.buttons & 1) kalKoloZPunktu(e); });
+  c.addEventListener('keydown', (e) => {
+    const krok = e.shiftKey ? 15 : 5;
+    if (e.key === 'ArrowLeft') kalKolo.h = (kalKolo.h - krok + 360) % 360;
+    else if (e.key === 'ArrowRight') kalKolo.h = (kalKolo.h + krok) % 360;
+    else if (e.key === 'ArrowUp') kalKolo.s = Math.min(1, kalKolo.s + krok / 100);
+    else if (e.key === 'ArrowDown') kalKolo.s = Math.max(0, kalKolo.s - krok / 100);
+    else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); kalZamknijKolo(true); return; }
+    else return;
+    e.preventDefault();
+    kalKoloPokaz();
+  });
+  el('kalKoloJasnosc').addEventListener('input', () => {
+    kalKolo.v = Number(el('kalKoloJasnosc').value) / 100;
+    kalKoloPokaz();
+  });
+  const hex = el('kalKoloHex');
+  hex.addEventListener('input', () => {
+    let t = hex.value.trim();
+    if (t && t[0] !== '#') t = '#' + t;
+    if (/^#[0-9A-Fa-f]{6}$/.test(t)) {
+      kalKolo = kalHexNaHsv(t.toUpperCase());
+      kalKoloPokaz('hex');
+    }
+  });
+  hex.addEventListener('blur', () => { hex.value = kalHsvNaHex(kalKolo.h, kalKolo.s, kalKolo.v); });
+  hex.addEventListener('keydown', (e) => {
+    // Enter nie zapisuje całego wydarzenia, tylko zamyka dymek
+    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); kalZamknijKolo(true); }
+  });
+  el('kalKoloOk').addEventListener('click', () => kalZamknijKolo(true));
+  // Esc zamyka tylko dymek, nie całe okienko
+  d.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); kalZamknijKolo(true); }
+  });
+  el('kalOkno').addEventListener('cancel', (e) => {
+    if (!d.hidden) { e.preventDefault(); kalZamknijKolo(true); }
+  });
+  // klik poza dymkiem i poza tęczowym kółkiem zamyka
+  document.addEventListener('pointerdown', (e) => {
+    if (d.hidden) return;
+    const kolko = el('kalKolorWlasnyRadio');
+    if (d.contains(e.target) || (kolko && kolko.parentElement.contains(e.target))) return;
+    kalZamknijKolo(false);
+  }, true);
 }
 
 function kalPokazPolaZalezne() {
@@ -1114,8 +1326,14 @@ function ustawWidokKalendarza(widok) {
   el('kalEdPowtarzanie').addEventListener('change', kalPokazPolaZalezne);
   el('kalEdKolory').addEventListener('change', () => {
     const z = el('kalEdKolory').querySelector('input:checked');
-    if (z) el('kalOknoKolor').style.backgroundColor = z.value;
+    if (!z) return;
+    if (z.id !== 'kalKolorWlasnyRadio') { kalZamknijKolo(false); kalKolorOstatni = z.value; }
+    if (z.value) el('kalOknoKolor').style.backgroundColor = z.value;
   });
+  kalPodepnijKolo();
+  // zamknięcie okienka chowa dymek (atrybut open znika od razu, zdarzenie close przychodzi później)
+  new MutationObserver(() => { if (!okno.open) kalZamknijKolo(false); })
+    .observe(okno, { attributes: true, attributeFilter: ['open'] });
   el('kalOknoEdycja').addEventListener('keydown', (e) => {
     const wPolu = e.target.tagName === 'INPUT' && e.target.type === 'text';
     if (e.key === 'Enter' && ((e.ctrlKey || e.metaKey) || wPolu)) { e.preventDefault(); kalZapiszWydarzenie(); }

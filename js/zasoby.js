@@ -344,3 +344,174 @@ zbudujZasobyUI();
   obs.observe(sekcja, { attributes: true, attributeFilter: ['hidden'] });
   obs.observe(app, { attributes: true, attributeFilter: ['hidden'] });
 })();
+
+// ===== LAMPKA ZMIAN (tylko admin) =====
+// Czerwona kropka obok nazwy w prawym górnym rogu (#lampkaZmian): pliki strony różnią się od plików
+// na GitHubie (zmiany niewrzucone commitem). Gdy wszystko jest wrzucone, kropka znika całkowicie.
+// Porównanie bez pobierania plików z GitHuba: jedno zapytanie o drzewo repozytorium
+// (/git/trees/HEAD?recursive=1, z ETag, więc niezmienione drzewo nie zjada limitu 60 zapytań/h)
+// daje skróty SHA-1 plików, a strona liczy takie same skróty („blob <rozmiar>\0<treść>”, jak git)
+// dla swoich plików pobranych z własnego adresu. Pomijane: pliki, których strona nie serwuje
+// (404, np. .md na GitHub Pages). Końce linii CRLF/LF i skrypt wstrzykiwany przez Live Server
+// nie liczą się jako zmiana. Nowe pliki: skrypty i style wczytane przez stronę, których nie ma w repo.
+// Na GitHub Pages pliki są zwykle takie jak w repo, więc kropka pojawia się głównie przy pracy
+// lokalnej (Live Server) albo przez chwilę po commicie, zanim Pages się wdroży.
+
+const LAMPKA_CO_MS = 5 * 60 * 1000;          // sprawdzanie co 5 min, gdy karta jest widoczna
+const LAMPKA_PO_POWROCIE_MS = 60 * 1000;     // po powrocie do karty, jeśli minęła minuta
+const LAMPKA_KLUCZ = 'zenithLampkaDrzewo';   // localStorage: { etag, pliki } (pamięć podręczna)
+const LAMPKA_NARAZ = 8;                      // tyle plików pobieranych jednocześnie
+const LAMPKA_MAX_BAJTOW = 5 * 1024 * 1024;   // większych plików nie porównuje
+
+let lampkaDrzewo = null;     // { etag, pliki: { 'js/app.js': 'sha', ... } }
+let lampkaCzasomierz = null;
+let lampkaOstatnio = 0;
+let lampkaTrwa = false;
+let lampkaWlaczona = false;
+let lampkaZmiany = [];       // ostatni wynik: [{ sciezka, nowy }]
+
+// skrót SHA-1 tak jak liczy go git dla pliku
+async function lampkaShaGit(bajty) {
+  const naglowek = new TextEncoder().encode('blob ' + bajty.length + String.fromCharCode(0));
+  const calosc = new Uint8Array(naglowek.length + bajty.length);
+  calosc.set(naglowek, 0);
+  calosc.set(bajty, naglowek.length);
+  const skrot = new Uint8Array(await crypto.subtle.digest('SHA-1', calosc));
+  return [...skrot].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// CRLF → LF (git z ustawieniem text=auto trzyma pliki z LF)
+function lampkaBezCR(bajty) {
+  const wynik = [];
+  for (let i = 0; i < bajty.length; i++) {
+    if (bajty[i] === 13 && bajty[i + 1] === 10) continue;
+    wynik.push(bajty[i]);
+  }
+  return new Uint8Array(wynik);
+}
+
+// wersje pliku do porównania: oryginał, bez CR, a w HTML także bez skryptu Live Servera
+function lampkaWersje(sciezka, bajty) {
+  const wersje = [bajty];
+  if (/\.html?$/i.test(sciezka)) {
+    const tekst = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bajty);
+    const znacznik = '<!-- Code injected by live-server -->';
+    if (tekst.includes(znacznik)) {
+      const wzor = /<!-- Code injected by live-server -->[\s\S]*?<\/script>/;
+      const enc = new TextEncoder();
+      [tekst.replace(wzor, ''), tekst.replace(new RegExp('\\r?\\n?' + wzor.source + '\\r?\\n?'), ''),
+        tekst.replace(new RegExp(wzor.source + '\\r?\\n?'), ''), tekst.replace(new RegExp('\\r?\\n?' + wzor.source), '')]
+        .forEach((t) => wersje.push(enc.encode(t)));
+    }
+  }
+  wersje.slice().forEach((b) => { if (b.includes(13)) wersje.push(lampkaBezCR(b)); });
+  return wersje;
+}
+
+// drzewo repozytorium z GitHuba; null = nie udało się (limit, brak sieci)
+async function lampkaPobierzDrzewo() {
+  const r = repoGithub();
+  if (!r) return null;
+  if (!lampkaDrzewo) {
+    try { lampkaDrzewo = JSON.parse(localStorage.getItem(LAMPKA_KLUCZ) || 'null'); } catch (e) { lampkaDrzewo = null; }
+  }
+  const adres = 'https://api.github.com/repos/' + encodeURIComponent(r.wlasciciel) + '/' +
+    encodeURIComponent(r.repo) + '/git/trees/HEAD?recursive=1';
+  const naglowki = { Accept: 'application/vnd.github+json' };
+  if (lampkaDrzewo && lampkaDrzewo.etag) naglowki['If-None-Match'] = lampkaDrzewo.etag;
+  let odp;
+  try { odp = await fetch(adres, { headers: naglowki, cache: 'no-store' }); } catch (e) { return lampkaDrzewo; }
+  if (odp.status === 304) return lampkaDrzewo;
+  if (!odp.ok) {
+    console.warn('Lampka zmian: GitHub odpowiedział kodem ' + odp.status);
+    return lampkaDrzewo;   // stare dane (albo null): kropka bez zmian
+  }
+  const dane = await odp.json();
+  const pliki = {};
+  (dane.tree || []).forEach((p) => { if (p.type === 'blob') pliki[p.path] = p.sha; });
+  lampkaDrzewo = { etag: odp.headers.get('ETag'), pliki };
+  try { localStorage.setItem(LAMPKA_KLUCZ, JSON.stringify(lampkaDrzewo)); } catch (e) { /* tylko w pamięci */ }
+  return lampkaDrzewo;
+}
+
+// skrypty i style wczytane przez stronę z jej własnego adresu (żeby złapać nowe pliki)
+function lampkaPlikiStrony() {
+  const baza = new URL('.', location.href).href;
+  const sciezki = new Set(['app.html']);
+  document.querySelectorAll('script[src], link[rel="stylesheet"][href]').forEach((e) => {
+    const adres = new URL(e.getAttribute('src') || e.getAttribute('href'), location.href);
+    adres.search = ''; adres.hash = '';
+    if (adres.href.startsWith(baza)) sciezki.add(decodeURIComponent(adres.href.slice(baza.length)));
+  });
+  return [...sciezki];
+}
+
+// porównuje jeden plik; zwraca { sciezka, nowy } przy różnicy, null gdy taki sam albo niedostępny
+async function lampkaPorownajPlik(sciezka, sha) {
+  let odp;
+  try { odp = await fetch(sciezka.split('/').map(encodeURIComponent).join('/'), { cache: 'no-store' }); } catch (e) { return null; }
+  if (!odp.ok) return null;
+  const bajty = new Uint8Array(await odp.arrayBuffer());
+  if (bajty.length > LAMPKA_MAX_BAJTOW) return null;
+  if (!sha) return { sciezka, nowy: true };
+  for (const w of lampkaWersje(sciezka, bajty)) {
+    if (await lampkaShaGit(w) === sha) return null;
+  }
+  return { sciezka, nowy: false };
+}
+
+function lampkaPokaz() {
+  const l = el('lampkaZmian');
+  if (!l) return;
+  if (!lampkaWlaczona || !lampkaZmiany.length) { l.hidden = true; l.removeAttribute('title'); l.removeAttribute('aria-label'); return; }
+  const n = lampkaZmiany.length;
+  const lista = lampkaZmiany.map((z) => z.sciezka + (z.nowy ? ' (nowy)' : '')).join('\n');
+  const opis = 'Zmiany bez commita na GitHubie: ' + n + ' ' + (n === 1 ? 'plik' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'pliki' : 'plików');
+  l.title = opis + '\n' + lista;
+  l.setAttribute('aria-label', opis + ': ' + lampkaZmiany.map((z) => z.sciezka).join(', '));
+  l.hidden = false;
+}
+
+async function lampkaSprawdz() {
+  if (!lampkaWlaczona || lampkaTrwa) return;
+  if (!window.crypto || !crypto.subtle) return;   // brak bezpiecznego kontekstu (file://)
+  lampkaTrwa = true;
+  try {
+    const drzewo = await lampkaPobierzDrzewo();
+    if (!drzewo) return;   // pierwsze sprawdzenie bez GitHuba: kropka zostaje ukryta
+    const sciezki = new Set(Object.keys(drzewo.pliki));
+    lampkaPlikiStrony().forEach((s) => sciezki.add(s));
+    const lista = [...sciezki];
+    const zmiany = [];
+    for (let i = 0; i < lista.length; i += LAMPKA_NARAZ) {
+      const wyniki = await Promise.all(lista.slice(i, i + LAMPKA_NARAZ).map((s) => lampkaPorownajPlik(s, drzewo.pliki[s])));
+      wyniki.forEach((w) => { if (w) zmiany.push(w); });
+    }
+    lampkaZmiany = zmiany.sort((a, b) => a.sciezka.localeCompare(b.sciezka));
+    lampkaOstatnio = Date.now();
+    lampkaPokaz();
+  } catch (e) {
+    console.warn('Lampka zmian:', e);
+  } finally {
+    lampkaTrwa = false;
+  }
+}
+
+function lampkaStart() {
+  if (lampkaWlaczona || jestemAdminem !== true) return;
+  lampkaWlaczona = true;
+  lampkaSprawdz();
+  lampkaCzasomierz = setInterval(() => { if (!document.hidden) lampkaSprawdz(); }, LAMPKA_CO_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && Date.now() - lampkaOstatnio > LAMPKA_PO_POWROCIE_MS) lampkaSprawdz();
+  });
+}
+
+// start, gdy aplikacja jest widoczna (app.js sprawdził już rolę)
+(function lampkaCzekajNaStart() {
+  const apl = el('aplikacja');
+  if (!apl) return;
+  const sprobuj = () => { if (!apl.hidden) lampkaStart(); };
+  new MutationObserver(sprobuj).observe(apl, { attributes: true, attributeFilter: ['hidden'] });
+  sprobuj();
+})();

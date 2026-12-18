@@ -105,3 +105,39 @@
     font-size: 0.85em;
     opacity: 0.7;
 }
+
+/* ===== lampka zmian obok nazwy (tylko admin): mechanika ===== */
+#lampkaZmian {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-left: 6px;
+  border-radius: 50%;
+  vertical-align: middle;
+  cursor: help;
+}
+
+#lampkaZmian[hidden] {
+  display: none;
+}
+
+/* ===== lampka zmian: wygląd (czerwona dioda, dwa mrugnięcia co 3 s) ===== */
+#lampkaZmian {
+  background-color: #FF2D2D;
+  box-shadow: 0 0 6px 1px rgba(255, 45, 45, 0.75);
+  animation: lampkaMruga 3s ease-in-out infinite;
+}
+
+@keyframes lampkaMruga {
+  0%, 70%, 100% { opacity: 1; box-shadow: 0 0 6px 1px rgba(255, 45, 45, 0.75); }
+  76% { opacity: 0.15; box-shadow: none; }
+  82% { opacity: 1; box-shadow: 0 0 10px 3px rgba(255, 45, 45, 0.9); }
+  88% { opacity: 0.15; box-shadow: none; }
+  94% { opacity: 1; box-shadow: 0 0 10px 3px rgba(255, 45, 45, 0.9); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #lampkaZmian {
+    animation: none;
+  }
+}

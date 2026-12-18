@@ -28,7 +28,7 @@
   <!-- ukryte do czasu, aż app.js potwierdzi, że ktoś jest zalogowany -->
   <div id="aplikacja" hidden>
     <div id="navbar">
-      <p id="navInfo"><b id="kto"></b> <button id="wylogujbutton" class="btn" onclick="wyloguj()">Wyloguj</button>
+      <p id="navInfo"><b id="kto"></b><b id="lampkaZmian" role="img" hidden></b> <button id="wylogujbutton" class="btn" onclick="wyloguj()">Wyloguj</button>
       </p>
       <p id="navbuttons">
         <button id="menuBtn" class="btn" aria-controls="menuPanel" aria-expanded="false">&#9776;</button>
@@ -282,8 +282,24 @@
           <label class="kalPole">Kategoria <input id="kalEdKategoria" type="text" maxlength="30" list="kalKategorieLista" placeholder="np. sport"></label>
           <datalist id="kalKategorieLista"></datalist>
         </div>
-        <div class="kalPole">Kolor
+        <div class="kalPole kalPoleKolor">Kolor
           <div id="kalEdKolory" role="radiogroup" aria-label="Kolor wydarzenia"></div>
+          <!-- własny kolor: koło barw w dymku (kalendarz.js, „własny kolor”) -->
+          <div id="kalKoloDymek" role="dialog" aria-label="Własny kolor" hidden>
+            <div class="kalKoloPole">
+              <canvas id="kalKolo" width="180" height="180" tabindex="0" role="slider"
+                aria-label="Koło barw: strzałki w lewo i w prawo zmieniają odcień, w górę i w dół nasycenie"></canvas>
+              <b id="kalKoloZnacznik" aria-hidden="true"></b>
+            </div>
+            <label class="kalKoloJasnoscL">Jasność
+              <input id="kalKoloJasnosc" type="range" min="0" max="100" step="1">
+            </label>
+            <div class="kalKoloDol">
+              <b id="kalKoloPodglad" aria-hidden="true"></b>
+              <input id="kalKoloHex" type="text" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Kolor jako #RRGGBB">
+              <button type="button" id="kalKoloOk" class="btn">OK</button>
+            </div>
+          </div>
         </div>
         <div class="kalWiersz">
           <label class="kalPole">Powtarzanie
