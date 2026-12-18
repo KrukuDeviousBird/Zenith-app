@@ -345,6 +345,48 @@
       </div>
     </dialog>
 
+    <!-- powiększony avatar z komentarzy (klik w avatar; nazwa nadal otwiera profil) -->
+    <dialog id="komAvatarOkno" aria-labelledby="komAvatarNazwa">
+      <button id="komAvatarZamknij" class="btn" type="button" aria-label="Zamknij">✕</button>
+      <div id="komAvatarDuzy"></div>
+      <p id="komAvatarNazwa"></p>
+    </dialog>
+
+    <!-- hasło z sejfu: podgląd (login, hasło ukryte, kopiowanie) albo edycja (hasla.js) -->
+    <dialog id="hasOkno" aria-labelledby="hasOknoTytul">
+      <div class="hasOknoGora">
+        <b id="hasOknoLitera" class="hasLitera" aria-hidden="true"></b>
+        <h3 id="hasOknoTytul"></h3>
+        <button id="hasOknoZamknij" class="btn" type="button" aria-label="Zamknij">✕</button>
+      </div>
+      <div id="hasOknoWidok">
+        <div id="hasOknoKategorie" class="hasTagi"></div>
+        <p class="hasOknoPole"><b class="hasOknoEtykieta">Login</b> <code id="hasOknoLogin"></code></p>
+        <p class="hasOknoPole"><b class="hasOknoEtykieta">Hasło</b> <code id="hasOknoHaslo"></code>
+          <button id="hasOknoPokaz" class="btn" type="button" aria-pressed="false">👁 Pokaż</button></p>
+        <p class="hasOknoPrzyciski">
+          <button id="hasOknoKopiujLogin" class="btn" type="button">Kopiuj login</button>
+          <button id="hasOknoKopiujHaslo" class="btn" type="button">Kopiuj hasło</button>
+          <button id="hasOknoEdytuj" class="btn" type="button">✎ Edytuj</button>
+          <button id="hasOknoUsun" class="btn-usun" type="button">Usuń</button>
+        </p>
+      </div>
+      <div id="hasOknoEdycja" hidden>
+        <label class="hasPole">Serwis <input id="hasEdSerwis" type="text" autocomplete="off"></label>
+        <label class="hasPole">Kategorie (oddziel przecinkami) <input id="hasEdKat" type="text" autocomplete="off"></label>
+        <div id="hasEdKatPodpowiedzi" class="hasPodpowiedzi" hidden></div>
+        <label class="hasPole">Login <input id="hasEdLogin" type="text" autocomplete="off"></label>
+        <label class="hasPole">Hasło
+          <b class="hasHasloWiersz"><input id="hasEdHaslo" type="password" autocomplete="new-password">
+          <button id="hasEdPokaz" class="btn" type="button" aria-pressed="false" aria-label="Pokaż hasło">👁</button></b></label>
+        <p id="hasEdBlad" role="alert" hidden></p>
+        <p class="hasOknoPrzyciski">
+          <button id="hasEdAnuluj" class="btn" type="button">Anuluj</button>
+          <button id="hasEdZapisz" class="btn" type="button">Zapisz</button>
+        </p>
+      </div>
+    </dialog>
+
     <!-- ===================== ZADANIA ===================== -->
     <div id="zadania" hidden>
 
@@ -1070,13 +1112,41 @@
 
       <div id="sejf" hidden>
         <p><button onclick="zablokujSejf()">Zablokuj sejf</button></p>
-        <p>
+        <p id="hasFormularz">
           <input id="hasSerwis" type="text" placeholder="Serwis, np. Netflix">
           <input id="hasLogin" type="text" placeholder="Login lub e-mail" autocomplete="off">
           <input id="hasSekret" type="password" placeholder="Hasło" autocomplete="new-password">
+          <input id="hasKat" type="text" placeholder="Kategorie, np. bank, praca" autocomplete="off" aria-label="Kategorie (oddzielone przecinkami)">
           <button onclick="dodajHaslo()">Zapisz</button>
         </p>
-        <ul id="listaHasel"></ul>
+        <div id="hasKatPodpowiedzi" class="hasPodpowiedzi" hidden></div>
+        <p id="hasBlad" role="alert" hidden></p>
+
+        <!-- kategorie (tabelka z ramek jak w Linkach) z lewej, wyszukiwarka, Widok ▾ i lista z prawej -->
+        <div id="hasUklad">
+          <div id="hasPanelKategorii">
+            <div id="hasTabelaKategorii" class="linkAscii" role="group" aria-label="Kategorie haseł"></div>
+          </div>
+          <div id="hasPrawa">
+            <div id="hasPasek">
+              <input id="hasSzukaj" type="search" placeholder="Szukaj serwisu lub kategorii" aria-label="Szukaj haseł" autocomplete="off">
+              <div id="hasWidok">
+                <button id="hasWidokBtn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false"
+                        aria-controls="hasWidokMenu"><b id="hasWidokIkona" aria-hidden="true">☰</b> Widok ▾</button>
+                <div id="hasWidokMenu" role="menu" aria-label="Widok haseł" hidden>
+                  <button class="btn hasWidokOpcja" type="button" role="menuitemradio" data-widok="lista"><b class="hasWidokZnak" aria-hidden="true">☰</b> Lista<b class="hasWidokWybrany" aria-hidden="true"></b></button>
+                  <button class="btn hasWidokOpcja" type="button" role="menuitemradio" data-widok="grupy"><b class="hasWidokZnak" aria-hidden="true">▤</b> Grupy po kategoriach<b class="hasWidokWybrany" aria-hidden="true"></b></button>
+                  <button class="btn hasWidokOpcja" type="button" role="menuitemradio" data-widok="kafelki"><b class="hasWidokZnak" aria-hidden="true">▦</b> Kafelki<b class="hasWidokWybrany" aria-hidden="true"></b></button>
+                  <button class="btn hasWidokOpcja" type="button" role="menuitemradio" data-widok="kompakt"><b class="hasWidokZnak" aria-hidden="true">≡</b> Kompakt z kopiowaniem<b class="hasWidokWybrany" aria-hidden="true"></b></button>
+                  <button class="btn hasWidokOpcja" type="button" role="menuitemradio" data-widok="tabela"><b class="hasWidokZnak" aria-hidden="true">▥</b> Tabela<b class="hasWidokWybrany" aria-hidden="true"></b></button>
+                </div>
+              </div>
+            </div>
+            <p id="hasWynikInfo" aria-live="polite"></p>
+            <ul id="listaHasel"></ul>
+            <div id="hasWidoki" hidden></div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -1191,6 +1261,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
   <script src="js/baza.js"></script>
+  <script src="js/ustawienia.js"></script> <!-- przed modułami: zapis widoków i układów na koncie -->
   <script src="js/zalaczniki.js"></script> <!-- przed modułami: edytor z plikami w zadaniach i notatkach -->
   <script src="js/zadania.js"></script>
   <script src="js/notatki.js"></script>

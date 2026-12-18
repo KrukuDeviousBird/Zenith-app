@@ -32,12 +32,18 @@ async function start() {
   mojaNazwa = data.session.user.user_metadata.nazwa || '';
   el('kto').textContent = mojaNazwa;
 
+  // widoki i układy sekcji zapisane na koncie (ustawienia.js); pobierane równolegle ze sprawdzeniem konta
+  const ustawienia = typeof ustWczytaj === 'function'
+    ? ustWczytaj().catch((e) => { console.warn('Ustawienia:', e); return false; })
+    : Promise.resolve(false);
+
   // zablokowane konto (uzytkownicy.js) widzi tylko komunikat; tu też chowa się Resources dla nie-adminów
   if (typeof sprawdzKontoUzytkownika === 'function') {
     let mozna = true;
     try { mozna = await sprawdzKontoUzytkownika(); } catch (e) { console.error('Sprawdzanie konta:', e); }
     if (!mozna) { el('kontoZablokowane').hidden = false; return; }
   }
+  if (await ustawienia) return;   // ustawienia z innego urządzenia: strona przeładowuje się z nimi
   pokaz('glowna');   // po zalogowaniu zawsze strona główna
   el('aplikacja').hidden = false;
 

@@ -27,7 +27,7 @@ Osobista aplikacja webowa „wszystko w jednym": **strona główna** z planem dn
 - **3 układy strony** (przycisk Układ ▾): lista i otwarte zadanie obok siebie (domyślny), formularz dodawania w okienku, formularz na górze,
 - **eksport do pliku Markdown (.md)**: przycisk ⬇ Eksport (wybrane, niezrobione albo wszystkie zadania, z opisami, podzadaniami, komentarzami i osobami do wyboru, z podglądem) i ⬇ Eksportuj to zadanie w szczegółach; plik można pobrać albo skopiować,
 - podzadania z własnymi opisami (z linkami) i paskiem postępu,
-- komentarze jako dymki czatu: Twoje po prawej, cudze po lewej z avatarem, nazwą i znaczkiem admin/właściciel; kliknięcie avatara albo nazwy otwiera profil tej osoby,
+- komentarze jako dymki czatu: Twoje po prawej, cudze po lewej z avatarem, nazwą i znaczkiem admin/właściciel; kliknięcie avatara pokazuje go w powiększeniu, kliknięcie nazwy otwiera profil tej osoby,
 - **pliki i zdjęcia** w opisie zadania i w komentarzach (patrz „Załączniki”),
 - dodawanie innych użytkowników do zadania (wspólna praca),
 - edycja i usuwanie zadania dla jego właściciela: przycisk ✎ Edytuj w prawym dolnym rogu górnego pola zamienia podgląd w formularz (Enter w tytule albo Ctrl+Enter w opisie zapisuje, Esc anuluje).
@@ -84,7 +84,10 @@ Osobista aplikacja webowa „wszystko w jednym": **strona główna** z planem dn
 ### Hasła (sejf)
 - hasła są **szyfrowane w przeglądarce** (AES-GCM, klucz z hasła głównego przez PBKDF2, 200 000 iteracji) zanim trafią do bazy,
 - hasło główne sejfu nigdy nie jest wysyłane ani zapisywane. Serwer widzi tylko szyfrogram,
-- każdy wpis to zwinięta karta: po kliknięciu pokazuje login, hasło oraz przyciski kopiowania i usuwania,
+- każdy wpis to zwinięta karta: po kliknięciu pokazuje login, hasło oraz przyciski kopiowania, edycji i usuwania,
+- **kategorie** (tagi, kilka na wpis, np. `bank, praca`): filtr w tabelce z ramek jak w Linkach, z licznikami i pozycją „Bez kategorii”; kategorie są zapisane jawnie (jak nazwa serwisu), login i hasło dalej szyfrowane (SQL: `sql/hasla.sql`),
+- wyszukiwarka po nazwie serwisu i kategoriach,
+- **Widok ▾** z pięcioma widokami: lista (domyślny), grupy po kategoriach, kafelki, kompakt (kopiowanie jednym kliknięciem), tabela z sortowaniem; okienko ⋮ ze szczegółami i edycją wpisu,
 - sejf można w każdej chwili zablokować.
 
 > **Uwaga:** hasła głównego nie da się odzyskać. Jeśli je zgubisz, zaszyfrowanych wpisów nie da się odczytać.
@@ -92,7 +95,8 @@ Osobista aplikacja webowa „wszystko w jednym": **strona główna** z planem dn
 ### Interfejs
 - boczne menu wysuwane z lewej strony, z sekcjami Strona główna, Kalendarz, Zadania, Notatki, Trening, Nauka, Linki, Użytkownicy, Hasła, Admin, Changelog i Resources,
 - „Trening" rozwija w menu cztery opcje: Plany, Treningi, Statystyki, Nowe osiągi,
-- „Nauka" rozwija sześć opcji: Talie i fiszki, Powtórka, Ściągi, Sesje nauki, Statystyki, Przedmioty i egzaminy.
+- „Nauka" rozwija sześć opcji: Talie i fiszki, Powtórka, Ściągi, Sesje nauki, Statystyki, Przedmioty i egzaminy,
+- wybrane widoki i układy sekcji (Widok ▾, Układ ▾, Dostosuj na stronie głównej) zapisują się na koncie, więc są takie same na każdym urządzeniu i nie giną po wyczyszczeniu danych przeglądarki (SQL: `sql/ustawienia.sql`).
 
 ### Resources
 - paski zużycia bazy: rozmiar bazy (względem limitu planu Free) i liczba połączeń, odświeżane co 30 s, gdy zakładka jest otwarta,
@@ -123,7 +127,9 @@ zenith-app/
 │   ├── admin.sql         # SQL dla sekcji Admin (PIN-y, sesje, dziennik, konsola)
 │   ├── changelog.sql     # SQL dla sekcji Changelog (wpisy administratora)
 │   ├── kalendarz.sql     # SQL dla sekcji Kalendarz (wydarzenia i osoby)
-│   └── zalaczniki.sql    # SQL dla załączników (tabela + prywatny kubełek Storage)
+│   ├── zalaczniki.sql    # SQL dla załączników (tabela + prywatny kubełek Storage)
+│   ├── hasla.sql         # kolumna kategorii w sejfie (passwords.kategorie)
+│   └── ustawienia.sql    # widoki i układy sekcji zapisane na koncie
 ├── index.html            # strona logowania
 ├── app.html              # aplikacja (dostępna po zalogowaniu)
 ├── css/
@@ -148,6 +154,7 @@ zenith-app/
 ├── supabase/functions/db-resources/index.ts   # opcjonalna Edge Function (CPU i RAM w Resources)
 └── js/
     ├── baza.js           # połączenie z Supabase (URL i klucz publiczny), funkcje wspólne
+    ├── ustawienia.js     # zapis widoków i układów sekcji na koncie (tabela ustawienia)
     ├── zalaczniki.js     # pliki i zdjęcia w zadaniach, komentarzach i notatkach (Supabase Storage)
     ├── auth.js           # logowanie i rejestracja
     ├── app.js            # sprawdzenie sesji, wylogowanie, przełączanie sekcji (pokaz)
@@ -165,7 +172,7 @@ zenith-app/
     ├── changelog.js      # Changelog: wpisy administratora, commity i wydania z GitHuba
     ├── glowna.js         # strona główna: plan dnia, wyszukiwarka, szybkie dodawanie
     ├── kalendarz.js      # kalendarz: widoki, wydarzenia, osoby, przypomnienia
-    ├── hasla.js          # sejf: szyfrowanie i karty z hasłami
+    ├── hasla.js          # sejf: szyfrowanie, kategorie i widoki haseł
     └── zasoby.js         # zakładka Resources (baza danych i GitHub Pages)
 ```
 
@@ -174,7 +181,7 @@ Kolejność skryptów w `app.html` ma znaczenie: najpierw biblioteki (Supabase, 
 ## Uruchomienie
 
 1. **Utwórz projekt w Supabase** (darmowy plan wystarczy).
-2. **Utwórz tabele** w SQL Editor (patrz sekcja „Baza danych"): wklej i uruchom po kolei pliki z folderu `sql/`: `schema.sql` (trening, osiągi), `nauka.sql` (Nauka), `linki.sql` (Linki) , `uzytkownicy.sql` (Użytkownicy; potem odkomentuj i uruchom jego ostatni fragment ze swoją nazwą, żeby zostać administratorem) `admin.sql` (konsola Admin; PIN-y ustawisz przy pierwszym wejściu do sekcji) `changelog.sql` (Changelog), `kalendarz.sql` (Kalendarz) i `zalaczniki.sql` (pliki i zdjęcia; tworzy też prywatny kubełek Storage). Skrypty same włączają Row Level Security; dla pozostałych tabel włącz je ręcznie.
+2. **Utwórz tabele** w SQL Editor (patrz sekcja „Baza danych"): wklej i uruchom po kolei pliki z folderu `sql/`: `schema.sql` (trening, osiągi), `nauka.sql` (Nauka), `linki.sql` (Linki) , `uzytkownicy.sql` (Użytkownicy; potem odkomentuj i uruchom jego ostatni fragment ze swoją nazwą, żeby zostać administratorem) `admin.sql` (konsola Admin; PIN-y ustawisz przy pierwszym wejściu do sekcji) `changelog.sql` (Changelog), `kalendarz.sql` (Kalendarz) `zalaczniki.sql` (pliki i zdjęcia; tworzy też prywatny kubełek Storage) `hasla.sql` (kategorie w sejfie; wymaga istniejącej tabeli `passwords`) i `ustawienia.sql` (widoki i układy sekcji na koncie). Skrypty same włączają Row Level Security; dla pozostałych tabel włącz je ręcznie.
 3. **Wyłącz potwierdzanie e-maili**: *Authentication → Sign In / Providers → Email → Confirm email* (logowanie używa nazwy użytkownika zamiast prawdziwego adresu).
 4. **Wpisz dane projektu** w `js/baza.js`: adres projektu (Project URL) i klucz publiczny (`anon` / publishable key).
 5. **Otwórz `index.html`** (strona logowania) lokalnie (najlepiej przez prosty serwer, np. rozszerzenie Live Server w VS Code albo `python -m http.server`). Szyfrowanie haseł wymaga bezpiecznego kontekstu, więc działa na `localhost` i na HTTPS, ale nie z adresu `file://` w niektórych przeglądarkach.
@@ -189,7 +196,8 @@ Aplikacja korzysta z tabel (wszystkie z włączonym RLS, każdy użytkownik widz
 | `tasks`, `subtasks`, `task_comments`, `task_members` | zadania, podzadania, komentarze i użytkownicy przypisani do zadań (widoczne dla właściciela i członków) |
 | `profiles` | nazwy użytkowników (do wyszukiwania i wyświetlania autorów) |
 | `notes` | notatki (`title`, `content`, `created_at`) |
-| `passwords` | wpisy sejfu (`service`, `secret_enc`: zaszyfrowany login i hasło) |
+| `passwords` | wpisy sejfu (`service`, `kategorie`: jawne tagi, `secret_enc`: zaszyfrowany login i hasło; kolumna kategorii z `sql/hasla.sql`) |
+| `ustawienia` | wybrane widoki i układy sekcji (jeden wiersz na użytkownika, `sql/ustawienia.sql`) |
 | `plany` | plany treningowe |
 | `plan_cwiczenia` | ćwiczenia w planie (nazwa, liczba serii) |
 | `treningi` | rozpoczęte treningi (nazwa, data, powiązany plan) |

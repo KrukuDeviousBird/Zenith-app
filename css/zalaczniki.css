@@ -430,6 +430,7 @@ a.zalPlik:hover .zalPlikRozmiar {
 
 /* --- wygląd (kolory aplikacji; możesz go dowolnie zmieniać) --- */
 .zalLink {
+    background-color: transparent;   /* globalne * { background-color } w style.css dawało ciemne tło w dymkach */
     color: #A7A7E1;
     text-decoration: underline;
     text-decoration-color: rgba(167, 167, 225, 0.5);

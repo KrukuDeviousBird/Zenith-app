@@ -1179,20 +1179,46 @@ function zadKomAvatar(id, nazwa, avatar) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'komAvatar';
-  b.title = 'Profil: ' + nazwa;
-  b.setAttribute('aria-label', 'Otwórz profil: ' + nazwa);
-  if (avatar && /^data:image\//.test(avatar)) {
+  b.title = 'Powiększ: ' + nazwa;
+  b.setAttribute('aria-label', 'Powiększ avatar: ' + nazwa);
+  const zdjecie = avatar && /^data:image\//.test(avatar) ? avatar : null;
+  if (zdjecie) {
     const img = document.createElement('img');
-    img.src = avatar;
+    img.src = zdjecie;
     img.alt = '';
     b.append(img);
   } else {
     b.classList.add('komLitera');
     b.textContent = (nazwa.trim()[0] || '?').toUpperCase();
   }
-  b.onclick = () => zadOtworzProfil(id);
+  b.onclick = () => zadKomPowieksz(nazwa, zdjecie);
   return b;
 }
+
+// powiększony avatar w okienku #komAvatarOkno (klik w okienko, ✕ albo Esc zamyka)
+function zadKomPowieksz(nazwa, zdjecie) {
+  const okno = el('komAvatarOkno');
+  if (!okno) return;
+  const duzy = el('komAvatarDuzy');
+  duzy.innerHTML = '';
+  duzy.classList.toggle('komLitera', !zdjecie);
+  if (zdjecie) {
+    const img = document.createElement('img');
+    img.src = zdjecie;
+    img.alt = 'Avatar: ' + nazwa;
+    duzy.append(img);
+  } else {
+    duzy.textContent = (nazwa.trim()[0] || '?').toUpperCase();
+  }
+  el('komAvatarNazwa').textContent = nazwa;
+  if (!okno.open) okno.showModal();
+}
+
+(function zadPodepnijAvatarOkno() {
+  const okno = el('komAvatarOkno');
+  if (!okno) return;
+  okno.addEventListener('click', () => okno.close());   // klik gdziekolwiek (też ✕) zamyka
+})();
 
 // avatary i role autorów (bez uzytkownicy.sql po prostu ich nie ma)
 async function zadKomProfile(ids) {

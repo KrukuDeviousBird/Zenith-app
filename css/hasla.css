@@ -19,3 +19,499 @@
 
     color: #E5E7EB;
 }
+/* =====================================================================
+   KATEGORIE I WIDOKI (hasla.js): najpierw mechanika, potem wygląd
+   w kolorach aplikacji (możesz go dowolnie zmieniać).
+   Tabelka kategorii korzysta z klas Linków (.linkAscii .linkKategoria ...),
+   więc wygląda tak samo; reguły z #hasPanelKategorii są tu dlatego, że
+   „#hasla span” wyżej dałby tło każdemu znakowi ramki.
+   ===================================================================== */
+
+/* --- mechanika --- */
+#hasUklad {
+    display: flex;
+    align-items: flex-start;
+    gap: 1em;
+}
+
+#hasPanelKategorii {
+    flex: none;
+    position: sticky;
+    top: 8px;
+    width: max-content;
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+#hasPrawa {
+    flex: 1;
+    min-width: 0;
+}
+
+#hasListaKategorii {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+#hasPasek {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+#hasSzukaj {
+    flex: 1;
+    min-width: 160px;
+}
+
+#hasWidok {
+    position: relative;
+}
+
+#hasWidokMenu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    min-width: 220px;
+}
+
+#hasWidokMenu[hidden],
+#hasWidoki[hidden],
+#listaHasel[hidden],
+#hasKatPodpowiedzi[hidden],
+#hasEdKatPodpowiedzi[hidden],
+#hasBlad[hidden],
+#hasEdBlad[hidden],
+#hasOknoWidok[hidden],
+#hasOknoEdycja[hidden],
+#hasOknoKategorie[hidden] {
+    display: none;
+}
+
+.hasWidokOpcja {
+    display: flex;
+    gap: 8px;
+    text-align: left;
+}
+
+.hasWidokWybrany {
+    margin-left: auto;
+}
+
+.hasPodpowiedzi,
+.hasTagi {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+#listaHasel,
+.hasGrupaLista {
+    list-style: none;
+    padding: 0;
+}
+
+.hasKafelki {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 10px;
+}
+
+.hasKafel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    height: auto;
+}
+
+.hasKafelNazwa,
+.hasKafelKat {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hasLinia {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.hasLiniaNazwa {
+    flex: 0 1 220px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+}
+
+.hasLiniaKat {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hasTabelaPrzewijanie {
+    overflow-x: auto;
+}
+
+.hasTabela {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.hasTabLogin,
+.hasTabAkcje {
+    white-space: nowrap;
+}
+
+#hasOkno {
+    width: min(460px, calc(100vw - 32px));
+    box-sizing: border-box;
+}
+
+.hasOknoGora {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.hasOknoGora h3 {
+    flex: 1;
+    margin: 0;
+    padding: 0;
+    border: none;
+    overflow-wrap: anywhere;
+}
+
+.hasOknoPrzyciski {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.hasPole {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-bottom: 8px;
+}
+
+.hasHasloWiersz {
+    display: flex;
+    gap: 6px;
+}
+
+.hasHasloWiersz input {
+    flex: 1;
+    min-width: 0;
+}
+
+/* wąski ekran: tabelka kategorii nad listą */
+@media (max-width: 700px) {
+    #hasUklad {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    #hasPanelKategorii {
+        position: static;
+    }
+}
+
+/* --- wygląd --- */
+#hasPanelKategorii {
+    font-size: 14px;
+}
+
+#hasPanelKategorii span {
+    background-color: transparent;
+    color: inherit;
+}
+
+#hasPanelKategorii .linkRamka,
+#hasPanelKategorii .linkTabTytul,
+#hasPanelKategorii .linkKatLicznik {
+    color: #A7A7E1;
+}
+
+#hasPanelKategorii .linkKategoria.btn {
+    background-color: transparent;
+    color: #E5E7EB;
+}
+
+#hasPanelKategorii .linkKategoria.btn:hover > :not(.linkRamka) {
+    background-color: #423B49;
+    color: white;
+}
+
+#hasPanelKategorii .linkKategoria.btn.aktywna > :not(.linkRamka) {
+    background-color: #A7A7E1;
+    color: black;
+}
+
+#hasla input[type="search"] {
+    height: 4vh;
+    padding: 0 10px;
+    border-radius: 5px;
+}
+
+#hasWynikInfo {
+    margin: 6px 0;
+    min-height: 1.2em;
+    font-size: 0.85em;
+    opacity: 0.8;
+}
+
+#hasBlad,
+#hasEdBlad {
+    color: #FF6B6B;
+}
+
+#hasWidokMenu {
+    padding: 4px;
+    background-color: #080A0F;
+    border: 1px solid #A7A7E1;
+    border-radius: 6px;
+}
+
+#hasWidokMenu .hasWidokOpcja {
+    border-color: transparent;
+    background-color: transparent;
+}
+
+#hasWidokMenu .hasWidokOpcja.aktywna {
+    color: #A7A7E1;
+}
+
+#hasWidokMenu b,
+#hasWidokBtn b {
+    background-color: transparent;
+    font-weight: normal;
+}
+
+#hasla .hasKatPodpowiedz,
+#hasOkno .hasKatPodpowiedz {
+    padding: 1px 8px;
+    font-size: 0.8em;
+    border-radius: 10px;
+    border: 1px dashed #A7A7E1;
+    background-color: transparent;
+}
+
+#hasla .hasTag,
+#hasOkno .hasTag {
+    padding: 0 8px;
+    font-size: 0.8em;
+    border-radius: 10px;
+    border: 1px solid #A7A7E1;
+    background-color: transparent;
+    color: #A7A7E1;
+}
+
+#hasla .karta-hasla .hasTagi {
+    margin: 2px 0 6px 18px;
+}
+
+.hasGrupa {
+    margin-bottom: 10px;
+    border: 1px solid #423B49;
+    border-radius: 6px;
+    padding: 6px 10px;
+}
+
+.hasGrupaTytul {
+    cursor: pointer;
+    color: #A7A7E1;
+    font-weight: bold;
+}
+
+.hasGrupaLicznik {
+    color: #9CA3AF;
+    font-weight: normal;
+}
+
+#hasla .hasKafel {
+    padding: 12px 8px;
+    border-radius: 8px;
+    border: 1px solid #423B49;
+    background-color: #0F1219;
+}
+
+#hasla .hasKafel:hover {
+    border-color: #A7A7E1;
+    background-color: #1A1722;
+    color: white;
+}
+
+.hasLitera {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    flex: none;
+    border-radius: 50%;
+    background-color: #A7A7E1;
+    color: black;
+    font-size: 1.2em;
+}
+
+.hasKafelKat {
+    color: #A7A7E1;
+    background-color: transparent;
+}
+
+.hasKafelNazwa {
+    background-color: transparent;
+}
+
+.hasLinia {
+    padding: 4px 0;
+    border-bottom: 1px solid #1F1C26;
+}
+
+#hasla .hasLiniaNazwa {
+    background-color: transparent;
+    border-color: transparent;
+    font-weight: bold;
+}
+
+.hasLiniaKat {
+    color: #A7A7E1;
+}
+
+#hasla .hasLinia .btn:not(.hasLiniaNazwa),
+#hasla .hasTabAkcje .btn,
+#hasla .hasPokazLogin {
+    padding: 1px 8px;
+    font-size: 0.85em;
+}
+
+.hasTabela th,
+.hasTabela td {
+    padding: 4px 8px;
+    border-bottom: 1px solid #423B49;
+    text-align: left;
+}
+
+#hasla .hasSortuj,
+#hasla .hasTabNazwa {
+    background-color: transparent;
+    border-color: transparent;
+    padding: 0;
+    font-weight: bold;
+    color: #A7A7E1;
+}
+
+#hasla .hasTabNazwa {
+    color: #E5E7EB;
+}
+
+#hasla .hasSortuj:hover,
+#hasla .hasTabNazwa:hover {
+    background-color: transparent;
+    color: white;
+    text-decoration: underline;
+}
+
+.hasData {
+    color: #9CA3AF;
+}
+
+.hasLoginWartosc {
+    margin-right: 6px;
+}
+
+.hasPusto {
+    opacity: 0.7;
+}
+
+#hasOkno {
+    padding: 16px;
+    border: 1px solid #A7A7E1;
+    border-radius: 10px;
+    background-color: #080A0F;
+    color: #E5E7EB;
+}
+
+#hasOkno * {
+    background-color: transparent;
+}
+
+#hasOkno::backdrop {
+    background-color: rgba(0, 0, 0, 0.6);
+}
+
+#hasOkno .hasLitera {
+    background-color: #A7A7E1;
+}
+
+#hasOkno .btn {
+    background-color: #423B49;
+    padding: 4px 10px;
+}
+
+#hasOkno .btn:hover {
+    background-color: #A7A7E1;
+}
+
+#hasOkno .btn-usun {
+    background-color: #423B49;
+    border: 1px solid black;
+    border-radius: 5px;
+    color: white;
+    padding: 4px 10px;
+    cursor: pointer;
+}
+
+#hasOkno .btn-usun:hover {
+    background-color: red;
+    color: black;
+}
+
+#hasOkno .hasOknoEtykieta {
+    display: inline-block;
+    width: 60px;
+    color: #A7A7E1;
+}
+
+#hasOkno code {
+    font-size: 1em;
+}
+
+#hasOkno input {
+    background-color: #423B49;
+    border: 1px solid #A7A7E1;
+    border-radius: 3px;
+    color: #E5E7EB;
+    padding: 4px 6px;
+}
+
+/* przyciski z globalną klasą .btn (wysokość 4vh) w miejscach, gdzie mają być niskie */
+#hasla .hasKafel,
+#hasla .hasTag,
+#hasla .hasKatPodpowiedz,
+#hasOkno .hasTag,
+#hasOkno .hasKatPodpowiedz,
+#hasla .hasSortuj,
+#hasla .hasTabNazwa {
+    height: auto;
+}
+
+.hasTabela th {
+    font-size: 0.9em;
+    color: #A7A7E1;
+    font-weight: bold;
+}
