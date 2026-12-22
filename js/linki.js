@@ -86,6 +86,7 @@ function pasujeLinkDoSzukania(link, slowa) {
 
 function pasujeLinkDoFiltra(link, filtr) {
   if (filtr === null) return true;
+  if (filtr === GW_FILTR) return gwJest('link', link.id);   // „★ Z gwiazdką” (gwiazdki.js)
   if (filtr === '') return kategorieLinku(link).length === 0;
   return kategorieLinku(link).includes(filtr);
 }
@@ -167,29 +168,6 @@ function ikonaLinku(link) {
   return litera;
 }
 
-// pod polem kategorii: przyciski z istniejącymi kategoriami, które dopisują się do pola
-function rysujPodpowiedziKategorii(poleId, kontenerId) {
-  const pole = el(poleId);
-  const kontener = el(kontenerId);
-  kontener.innerHTML = '';
-  const wpisane = parsujKategorieLinku(pole.value);
-  const dostepne = wszystkieKategorieLinkow().filter((k) => !wpisane.includes(k));
-  kontener.hidden = dostepne.length === 0;
-  dostepne.forEach((k) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'btn linkKatPodpowiedz';
-    b.textContent = '+ ' + k;
-    b.setAttribute('aria-label', 'Dodaj kategorię ' + k);
-    b.onclick = () => {
-      pole.value = [...parsujKategorieLinku(pole.value), k].join(', ');
-      rysujPodpowiedziKategorii(poleId, kontenerId);
-      pole.focus();
-    };
-    kontener.append(b);
-  });
-}
-
 // ===== podstrony: Dodaj link / Lista linków (wywołuje menu.js przez PRZELACZNIKI) =====
 
 const LI_ZAKLADKI = ['liDodaj', 'liLista'];
@@ -198,7 +176,6 @@ function pokazLi(id) {
   LI_ZAKLADKI.forEach((x) => { el(x).hidden = (x !== id); });
   if (id === 'liDodaj') {
     el('linkDodanoInfo').textContent = '';
-    rysujPodpowiedziKategorii('linkKat', 'linkKatPodpowiedzi');
   }
 }
 
@@ -211,13 +188,13 @@ async function wczytajLinki() {
   if (error) { console.error('Linki:', error.message); return; }
   linkiDane = data || [];
   // wybrana kategoria mogła zniknąć (np. po edycji ostatniego linku z nią)
-  if (linkFiltr && !wszystkieKategorieLinkow().includes(linkFiltr)) linkFiltr = null;
+  if (linkFiltr && linkFiltr !== GW_FILTR && !wszystkieKategorieLinkow().includes(linkFiltr)) linkFiltr = null;
   rysujLinki();
-  rysujPodpowiedziKategorii('linkKat', 'linkKatPodpowiedzi');
 }
 
 // rysuje panel kategorii (z licznikami po uwzględnieniu wyszukiwania) i siatkę linków
 function rysujLinki() {
+  if (linkFiltr === GW_FILTR && !gwIle('link', linkiDane)) linkFiltr = null;   // ostatnia gwiazdka zniknęła
   const slowa = slowaSzukaniaLinkow();
   const znalezione = linkiDane.filter((l) => pasujeLinkDoSzukania(l, slowa));
   rysujKategorieLinkow(znalezione);
@@ -242,7 +219,7 @@ function rysujLinki() {
   if (widoczne.length === 0) {
     const pusto = document.createElement('p');
     pusto.className = 'linkPusty';
-    pusto.textContent = slowa.length ? 'Nic nie znaleziono.' : 'Brak linków w tej kategorii.';
+    pusto.textContent = slowa.length ? 'Nic nie znaleziono.' : linkFiltr === GW_FILTR ? 'Brak linków z gwiazdką.' : 'Brak linków w tej kategorii.';
     lista.append(pusto);
     return;
   }
@@ -286,7 +263,7 @@ function wpiszZnakiTabeli(rodzic, tekst) {
       kratka.className = 'linkZnak';
       kratka.dataset.z = z;
       rodzic.append(kratka);
-    } else if (/[…▀-◿]/.test(z)) {
+    } else if (/[…▀-◿★]/.test(z)) {
       dopiszZwykly();
       const kratka = document.createElement('span');
       kratka.className = 'linkZnak';
@@ -327,8 +304,9 @@ function komorkaNazwyLinkow(nazwa) {
 function rysujKategorieLinkow(znalezione) {
   const tabela = el('linkTabelaKategorii');
   tabela.innerHTML = '';
-  const pozycje = [{ filtr: null, nazwa: 'Wszystkie' }]
-    .concat(wszystkieKategorieLinkow().map((k) => ({ filtr: k, nazwa: k })));
+  const pozycje = [{ filtr: null, nazwa: 'Wszystkie' }];
+  if (gwIle('link', linkiDane)) pozycje.push({ filtr: GW_FILTR, nazwa: '★ Z gwiazdką' });   // gwiazdki.js
+  pozycje.push(...wszystkieKategorieLinkow().map((k) => ({ filtr: k, nazwa: k })));
   if (linkiDane.some((l) => kategorieLinku(l).length === 0)) pozycje.push({ filtr: '', nazwa: 'Bez kategorii' });
 
   tabela.append(liniaTabeliLinkow('┌', '┬', '┐', '─'));
@@ -353,6 +331,7 @@ function rysujKategorieLinkow(znalezione) {
     b.className = 'btn linkKategoria';
     if (p.filtr === null) b.classList.add('wszystkie');
     if (p.filtr === '') b.classList.add('bezKategorii');
+    if (p.filtr === GW_FILTR) b.classList.add('gwFiltr');
     if (ile === 0) b.classList.add('pusta');
     b.classList.toggle('aktywna', wybrana);
     b.setAttribute('aria-pressed', wybrana ? 'true' : 'false');
@@ -403,7 +382,7 @@ function zbudujLink(link) {
   menu.setAttribute('aria-label', 'Opcje linku: ' + podpisLinku(link));
   menu.onclick = () => otworzOknoLinku(link.id);
 
-  kafel.append(a, menu);
+  kafel.append(a, ...[gwZnak('link', link.id)].filter(Boolean), menu);   // ★ po prawej (gwiazdki.js)
   return kafel;
 }
 
@@ -450,7 +429,7 @@ function zbudujLinkWiersz(link) {
   const a = odnosnikLinku(link, 'linkWierszLink');
   a.append(ikonaLinku(link), spanLinku('linkPodpis', podpisLinku(link)),
     spanLinku('linkAdres', krotkiAdresLinku(link.url)), spanLinku('linkTagi', tagiLinku(link)));
-  wiersz.append(a, przyciskMenuLinku(link));
+  wiersz.append(a, ...[gwZnak('link', link.id)].filter(Boolean), przyciskMenuLinku(link));
   return wiersz;
 }
 
@@ -466,7 +445,7 @@ function zbudujLinkKarte(link) {
   teksty.className = 'linkKartaTeksty';
   teksty.append(spanLinku('linkPodpis', podpisLinku(link)), spanLinku('linkAdres', krotkiAdresLinku(link.url)));
   a.append(ikonaLinku(link), teksty);
-  gora.append(a, przyciskMenuLinku(link));
+  gora.append(a, ...[gwZnak('link', link.id)].filter(Boolean), przyciskMenuLinku(link));
   const opis = document.createElement('p');
   opis.className = 'linkKartaOpis' + (link.opis ? '' : ' pusty');
   opis.textContent = link.opis || 'Brak opisu';
@@ -482,7 +461,7 @@ function zbudujLinkMini(link) {
   mini.dataset.id = link.id;
   const a = odnosnikLinku(link, 'linkMiniLink');
   a.append(ikonaLinku(link), spanLinku('linkPodpis', podpisLinku(link)));
-  mini.append(a, przyciskMenuLinku(link));
+  mini.append(a, ...[gwZnak('link', link.id)].filter(Boolean), przyciskMenuLinku(link));
   return mini;
 }
 
@@ -558,7 +537,7 @@ function zbudujTabeleLinkow(linki) {
     const a = odnosnikLinku(link, 'linkTabNazwa');
     a.textContent = podpisLinku(link);
     komorka('linkTabIkona', ikonaLinku(link));
-    komorka('linkTabNazwaKom', a);
+    komorka('linkTabNazwaKom', a, ...[gwZnak('link', link.id)].filter(Boolean));
     komorka('linkAdres', krotkiAdresLinku(link.url));
     komorka('linkTagi', tagiLinku(link));
     komorka('linkData', link.created_at ? new Date(link.created_at).toLocaleDateString('pl-PL') : '');
@@ -647,6 +626,7 @@ function otworzOknoLinku(id) {
   adres.href = link.url;
   adres.textContent = link.url;
   el('linkKopiuj').textContent = 'Kopiuj link';
+  gwUstawPrzycisk(el('linkGwiazdka'), 'link', link.id);   // „Oznacz gwiazdką” (gwiazdki.js)
 
   // kategorie jako przyciski: kliknięcie pokazuje linki z tej kategorii
   const kat = el('linkOknoKategorie');
@@ -725,7 +705,6 @@ function edytujLink() {
   linkEdIkona = link.ikona || null;
   podgladIkonyLinku(el('linkEdIkonaPodglad'), linkEdIkona);
   el('linkEdUsunIkone').hidden = !linkEdIkona;
-  rysujPodpowiedziKategorii('linkEdKat', 'linkEdKatPodpowiedzi');
 
   el('linkOknoWidok').hidden = true;
   el('linkOknoEdycja').hidden = false;
@@ -786,9 +765,9 @@ function anulujEdycjeLinku() {
     if (e.key === 'Enter') { e.preventDefault(); zapiszLink(); }
   }));
 
-  // podpowiedzi kategorii nadążają za tym, co wpisano
-  el('linkKat').addEventListener('input', () => rysujPodpowiedziKategorii('linkKat', 'linkKatPodpowiedzi'));
-  el('linkEdKat').addEventListener('input', () => rysujPodpowiedziKategorii('linkEdKat', 'linkEdKatPodpowiedzi'));
+  // lista istniejących kategorii pod polem (kategorie.js)
+  katPodepnij('linkKat', wszystkieKategorieLinkow);
+  katPodepnij('linkEdKat', wszystkieKategorieLinkow);
 
   // wyszukiwarka filtruje na bieżąco; Esc czyści
   const szukaj = el('linkSzukaj');

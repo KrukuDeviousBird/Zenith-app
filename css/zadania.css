@@ -1695,3 +1695,173 @@ details.zadGrupa > summary {
 #szKomentarzeCon #szKomentarze .komAvatar {
     cursor: zoom-in;
 }
+
+/* ===================== KATEGORIE ZADAŃ (mechanika) ===================== */
+#zadKategorie[hidden],
+#szKategorie[hidden] {
+    display: none;
+}
+
+#zadKategorie,
+.zadTagi {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.zadTagi {
+    display: inline-flex;
+    gap: 4px;
+}
+
+.zadKatFiltr {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.zadKatPole input {
+    width: min(100%, 320px);
+}
+
+/* ===================== KATEGORIE ZADAŃ (wygląd w kolorach aplikacji) ===================== */
+/* przyciski mają .btn, a #zadaniaLista button / #zadanieSzczegoly button dają im wysokość 4vh: tu niskie */
+#zadaniaLista .zadKatFiltr,
+#zadaniaLista .zadTag,
+#zadanieSzczegoly .zadTag {
+    height: auto;
+    border-radius: 12px;
+    background-color: transparent;
+    color: #A7A7E1;
+    transition: 0.3s;
+}
+
+#zadKategorie {
+    margin: 8px 0;
+}
+
+#zadaniaLista .zadKatFiltr {
+    padding: 3px 10px;
+    border: 1px solid #423B49;
+    font-size: 0.85em;
+}
+
+#zadaniaLista .zadKatFiltr .zadKatLicznik {
+    min-width: 1.4em;
+    padding: 0 5px;
+    border-radius: 8px;
+    background-color: #423B49;
+    color: #E5E7EB;
+    font-size: 0.85em;
+    text-align: center;
+}
+
+#zadaniaLista .zadKatFiltr.bezKategorii {
+    font-style: italic;
+}
+
+#zadaniaLista .zadKatFiltr:hover,
+#zadaniaLista .zadKatFiltr:focus-visible {
+    border-color: #A7A7E1;
+    background-color: #423B49;
+    color: #E5E7EB;
+}
+
+#zadaniaLista .zadKatFiltr.aktywna {
+    border-color: #A7A7E1;
+    background-color: #A7A7E1;
+    color: #080A0F;
+    font-weight: bold;
+}
+
+#zadaniaLista .zadKatFiltr.aktywna .zadKatLicznik {
+    background-color: #080A0F;
+    color: #A7A7E1;
+}
+
+#zadaniaLista .zadTag,
+#zadanieSzczegoly .zadTag {
+    padding: 0 8px;
+    border: 1px solid #A7A7E1;
+    font-size: 0.85em;
+    line-height: 1.5;
+}
+
+#zadaniaLista .zadTag:hover,
+#zadanieSzczegoly .zadTag:hover,
+#zadaniaLista .zadTag[aria-pressed="true"],
+#zadanieSzczegoly .zadTag[aria-pressed="true"] {
+    background-color: #A7A7E1;
+    color: #080A0F;
+}
+
+#szKategorie {
+    margin: 4px 0 8px;
+}
+
+/* widok „Kategorie”: zwijane grupy */
+.zadKatGrupa {
+    padding: 4px 8px;
+    border: 1px solid #423B49;
+    border-radius: 6px;
+}
+
+.zadKatGrupa > .zadGrupaTytul {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 0.95em;
+    font-weight: bold;
+}
+
+.zadKatGrupa.bezKategorii > .zadGrupaTytul {
+    color: #9CA3AF;
+    font-style: italic;
+}
+
+.zadKatZrobione {
+    color: #9CA3AF;
+    font-weight: normal;
+    font-size: 0.9em;
+}
+
+/* napis w przycisku filtra: bez tła z globalnej reguły * { background-color } */
+#zadaniaLista .zadKatFiltr .zadKatNazwa {
+    background-color: transparent;
+    color: inherit;
+}
+
+/* ===================== WYDARZENIA Z KALENDARZA W SZCZEGÓŁACH ZADANIA ===================== */
+#szWydarzenia[hidden] {
+    display: none;
+}
+
+#szWydarzenia {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 4px 0 8px;
+}
+
+.szWydEtykieta {
+    color: #9CA3AF;
+    font-size: 0.9em;
+    background-color: transparent;
+}
+
+#zadanieSzczegoly .szWydarzenie {
+    height: auto;
+    padding: 2px 10px;
+    border: 1px solid var(--kal-kolor, #A7A7E1);
+    border-left-width: 4px;
+    border-radius: 6px;
+    background-color: transparent;
+    color: #E5E7EB;
+    font-size: 0.9em;
+}
+
+#zadanieSzczegoly .szWydarzenie:hover {
+    background-color: #423B49;
+    color: #E5E7EB;
+}

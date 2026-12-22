@@ -83,8 +83,6 @@
 #hasWidokMenu[hidden],
 #hasWidoki[hidden],
 #listaHasel[hidden],
-#hasKatPodpowiedzi[hidden],
-#hasEdKatPodpowiedzi[hidden],
 #hasBlad[hidden],
 #hasEdBlad[hidden],
 #hasOknoWidok[hidden],
@@ -103,7 +101,6 @@
     margin-left: auto;
 }
 
-.hasPodpowiedzi,
 .hasTagi {
     display: flex;
     flex-wrap: wrap;
@@ -301,15 +298,6 @@
     font-weight: normal;
 }
 
-#hasla .hasKatPodpowiedz,
-#hasOkno .hasKatPodpowiedz {
-    padding: 1px 8px;
-    font-size: 0.8em;
-    border-radius: 10px;
-    border: 1px dashed #A7A7E1;
-    background-color: transparent;
-}
-
 #hasla .hasTag,
 #hasOkno .hasTag {
     padding: 0 8px;
@@ -502,9 +490,7 @@
 /* przyciski z globalną klasą .btn (wysokość 4vh) w miejscach, gdzie mają być niskie */
 #hasla .hasKafel,
 #hasla .hasTag,
-#hasla .hasKatPodpowiedz,
 #hasOkno .hasTag,
-#hasOkno .hasKatPodpowiedz,
 #hasla .hasSortuj,
 #hasla .hasTabNazwa {
     height: auto;

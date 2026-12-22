@@ -1,12 +1,39 @@
+let notDane = [];          // moje notatki z bazy (od najnowszych)
+let notWczytano = false;
+let notTylkoGw = false;    // filtr „★ Z gwiazdką” (gwiazdki.js)
+
 async function wczytajNotatki() {
   // tylko moje: udostępnione mi notatki są w Użytkownicy → Udostępnione
   const { data, error } = await db.from('notes').select('*').eq('user_id', mojeId).order('created_at', { ascending: false });
   if (error) { alert('Błąd: ' + error.message); return; }
+  notDane = data || [];
+  notWczytano = true;
+  rysujNotatki();
+}
+
+// rysuje listę z danych w pamięci (bez zapytania do bazy)
+function rysujNotatki() {
+  const oznaczone = gwIle('notatka', notDane);
+  if (!oznaczone) notTylkoGw = false;   // ostatnia gwiazdka zniknęła: wróć do wszystkich
+
+  // filtr „★ Z gwiazdką” nad listą (widoczny, gdy jakaś notatka ma gwiazdkę)
+  const filtr = el('notFiltr');
+  if (filtr) {
+    filtr.replaceChildren();
+    filtr.hidden = !oznaczone;
+    if (oznaczone) {
+      const b = gwPrzyciskFiltra(oznaczone, notTylkoGw);
+      b.id = 'notFiltrGw';
+      b.onclick = () => { notTylkoGw = !notTylkoGw; rysujNotatki(); el('notFiltrGw').focus(); };
+      filtr.append(b);
+    }
+  }
 
   const lista = el('listaNotatek');
   lista.innerHTML = '';
-  data.forEach((n) => {
+  notDane.filter((n) => !notTylkoGw || gwJest('notatka', n.id)).forEach((n) => {
     const li = document.createElement('li');
+    li.dataset.id = n.id;
     const tytul = document.createElement('b');
     tytul.textContent = n.title;
 
@@ -15,7 +42,10 @@ async function wczytajNotatki() {
     tresc.className = 'notatka-tresc';
     zalRenderuj(tresc, n.content || '');
 
-    li.append(tytul, ' ', przyciskUsunNotatke(n), tresc);
+    li.append(tytul, ' ', gwPrzycisk('notatka', n.id), ' ', przyciskUsunNotatke(n));
+    const znak = gwZnak('notatka', n.id);
+    if (znak) li.append(znak);
+    li.append(tresc);
     lista.append(li);
   });
 }

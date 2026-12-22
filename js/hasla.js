@@ -81,6 +81,7 @@ function hasPasujeDoSzukania(p, slowa) {
 
 function hasPasujeDoFiltra(p, filtr) {
   if (filtr === null) return true;
+  if (filtr === GW_FILTR) return gwJest('haslo', p.id);   // „★ Z gwiazdką” (gwiazdki.js)
   if (filtr === '') return hasKategorie(p).length === 0;
   return hasKategorie(p).includes(filtr);
 }
@@ -168,29 +169,7 @@ async function dodajHaslo() {
   el('hasLogin').value = '';
   el('hasSekret').value = '';
   el('hasKat').value = '';
-  hasRysujPodpowiedzi('hasKat', 'hasKatPodpowiedzi');
   wczytajHasla();
-}
-
-// pod polem kategorii: przyciski z istniejącymi kategoriami, które dopisują się do pola
-function hasRysujPodpowiedzi(poleId, kontenerId) {
-  const pole = el(poleId);
-  const kontener = el(kontenerId);
-  kontener.innerHTML = '';
-  const wpisane = hasParsujKategorie(pole.value);
-  const dostepne = hasWszystkieKategorie().filter((k) => !wpisane.includes(k));
-  kontener.hidden = dostepne.length === 0;
-  dostepne.forEach((k) => {
-    const b = hasEl('button', 'btn hasKatPodpowiedz', '+ ' + k);
-    b.type = 'button';
-    b.setAttribute('aria-label', 'Dodaj kategorię ' + k);
-    b.onclick = () => {
-      pole.value = [...hasParsujKategorie(pole.value), k].join(', ');
-      hasRysujPodpowiedzi(poleId, kontenerId);
-      pole.focus();
-    };
-    kontener.append(b);
-  });
 }
 
 // ===== WSPÓLNE ELEMENTY =====
@@ -294,7 +273,7 @@ function zbudujKarteHasla(p) {
 
   const przyciski = document.createElement('p');
   przyciski.className = 'karta-przyciski';
-  przyciski.append(kopiujLogin, ' ', kopiujHaslo, ' ', edytuj, ' ', usunBtn);
+  przyciski.append(kopiujLogin, ' ', kopiujHaslo, ' ', gwPrzycisk('haslo', p.id), ' ', edytuj, ' ', usunBtn);
 
   szczegoly.append(login.wiersz, haslo.wiersz, przyciski);
 
@@ -318,7 +297,7 @@ function zbudujKarteHasla(p) {
     } catch (e) { alert('Nie udało się odszyfrować wpisu.'); }
   };
 
-  karta.append(naglowek);
+  karta.append(naglowek, ...[gwZnak('haslo', p.id)].filter(Boolean));   // ★ po prawej (gwiazdki.js)
   if (hasKategorie(p).length) karta.append(hasTagi(p));
   karta.append(szczegoly);
   return karta;
@@ -327,9 +306,9 @@ function zbudujKarteHasla(p) {
 function hasZbudujGrupy(wpisy) {
   const kont = hasEl('div', 'hasGrupy');
   const grupy = hasWszystkieKategorie()
-    .filter((k) => hasFiltr === null || hasFiltr === k)
+    .filter((k) => hasFiltr === null || hasFiltr === GW_FILTR || hasFiltr === k)
     .map((k) => ({ klucz: k, nazwa: k, wpisy: wpisy.filter((p) => hasKategorie(p).includes(k)) }));
-  if (hasFiltr === null || hasFiltr === '') {
+  if (hasFiltr === null || hasFiltr === '' || hasFiltr === GW_FILTR) {
     grupy.push({ klucz: '', nazwa: 'Bez kategorii', wpisy: wpisy.filter((p) => hasKategorie(p).length === 0) });
   }
   grupy.filter((g) => g.wpisy.length).forEach((g) => {
@@ -363,6 +342,8 @@ function hasZbudujKafelki(wpisy) {
       hasEl('b', 'hasLitera', (p.service.trim()[0] || '?').toUpperCase()),
       hasEl('strong', 'hasKafelNazwa', p.service),
       hasEl('small', 'hasKafelKat', hasKategorie(p).length ? '#' + hasKategorie(p).join(' #') : 'bez kategorii'));
+    const znak = gwZnak('haslo', p.id);
+    if (znak) k.append(znak);
     k.onclick = () => hasOtworzOkno(p.id);
     kont.append(k);
   });
@@ -382,6 +363,7 @@ function hasZbudujKompakt(wpisy) {
     w.append(
       nazwa,
       hasEl('small', 'hasLiniaKat', hasKategorie(p).join(', ')),
+      ...[gwZnak('haslo', p.id)].filter(Boolean),
       hasPrzyciskKopiuj(p, 'login', '⧉ login'),
       hasPrzyciskKopiuj(p, 'haslo', '⧉ hasło'),
       hasPrzyciskOkna(p));
@@ -445,7 +427,7 @@ function hasZbudujTabele(wpisy) {
     nazwa.type = 'button';
     nazwa.setAttribute('aria-haspopup', 'dialog');
     nazwa.onclick = () => hasOtworzOkno(p.id);
-    w.insertCell().append(nazwa);
+    w.insertCell().append(nazwa, ...[gwZnak('haslo', p.id)].filter(Boolean));
     w.insertCell().textContent = hasKategorie(p).join(', ');
 
     // login ukryty do kliknięcia 👁 (odszyfrowany tylko na czas pokazania)
@@ -489,8 +471,9 @@ function hasRysujKategorie(znalezione) {
   const tabela = el('hasTabelaKategorii');
   tabela.innerHTML = '';
   if (typeof kawalekTabeli !== 'function') return;
-  const pozycje = [{ filtr: null, nazwa: 'Wszystkie' }]
-    .concat(hasWszystkieKategorie().map((k) => ({ filtr: k, nazwa: k })));
+  const pozycje = [{ filtr: null, nazwa: 'Wszystkie' }];
+  if (gwIle('haslo', hasDane)) pozycje.push({ filtr: GW_FILTR, nazwa: '★ Z gwiazdką' });   // gwiazdki.js
+  pozycje.push(...hasWszystkieKategorie().map((k) => ({ filtr: k, nazwa: k })));
   if (hasDane.some((p) => hasKategorie(p).length === 0)) pozycje.push({ filtr: '', nazwa: 'Bez kategorii' });
 
   tabela.append(liniaTabeliLinkow('┌', '┬', '┐', '─'));
@@ -514,6 +497,7 @@ function hasRysujKategorie(znalezione) {
     b.type = 'button';
     if (p.filtr === null) b.classList.add('wszystkie');
     if (p.filtr === '') b.classList.add('bezKategorii');
+    if (p.filtr === GW_FILTR) b.classList.add('gwFiltr');
     if (ile === 0) b.classList.add('pusta');
     b.classList.toggle('aktywna', wybrana);
     b.setAttribute('aria-pressed', wybrana ? 'true' : 'false');
@@ -575,12 +559,26 @@ function rysujHasla() {
   else widoki.append(hasZbudujTabele(wpisy));
 }
 
+// po zmianie gwiazdki (gwiazdki.js): w liście i grupach rozwinięte karty zostają otwarte,
+// więc tylko ★ i tabelka kategorii się zmieniają; w pozostałych widokach i przy filtrze ★ całość od nowa
+function hasOdswiezGwiazdki() {
+  if (hasFiltr === GW_FILTR || (hasWidok !== 'lista' && hasWidok !== 'grupy')) { rysujHasla(); return; }
+  document.querySelectorAll('#listaHasel .karta-hasla[data-id], #hasWidoki .karta-hasla[data-id]').forEach((karta) => {
+    const stary = karta.querySelector(':scope > .gwZnak');
+    if (stary) stary.remove();
+    const p = hasDane.find((x) => String(x.id) === karta.dataset.id);
+    const znak = p && gwZnak('haslo', p.id);
+    if (znak) karta.querySelector(':scope > .karta-naglowek').after(znak);
+  });
+  const slowa = hasNormalizuj(el('hasSzukaj').value).replace(/#/g, ' ').split(/\s+/).filter(Boolean);
+  hasRysujKategorie(hasDane.filter((p) => hasPasujeDoSzukania(p, slowa)));
+}
+
 async function wczytajHasla() {
   const { data, error } = await db.from('passwords').select('*').order('service');
   if (error) { alert('Błąd: ' + error.message); return; }
   hasDane = data || [];
   rysujHasla();
-  hasRysujPodpowiedzi('hasKat', 'hasKatPodpowiedzi');
 }
 
 // ===== MENU „WIDOK ▾” =====
@@ -656,6 +654,7 @@ async function hasOtworzOkno(id, edycja, dane) {
   kat.append(...hasTagi(p).childNodes);
   kat.hidden = hasKategorie(p).length === 0;
   el('hasOknoLogin').textContent = hasOknoDane.login || '(brak loginu)';
+  gwUstawPrzycisk(el('hasOknoGwiazdka'), 'haslo', p.id);   // „Oznacz gwiazdką” (gwiazdki.js)
   hasUstawPokazanie(false);
   hasPokazTrybOkna(!!edycja);
   const okno = el('hasOkno');
@@ -675,7 +674,6 @@ function hasPokazTrybOkna(edycja) {
   el('hasEdHaslo').value = hasOknoDane.haslo || '';
   el('hasEdHaslo').type = 'password';
   el('hasEdPokaz').setAttribute('aria-pressed', 'false');
-  hasRysujPodpowiedzi('hasEdKat', 'hasEdKatPodpowiedzi');
 }
 
 function hasBladEdycji(tekst) {
@@ -723,8 +721,9 @@ async function hasUsunZOkna() {
   el('hasSzukaj').addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && el('hasSzukaj').value) { e.preventDefault(); el('hasSzukaj').value = ''; rysujHasla(); }
   });
-  el('hasKat').addEventListener('input', () => hasRysujPodpowiedzi('hasKat', 'hasKatPodpowiedzi'));
-  el('hasEdKat').addEventListener('input', () => hasRysujPodpowiedzi('hasEdKat', 'hasEdKatPodpowiedzi'));
+  // lista istniejących kategorii pod polem (kategorie.js)
+  katPodepnij('hasKat', hasWszystkieKategorie);
+  katPodepnij('hasEdKat', hasWszystkieKategorie);
   ['hasSerwis', 'hasLogin', 'hasSekret', 'hasKat'].forEach((id) => el(id).addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); dodajHaslo(); }
   }));

@@ -1,11 +1,11 @@
 let otwarteId = null;       // id aktualnie otwartego zadania
 let otwarteZadanie = null;  // jego dane
 
-// Wygląd listy (przycisk Widok ▾): lista (dawny wygląd), karty, kanban, tabela, grupy po terminie.
+// Wygląd listy (przycisk Widok ▾): lista (dawny wygląd), karty, kanban, tabela, grupy po terminie, grupy po kategoriach.
 // Układ strony (przycisk Układ ▾): lista + szczegóły obok (domyślny), formularz w okienku, obecny
 // (formularz na górze, szczegóły zamiast listy). Oba wybory zapamiętane w przeglądarce.
-const ZAD_WIDOKI = ['lista', 'karty', 'kanban', 'tabela', 'terminy'];   // kolejność jak w menu
-const ZAD_WIDOK_ZNAK = { lista: '☰', karty: '▤', kanban: '▥', tabela: '▦', terminy: '◷' };
+const ZAD_WIDOKI = ['lista', 'karty', 'kanban', 'tabela', 'terminy', 'kategorie'];   // kolejność jak w menu
+const ZAD_WIDOK_ZNAK = { lista: '☰', karty: '▤', kanban: '▥', tabela: '▦', terminy: '◷', kategorie: '#' };
 const ZAD_UKLADY = ['obok', 'okienko', 'klasyczny'];
 const ZAD_UKLAD_ZNAK = { obok: '◫', okienko: '⧉', klasyczny: '▭' };
 const ZAD_WIDOK_KLUCZ = 'zenithWidokZadan';
@@ -95,8 +95,123 @@ function zadMeta(z) {
     meta.append(p);
   }
   if (!zadMoje(z)) meta.append(zadEl('span', 'zadAutor', 'od: ' + (zadNazwy[z.user_id] || 'nieznany')));
+  const tagi = zadTagi(z);
+  if (tagi) meta.append(tagi);
   return meta;
 }
+
+// ===== KATEGORIE (tagi w kolumnie tasks.kategorie, sql/zadania.sql) =====
+// Zadanie może mieć kilka kategorii. Ustawia je właściciel (formularz i edycja),
+// osoby w zadaniu widzą te same. Filtr: przyciski nad listą, działa we wszystkich widokach.
+const ZAD_MAX_KATEGORII = 10;
+const ZAD_MAX_DL_KATEGORII = 30;
+const ZAD_BRAK_SQL = 'Kategorie zadań wymagają jednego polecenia SQL: uruchom sql/zadania.sql w Supabase (SQL Editor). Zadanie zapisano bez kategorii.';
+let zadFiltrKat = null;              // null = wszystkie, '' = bez kategorii, inaczej nazwa kategorii
+let zadKatZwiniete = new Set();      // widok „Kategorie”: zwinięte grupy (do przeładowania strony)
+
+const zadKategorie = (z) => (Array.isArray(z.kategorie) ? z.kategorie : []);
+
+// "Praca, #dom;  praca" -> ['praca', 'dom']
+function zadParsujKategorie(tekst) {
+  const wynik = [];
+  String(tekst || '').split(/[,;#]+/).forEach((k) => {
+    const czysta = k.trim().replace(/\s+/g, ' ').toLowerCase().slice(0, ZAD_MAX_DL_KATEGORII);
+    if (czysta && !wynik.includes(czysta)) wynik.push(czysta);
+  });
+  return wynik.slice(0, ZAD_MAX_KATEGORII);
+}
+
+function zadWszystkieKategorie() {
+  const zbior = new Set();
+  zadDane.forEach((z) => zadKategorie(z).forEach((k) => zbior.add(k)));
+  return [...zbior].sort((a, b) => a.localeCompare(b, 'pl'));
+}
+
+function zadPasujeDoFiltra(z) {
+  if (zadFiltrKat === null) return true;
+  if (zadFiltrKat === GW_FILTR) return gwJest('zadanie', z.id);   // „★ Z gwiazdką” (gwiazdki.js)
+  if (zadFiltrKat === '') return zadKategorie(z).length === 0;
+  return zadKategorie(z).includes(zadFiltrKat);
+}
+
+// błąd z bazy o brakującej kolumnie kategorie (nie uruchomiono sql/zadania.sql)
+function zadBrakKolumnyKat(error) {
+  return !!error && /kategorie/i.test(error.message || '');
+}
+
+// wybór kategorii w filtrze; klik w już wybraną kategorię (np. w tag) wraca do „Wszystkie”
+function zadWybierzKategorie(k, zFiltra) {
+  zadFiltrKat = (!zFiltra && zadFiltrKat === k) ? null : k;
+  rysujZadania();
+  if (zFiltra) {
+    const b = [...el('zadKategorie').querySelectorAll('.zadKatFiltr')]
+      .find((x) => x.dataset.kat === zadKluczFiltra(k));
+    if (b) b.focus();
+  }
+}
+
+// tagi „#praca” przy zadaniu (klik filtruje listę)
+function zadTagi(z) {
+  const kat = zadKategorie(z);
+  if (!kat.length) return null;
+  const box = zadEl('span', 'zadTagi');
+  kat.forEach((k) => {
+    const b = zadEl('button', 'btn zadTag', '#' + k);
+    b.type = 'button';
+    b.dataset.kat = k;
+    const wybrana = zadFiltrKat === k;
+    b.setAttribute('aria-pressed', wybrana ? 'true' : 'false');
+    b.title = wybrana ? 'Pokaż wszystkie zadania' : 'Pokaż tylko kategorię ' + k;
+    b.onclick = (e) => {
+      e.stopPropagation();
+      zadWybierzKategorie(k, false);
+    };
+    box.append(b);
+  });
+  return box;
+}
+
+// data-kat przycisku filtra: '*' = Wszystkie, '★' = Z gwiazdką, inaczej nazwa kategorii ('' = bez)
+const zadKluczFiltra = (k) => (k === null ? '*' : k === GW_FILTR ? '★' : k);
+
+// przyciski nad listą: Wszystkie, ★ Z gwiazdką, każda kategoria, Bez kategorii (z licznikami)
+function zadRysujFiltrKategorii() {
+  const box = el('zadKategorie');
+  const kategorie = zadWszystkieKategorie();
+  const oznaczone = gwIle('zadanie', zadDane);
+  if (zadFiltrKat === GW_FILTR ? !oznaczone : (zadFiltrKat && !kategorie.includes(zadFiltrKat))) zadFiltrKat = null;   // filtr zniknął
+  box.replaceChildren();
+  box.hidden = kategorie.length === 0 && !oznaczone;
+  if (box.hidden) { zadFiltrKat = null; return; }
+
+  const bez = zadDane.filter((z) => zadKategorie(z).length === 0).length;
+  const przycisk = (klucz, nazwa, ile, klasa) => {
+    const b = zadEl('button', 'btn zadKatFiltr' + (klasa ? ' ' + klasa : ''));
+    b.type = 'button';
+    b.dataset.kat = zadKluczFiltra(klucz);
+    const wybrany = zadFiltrKat === klucz;
+    b.classList.toggle('aktywna', wybrany);
+    b.setAttribute('aria-pressed', wybrany ? 'true' : 'false');
+    b.append(zadEl('span', 'zadKatNazwa', nazwa), zadEl('span', 'zadKatLicznik', String(ile)));
+    b.onclick = () => zadWybierzKategorie(klucz, true);
+    box.append(b);
+  };
+  przycisk(null, 'Wszystkie', zadDane.length, 'wszystkie');
+  if (oznaczone) przycisk(GW_FILTR, '★ Z gwiazdką', oznaczone, 'gwFiltr');
+  kategorie.forEach((k) => przycisk(k, '#' + k, zadDane.filter((z) => zadKategorie(z).includes(k)).length));
+  if (bez && kategorie.length) przycisk('', 'Bez kategorii', bez, 'bezKategorii');
+}
+
+// ★ w tytule otwartego zadania (po prawej) i stan przycisku „Oznacz gwiazdką”
+function zadRysujGwTytul() {
+  const z = otwarteZadanie;
+  if (!z) return;
+  el('szTytul').textContent = z.title;
+  const znak = gwZnak('zadanie', z.id);
+  if (znak) el('szTytul').append(znak);
+  gwUstawPrzycisk(el('szGwiazdkaBtn'), 'zadanie', z.id);
+}
+
 
 // pasek postępu podzadań (gdy zadanie je ma)
 function zadPostep(z) {
@@ -181,22 +296,27 @@ function rysujZadania() {
   ul.hidden = zadWidok !== 'lista';
   inne.hidden = zadWidok === 'lista';
 
-  if (zadDane.length === 0) {
+  zadRysujFiltrKategorii();
+  const dane = zadDane.filter(zadPasujeDoFiltra);
+
+  if (dane.length === 0) {
+    const tekst = zadDane.length === 0 ? 'Brak zadań.' : zadFiltrKat === GW_FILTR ? 'Brak zadań z gwiazdką.' : 'Brak zadań w tej kategorii.';
     if (zadWidok === 'lista') {
       const pusty = document.createElement('li');
-      pusty.textContent = 'Brak zadań.';
+      pusty.textContent = tekst;
       ul.append(pusty);
     } else {
-      inne.append(zadEl('p', 'zadPusto', 'Brak zadań.'));
+      inne.append(zadEl('p', 'zadPusto', tekst));
     }
     return;
   }
 
-  if (zadWidok === 'lista') zadDane.forEach((z) => ul.append(zbudujZadLi(z)));
-  else if (zadWidok === 'karty') inne.append(zbudujZadKarty(zadDane));
-  else if (zadWidok === 'kanban') inne.append(zbudujZadKanban(zadDane));
-  else if (zadWidok === 'tabela') inne.append(zbudujZadTabele(zadDane));
-  else inne.append(zbudujZadTerminy(zadDane));
+  if (zadWidok === 'lista') dane.forEach((z) => ul.append(zbudujZadLi(z)));
+  else if (zadWidok === 'karty') inne.append(zbudujZadKarty(dane));
+  else if (zadWidok === 'kanban') inne.append(zbudujZadKanban(dane));
+  else if (zadWidok === 'tabela') inne.append(zbudujZadTabele(dane));
+  else if (zadWidok === 'kategorie') inne.append(zbudujZadKategorie(dane));
+  else inne.append(zbudujZadTerminy(dane));
 
   if (fokus) {
     const cel = document.querySelector('#zadaniaLista [data-id="' + fokus.id + '"] .' + fokus.klasa);
@@ -226,7 +346,12 @@ function zbudujZadLi(z) {
   otworz.textContent = 'Otwórz';
   otworz.onclick = () => otworzZadanie(z.id);
 
-  li.append(tytul, opis, otworz);
+  li.append(tytul, opis);
+  const tagi = zadTagi(z);
+  if (tagi) li.append(tagi, ' ');
+  li.append(otworz);
+  const znak = gwZnak('zadanie', z.id);   // ★ po prawej (gwiazdki.js)
+  if (znak) li.append(znak);
   return li;
 }
 
@@ -236,6 +361,8 @@ function zbudujZadKarte(z) {
   karta.dataset.id = z.id;
   const gora = zadEl('div', 'zadKartaGora');
   gora.append(zadCheckbox(z), zadTytulBtn(z));
+  const znak = gwZnak('zadanie', z.id);
+  if (znak) gora.append(znak);
   karta.append(gora, zadMeta(z));
   const pasek = zadPostep(z);
   if (pasek) karta.append(pasek);
@@ -267,6 +394,8 @@ function zbudujZadKanban(dane) {
       karta.dataset.id = z.id;
       const gora = zadEl('div', 'zadKartaGora');
       gora.append(zadTytulBtn(z));
+      const znak = gwZnak('zadanie', z.id);
+      if (znak) gora.append(znak);
       if (zadMoje(z)) {
         const przenies = zadEl('button', 'btn zadPrzenies', z.done ? '←' : '→');
         przenies.type = 'button';
@@ -351,7 +480,7 @@ function zbudujZadTabele(dane) {
       return td;
     };
     komorka('zadTabCheck', zadCheckbox(z));
-    komorka('zadTabTytul', zadTytulBtn(z));
+    komorka('zadTabTytul', ...[zadTytulBtn(z), gwZnak('zadanie', z.id)].filter(Boolean));
     const termin = komorka('zadTermin' + (zadPoTerminie(z) ? ' poTerminie' : ''), zadOpisTerminu(z.due_date));
     if (z.due_date) termin.title = z.due_date;
     const l = zadLicznik[z.id];
@@ -396,6 +525,8 @@ function zbudujZadWiersz(z) {
   const li = zadEl('li', zadKlasy('zadWiersz', z));
   li.dataset.id = z.id;
   li.append(zadCheckbox(z), zadTytulBtn(z), zadMeta(z));
+  const znak = gwZnak('zadanie', z.id);
+  if (znak) li.append(znak);
   zadKlikOtwiera(li, z);
   return li;
 }
@@ -410,6 +541,41 @@ function zbudujZadTerminy(dane) {
     const ul = zadEl('ul', 'zadGrupaLista');
     gr.lista.forEach((z) => ul.append(zbudujZadWiersz(z)));
     sekcja.append(tytul, ul);
+    box.append(sekcja);
+  });
+  return box;
+}
+
+// ===== Grupy po kategoriach: każda kategoria (alfabetycznie), Bez kategorii; grupy zwijane =====
+// Zadanie z kilkoma kategoriami jest w każdej z nich. W grupie: niezrobione od najbliższego
+// terminu (bez terminu na końcu), potem zrobione.
+function zbudujZadKategorie(dane) {
+  const box = zadEl('div', 'zadKategorieWidok');
+  const grupy = zadWszystkieKategorie()
+    .map((k) => ({ klucz: k, tytul: '#' + k, lista: dane.filter((z) => zadKategorie(z).includes(k)) }));
+  grupy.push({ klucz: '', tytul: 'Bez kategorii', lista: dane.filter((z) => zadKategorie(z).length === 0) });
+  const kolejnosc = (a, b) => {
+    if (!!a.done !== !!b.done) return a.done ? 1 : -1;
+    if (!a.done && (a.due_date || '') !== (b.due_date || '')) {
+      if (!a.due_date) return 1;
+      if (!b.due_date) return -1;
+      return a.due_date.localeCompare(b.due_date);
+    }
+    return 0;
+  };
+  grupy.filter((g) => g.lista.length).forEach((g) => {
+    const sekcja = zadEl('details', 'zadGrupa zadKatGrupa' + (g.klucz === '' ? ' bezKategorii' : ''));
+    sekcja.dataset.kat = g.klucz;
+    sekcja.open = !zadKatZwiniete.has(g.klucz);
+    const zrobione = g.lista.filter((z) => z.done).length;
+    const tytul = zadEl('summary', 'zadGrupaTytul', g.tytul + ' (' + g.lista.length + ')');
+    if (zrobione) tytul.append(zadEl('span', 'zadKatZrobione', ' · zrobione ' + zrobione));
+    const ul = zadEl('ul', 'zadGrupaLista');
+    [...g.lista].sort(kolejnosc).forEach((z) => ul.append(zbudujZadWiersz(z)));
+    sekcja.append(tytul, ul);
+    sekcja.addEventListener('toggle', () => {
+      if (sekcja.open) zadKatZwiniete.delete(g.klucz); else zadKatZwiniete.add(g.klucz);
+    });
     box.append(sekcja);
   });
   return box;
@@ -549,13 +715,17 @@ function ustawUkladZadan(uklad) {
   okno.addEventListener('click', (e) => { if (e.target === okno) zadZamknijOkno(); });
   okno.addEventListener('close', zadPoZamknieciuOkna);
 
-  // Enter w tytule lub terminie i Ctrl+Enter w opisie dodaje zadanie
-  ['zadanieTytul', 'zadanieTermin'].forEach((id) => el(id).addEventListener('keydown', (e) => {
+  // Enter w tytule, terminie albo kategoriach i Ctrl+Enter w opisie dodaje zadanie
+  ['zadanieTytul', 'zadanieTermin', 'zadanieKat'].forEach((id) => el(id).addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); dodajZadanie(); }
   }));
   el('zadanieOpis').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); dodajZadanie(); }
   });
+
+  // lista istniejących kategorii pod polem (kategorie.js)
+  katPodepnij('zadanieKat', zadWszystkieKategorie);
+  katPodepnij('edKat', zadWszystkieKategorie);
 })();
 
 async function dodajZadanie() {
@@ -564,17 +734,26 @@ async function dodajZadanie() {
   await zalGotowe();   // pliki wrzucone w opis muszą się dosłać
 
   const opis = el('zadanieOpis').value;
-  const { data, error } = await db.from('tasks').insert({
+  const nowe = {
     title: tytul,
     description: opis,
     due_date: el('zadanieTermin').value || null
-  }).select('id').single();
+  };
+  const kategorie = zadParsujKategorie(el('zadanieKat').value);
+  if (kategorie.length) nowe.kategorie = kategorie;   // bez kategorii działa też bez sql/zadania.sql
+  let { data, error } = await db.from('tasks').insert(nowe).select('id').single();
+  if (error && nowe.kategorie && zadBrakKolumnyKat(error)) {
+    delete nowe.kategorie;
+    ({ data, error } = await db.from('tasks').insert(nowe).select('id').single());
+    if (!error) alert(ZAD_BRAK_SQL);
+  }
   if (error) { alert('Błąd: ' + error.message); return; }
   await zalPrzypisz(opis, 'zadanie', data.id);
 
   el('zadanieTytul').value = '';
   el('zadanieOpis').value = '';
   el('zadanieTermin').value = '';
+  el('zadanieKat').value = '';
   zadZamknijOkno();
   wczytajZadania();
 }
@@ -611,11 +790,16 @@ async function odswiezSzczegoly() {
   const wlasciciel = data.user_id === mojeId;
   const nazwy = await nazwyUzytkownikow([data.user_id]);
 
-  el('szTytul').textContent = data.title;
+  zadRysujGwTytul();   // tytuł z ★ i przycisk „Oznacz gwiazdką”
   el('szInfo').textContent =
     'Właściciel: ' + (nazwy[data.user_id] || 'nieznany') +
     ' | Termin: ' + (data.due_date || 'brak') +
     ' | Status: ' + (data.done ? 'zrobione' : 'w toku');
+  const tagi = zadTagi(data);
+  el('szKategorie').replaceChildren(...(tagi ? [tagi] : []));
+  el('szKategorie').hidden = !tagi;
+  // wydarzenia z kalendarza, do których przypięto to zadanie (kalendarz.js, sql/kalendarz_zadania.sql)
+  if (typeof kalRysujWydarzeniaZadania === 'function') kalRysujWydarzeniaZadania(el('szWydarzenia'), data.id);
   zalRenderuj(el('szOpis'), data.description || '(brak opisu)');   // tekst z plikami i zdjęciami
 
   // edycja (przycisk ✎ Edytuj w rogu pola) i dodawanie osób tylko dla właściciela
@@ -638,6 +822,7 @@ function zadEdytuj() {
   el('edOpis').value = z.description || '';
   el('edTermin').value = z.due_date || '';
   el('edGotowe').checked = !!z.done;
+  el('edKat').value = zadKategorie(z).join(', ');
   zadEdycja = true;
   el('szWidok').hidden = true;
   el('szEdytujBtn').hidden = true;
@@ -653,7 +838,7 @@ function zadKoniecEdycji() {
   el('szEdytujBtn').hidden = !z || z.user_id !== mojeId;
 }
 
-// Enter w tytule i Ctrl+Enter w opisie zapisują, Esc anuluje
+// Enter w tytule, terminie i kategoriach oraz Ctrl+Enter w opisie zapisują, Esc anuluje
 (function zadPodepnijEdycje() {
   const pole = el('szEdycja');
   if (!pole) return;
@@ -664,7 +849,7 @@ function zadKoniecEdycji() {
       zadKoniecEdycji();
       el('szEdytujBtn').focus();
     } else if (e.key === 'Enter' && !e.target.closest('.zalEdytor') &&   // edytor opisu sam przesyła Ctrl+Enter do #edOpis
-               (e.target.id === 'edTytul' || e.target.id === 'edTermin' || e.ctrlKey)) {
+               (e.target.id === 'edTytul' || e.target.id === 'edTermin' || e.target.id === 'edKat' || e.ctrlKey)) {
       e.preventDefault();
       zapiszZadanie();
     }
@@ -678,12 +863,21 @@ async function zapiszZadanie() {
 
   const stary = (otwarteZadanie && otwarteZadanie.description) || '';
   const opis = el('edOpis').value;
-  const { error } = await db.from('tasks').update({
+  const zmiany = {
     title: tytul,
     description: opis,
     due_date: el('edTermin').value || null,
     done: el('edGotowe').checked
-  }).eq('id', otwarteId);
+  };
+  // kategorie wysyłane, gdy kolumna istnieje (select * ją zwraca) albo coś wpisano
+  const kategorie = zadParsujKategorie(el('edKat').value);
+  if ((otwarteZadanie && 'kategorie' in otwarteZadanie) || kategorie.length) zmiany.kategorie = kategorie;
+  let { error } = await db.from('tasks').update(zmiany).eq('id', otwarteId);
+  if (error && 'kategorie' in zmiany && zadBrakKolumnyKat(error)) {
+    delete zmiany.kategorie;
+    ({ error } = await db.from('tasks').update(zmiany).eq('id', otwarteId));
+    if (!error) alert(ZAD_BRAK_SQL.replace('Zadanie zapisano', 'Zmiany zapisano'));
+  }
   if (error) { alert('Błąd: ' + error.message); return; }
   await zalPrzypisz(opis, 'zadanie', otwarteId);
   await zalUsunZbedne(stary, opis);   // pliki usunięte z opisu znikają też z Storage

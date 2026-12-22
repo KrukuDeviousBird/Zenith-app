@@ -21,6 +21,9 @@
   <link rel="stylesheet" href="./css/glowna.css">
   <link rel="stylesheet" href="./css/kalendarz.css">
   <link rel="stylesheet" href="./css/zalaczniki.css">
+  <link rel="stylesheet" href="./css/kategorie.css">
+  <link rel="stylesheet" href="./css/wyglad.css">
+  <link rel="stylesheet" href="./css/gwiazdki.css">
 </head>
 
 <body>
@@ -33,7 +36,7 @@
       <p id="navbuttons">
         <button id="menuBtn" class="btn" aria-controls="menuPanel" aria-expanded="false">&#9776;</button>
       </p>
-    </div>
+    </div>u
 
     <!-- ===================== MENU BOCZNE ===================== -->
     <!-- obsługa w js/menu.js, wysuwanie z lewej w menu.css; wybór sekcji używa istniejącej funkcji pokaz() -->
@@ -89,6 +92,7 @@
             <li><button class="btn menu-podpozycja" data-pod="uzProfil">Mój profil</button></li>
             <li><button class="btn menu-podpozycja" data-pod="uzLista">Wszyscy użytkownicy</button></li>
             <li><button class="btn menu-podpozycja" data-pod="uzUdostepnione">Udostępnione</button></li>
+            <li><button class="btn menu-podpozycja" data-pod="uzWyglad">Wygląd</button></li>
           </ul>
         </li>
         <li><button class="btn menu-pozycja" data-sekcja="hasla">Hasła</button></li>
@@ -155,6 +159,11 @@
         <section class="glBlok" data-blok="zadania" data-nazwa="Zadania na dziś">
           <h3 class="glBlokTytul">Zadania na dziś</h3>
           <div id="glZadania"></div>
+        </section>
+
+        <section class="glBlok" data-blok="ulubione" data-nazwa="Z gwiazdką">
+          <h3 class="glBlokTytul">★ Z gwiazdką</h3>
+          <div id="glUlubione"></div>
         </section>
 
         <section class="glBlok" data-blok="kalendarz" data-nazwa="Kalendarz">
@@ -239,6 +248,16 @@
       <div id="kalTresc" data-widok="miesiac"></div>
     </div>
 
+    <!-- przymierzanie cudzego motywu (Użytkownicy → profil osoby → Przymierz); nie jest sekcją -->
+    <div id="wygPrzymiarka" role="status" aria-live="polite" hidden>
+      <span id="wygPrzymiarkaTekst"></span>
+      <span class="wygPrzymiarkaPrzyciski">
+        <button id="wygPrzymiarkaUstaw" class="btn" type="button">Ustaw jako mój wygląd</button>
+        <button id="wygPrzymiarkaKopiuj" class="btn" type="button">Skopiuj do moich</button>
+        <button id="wygPrzymiarkaWroc" class="btn" type="button">Wróć do mojego</button>
+      </span>
+    </div>
+
     <!-- przypomnienia z kalendarza (widoczne w każdej sekcji, nie jest sekcją) -->
     <div id="kalPowiadomienie" role="status" aria-live="polite" hidden></div>
 
@@ -263,6 +282,26 @@
             <button id="kalOsobaDodaj" class="btn" type="button">Dodaj osobę</button>
           </div>
         </div>
+        <!-- zadania przypięte do wydarzenia (sql/kalendarz_zadania.sql) -->
+        <div id="kalZadaniaWyd">
+          <h4 class="kalZadTytul">Zadania <span id="kalZadLicznik"></span></h4>
+          <progress id="kalZadPasek" max="1" value="0" hidden></progress>
+          <ul id="kalZadLista"></ul>
+          <div id="kalZadAkcje" hidden>
+            <button id="kalZadPrzypnijBtn" class="btn" type="button" aria-expanded="false" aria-controls="kalZadPrzypnij">+ Przypnij zadanie</button>
+            <button id="kalZadNoweBtn" class="btn" type="button" aria-expanded="false" aria-controls="kalZadNowe">+ Nowe zadanie</button>
+          </div>
+          <div id="kalZadPrzypnij" hidden>
+            <input id="kalZadSzukaj" type="search" placeholder="Szukaj w moich zadaniach…" autocomplete="off" aria-label="Szukaj zadania do przypięcia" aria-controls="kalZadWyniki">
+            <ul id="kalZadWyniki" role="listbox" aria-label="Zadania do przypięcia"></ul>
+          </div>
+          <div id="kalZadNowe" hidden>
+            <input id="kalZadNowyTytul" type="text" placeholder="Tytuł zadania" maxlength="200" autocomplete="off" aria-label="Tytuł nowego zadania">
+            <label class="kalZadTerminL">Termin <input id="kalZadNowyTermin" type="date"></label>
+            <button id="kalZadNoweDodaj" class="btn" type="button">Dodaj i przypnij</button>
+          </div>
+          <label id="kalZadOsobyL" hidden><input id="kalZadOsoby" type="checkbox"> Dodaj też osoby z wydarzenia do zadania</label>
+        </div>
         <p id="kalOknoInfo" aria-live="polite"></p>
         <div id="kalOknoPrzyciski"></div>
       </div>
@@ -279,8 +318,7 @@
         </div>
         <label class="kalPole">Miejsce <input id="kalEdMiejsce" type="text" maxlength="200" placeholder="np. siłownia, ul. Długa 5"></label>
         <div class="kalWiersz">
-          <label class="kalPole">Kategoria <input id="kalEdKategoria" type="text" maxlength="30" list="kalKategorieLista" placeholder="np. sport"></label>
-          <datalist id="kalKategorieLista"></datalist>
+          <label class="kalPole">Kategoria <input id="kalEdKategoria" type="text" maxlength="30" placeholder="np. sport"></label>
         </div>
         <div class="kalPole kalPoleKolor">Kolor
           <div id="kalEdKolory" role="radiogroup" aria-label="Kolor wydarzenia"></div>
@@ -383,6 +421,7 @@
         <p class="hasOknoPrzyciski">
           <button id="hasOknoKopiujLogin" class="btn" type="button">Kopiuj login</button>
           <button id="hasOknoKopiujHaslo" class="btn" type="button">Kopiuj hasło</button>
+          <button id="hasOknoGwiazdka" class="btn gwPrzycisk" type="button" aria-pressed="false">Oznacz gwiazdką</button>
           <button id="hasOknoEdytuj" class="btn" type="button">✎ Edytuj</button>
           <button id="hasOknoUsun" class="btn-usun" type="button">Usuń</button>
         </p>
@@ -390,7 +429,6 @@
       <div id="hasOknoEdycja" hidden>
         <label class="hasPole">Serwis <input id="hasEdSerwis" type="text" autocomplete="off"></label>
         <label class="hasPole">Kategorie (oddziel przecinkami) <input id="hasEdKat" type="text" autocomplete="off"></label>
-        <div id="hasEdKatPodpowiedzi" class="hasPodpowiedzi" hidden></div>
         <label class="hasPole">Login <input id="hasEdLogin" type="text" autocomplete="off"></label>
         <label class="hasPole">Hasło
           <b class="hasHasloWiersz"><input id="hasEdHaslo" type="password" autocomplete="new-password">
@@ -423,6 +461,7 @@
               <button class="btn zadMenuOpcja" type="button" role="menuitemradio" data-wartosc="kanban"><span class="zadMenuZnak" aria-hidden="true">▥</span> Kanban<span class="zadMenuWybrany" aria-hidden="true"></span></button>
               <button class="btn zadMenuOpcja" type="button" role="menuitemradio" data-wartosc="tabela"><span class="zadMenuZnak" aria-hidden="true">▦</span> Tabela<span class="zadMenuWybrany" aria-hidden="true"></span></button>
               <button class="btn zadMenuOpcja" type="button" role="menuitemradio" data-wartosc="terminy"><span class="zadMenuZnak" aria-hidden="true">◷</span> Grupy po terminie<span class="zadMenuWybrany" aria-hidden="true"></span></button>
+              <button class="btn zadMenuOpcja" type="button" role="menuitemradio" data-wartosc="kategorie"><span class="zadMenuZnak" aria-hidden="true">#</span> Kategorie<span class="zadMenuWybrany" aria-hidden="true"></span></button>
             </div>
           </div>
           <div id="zadUklad" class="zadMenuBox">
@@ -441,11 +480,16 @@
             <input id="zadanieTytul" type="text" placeholder="Tytuł zadania">
             Termin: <input id="zadanieTermin" type="date">
           </p>
+          <p class="zadKatPole">
+            <input id="zadanieKat" type="text" placeholder="Kategorie (np. praca, dom)" aria-label="Kategorie zadania, oddzielone przecinkami" autocomplete="off">
+          </p>
           <p><textarea id="zadanieOpis" rows="3" cols="40" placeholder="Opis (opcjonalnie)" data-zalaczniki></textarea></p>
           <p>
             <button class="btn" onclick="dodajZadanie()">Dodaj zadanie</button>
           </p>
         </div>
+        <!-- filtr kategorii: przyciski nad listą (ukryty, gdy żadne zadanie nie ma kategorii) -->
+        <div id="zadKategorie" role="group" aria-label="Filtr kategorii zadań" hidden></div>
         <ul id="listaZadan"></ul>
         <div id="zadWidoki" hidden></div>
         <dialog id="zadOkno" aria-labelledby="zadOknoTytul">
@@ -461,6 +505,7 @@
           <button id="zamknijZadanie" class="btn" onclick="zamknijZadanie()">&larr; Wróć do listy</button>
           <button id="odswiezSzczegoly" class="btn" onclick="odswiezSzczegoly()">Odśwież</button>
           <button id="szEksportBtn" class="btn" type="button" aria-haspopup="dialog">⬇ Eksportuj to zadanie</button>
+          <button id="szGwiazdkaBtn" class="btn gwPrzycisk" type="button" aria-pressed="false">Oznacz gwiazdką</button>
         </p>
 
         <!-- zadanie: podgląd, a po kliknięciu „Edytuj” (tylko właściciel) formularz w tym samym polu -->
@@ -468,6 +513,8 @@
           <div id="szWidok">
             <h2 id="szTytul"></h2>
             <p id="szInfo"></p>
+            <p id="szKategorie" hidden></p>
+            <p id="szWydarzenia" hidden></p>
             <div id="szOpis"></div>
           </div>
           <div id="szEdycja" hidden>
@@ -476,6 +523,9 @@
             <p id="edTerminP">
               Termin: <input id="edTermin" type="date">
               <label><input id="edGotowe" type="checkbox"> Zrobione</label>
+            </p>
+            <p class="zadKatPole">
+              <input id="edKat" type="text" placeholder="Kategorie (np. praca, dom)" aria-label="Kategorie zadania, oddzielone przecinkami" autocomplete="off">
             </p>
             <p class="szEdycjaPrzyciski">
               <button id="delete" class="btn-usun" type="button" onclick="usunZadanie()">Usuń zadanie</button>
@@ -577,6 +627,7 @@
       <p><input id="notatkaTytul" type="text" placeholder="Tytuł"></p>
       <p><textarea id="notatkaTresc" rows="4" cols="40" placeholder="Treść" data-zalaczniki></textarea></p>
       <button id="zapiszNotatke" class="btn" onclick="dodajNotatke()">Zapisz notatkę</button>
+      <div id="notFiltr" role="group" aria-label="Filtr notatek" hidden></div>
       <ul id="listaNotatek"></ul>
     </div>
 
@@ -935,7 +986,6 @@
           <button id="linkUsunNowaIkone" class="btn-usun" onclick="usunNowaIkoneLinku()" hidden>Usuń ikonkę</button>
         </p>
         <p><input id="linkKat" type="text" placeholder="Kategorie (opcjonalnie), np. szkoła, matma" autocomplete="off"></p>
-        <p id="linkKatPodpowiedzi" class="linkPodpowiedzi" hidden></p>
         <p><textarea id="linkOpis" placeholder="Opis (opcjonalnie)"></textarea></p>
         <p><button class="btn" onclick="dodajLink()">Dodaj link</button></p>
         <p id="linkDodanoInfo" aria-live="polite"></p>
@@ -983,6 +1033,7 @@
           <p id="linkOknoKategorie" hidden></p>
           <div id="linkOknoOpis" hidden></div>
           <p class="linkOknoPrzyciski">
+            <button id="linkGwiazdka" class="btn gwPrzycisk" type="button" aria-pressed="false">Oznacz gwiazdką</button>
             <button id="linkKopiuj" class="btn" onclick="kopiujLink()">Kopiuj link</button>
             <button id="linkEdytuj" class="btn" onclick="edytujLink()">Edytuj</button>
             <button id="linkUsun" class="btn-usun" onclick="usunLink()">Usuń</button>
@@ -994,7 +1045,6 @@
           <p><input id="linkEdUrl" type="text" inputmode="url" placeholder="Adres" autocomplete="off"></p>
           <p><input id="linkEdNazwa" type="text" placeholder="Nazwa (opcjonalnie)" maxlength="60"></p>
           <p><input id="linkEdKat" type="text" placeholder="Kategorie, np. szkoła, matma" autocomplete="off"></p>
-          <p id="linkEdKatPodpowiedzi" class="linkPodpowiedzi" hidden></p>
           <p class="linkIkonaWybor">
             <label for="linkEdIkonaPlik">Ikonka:</label>
             <input id="linkEdIkonaPlik" type="file" accept="image/*">
@@ -1049,6 +1099,10 @@
         <p><button class="btn" onclick="pokazUz('uzLista')">← Wszyscy użytkownicy</button></p>
         <div id="uzOsobaProfil"></div>
         <div id="uzOsobaAkcje">
+          <div id="uzMotywyOsoby" class="uzPanel" hidden>
+            <h3>Motywy wyglądu</h3>
+            <div id="uzMotywyLista" class="wygMotywy"></div>
+          </div>
           <div id="uzZapros" class="uzPanel">
             <h3>Zaproś do zadania</h3>
             <p>
@@ -1102,6 +1156,106 @@
         <ul id="uzJa" class="uzUdLista"></ul>
       </div>
 
+      <!-- ---------- WYGLĄD (motywy kolorów, wyglad.js) ---------- -->
+      <div id="uzWyglad" hidden>
+        <div id="wygLista">
+          <h3>Wygląd</h3>
+          <p id="wygAktywnyInfo"></p>
+          <p class="wygPasek">
+            <button id="wygNowyBtn" class="btn" type="button">+ Nowy motyw</button>
+            <button id="wygImportBtn" class="btn" type="button">Importuj</button>
+          </p>
+          <div id="wygImport" hidden>
+            <label for="wygImportTekst">Wklej motyw skopiowany przyciskiem „Eksport”:</label>
+            <textarea id="wygImportTekst" rows="4" spellcheck="false"></textarea>
+            <p id="wygImportBlad" hidden></p>
+            <p class="wygPasek">
+              <button id="wygImportOk" class="btn" type="button">Importuj</button>
+              <button id="wygImportAnuluj" class="btn" type="button">Anuluj</button>
+            </p>
+          </div>
+          <p id="wygBlad" hidden></p>
+          <h4>Moje motywy</h4>
+          <div id="wygMoje" class="wygMotywy"></div>
+          <h4>Gotowe motywy</h4>
+          <div id="wygGotowe" class="wygMotywy"></div>
+        </div>
+
+        <div id="wygEdytor" hidden>
+          <h3 id="wygEdTytul">Nowy motyw</h3>
+          <p class="wygEdGora">
+            <label for="wygEdNazwa">Nazwa:</label>
+            <input id="wygEdNazwa" type="text" maxlength="40" autocomplete="off">
+            <label class="wygEdWidocznyL"><input id="wygEdWidoczny" type="checkbox" checked> Widoczny w moim profilu (inni mogą go przymierzyć)</label>
+          </p>
+          <p class="wygPomoc">Zmiany widać od razu w całej aplikacji. Możesz przejść do innej sekcji, żeby zobaczyć motyw, i wrócić tutaj. Bez zapisu motyw znika po odświeżeniu strony.</p>
+          <fieldset id="wygEdGrafika" class="wygGrupa">
+            <legend>Grafika tła</legend>
+            <div class="wygGrafGora">
+              <div id="wygGrafPodglad" hidden></div>
+              <div class="wygGrafZrodlo">
+                <p id="wygGrafBrak" class="wygPomoc">Bez grafiki: tło ma kolor „Tło strony”.</p>
+                <p id="wygGrafInfo" class="wygPomoc"></p>
+                <p class="wygPasek">
+                  <button id="wygGrafPlikBtn" class="btn" type="button">Wybierz plik…</button>
+                  <input id="wygGrafPlik" type="file" accept="image/*" hidden>
+                  <button id="wygGrafUsun" class="btn-usun" type="button" hidden>Usuń grafikę</button>
+                </p>
+                <p class="wygPasek">
+                  <input id="wygGrafLink" type="url" placeholder="albo wklej link do obrazka (https://…)" aria-label="Link do obrazka" autocomplete="off">
+                  <button id="wygGrafLinkBtn" class="btn" type="button">Użyj linku</button>
+                </p>
+              </div>
+            </div>
+            <p id="wygGrafBlad" hidden></p>
+            <div id="wygGrafOpcje" hidden>
+              <label>Dopasowanie
+                <select id="wygGrafDopasowanie">
+                  <option value="wypelnij">Wypełnij (przycięta)</option>
+                  <option value="dopasuj">Dopasuj (cała widoczna)</option>
+                  <option value="rozciagnij">Rozciągnij</option>
+                  <option value="kafelki">Kafelki (powtarzana)</option>
+                </select>
+              </label>
+              <label>Położenie
+                <select id="wygGrafPolozenie">
+                  <option value="srodek">Środek</option>
+                  <option value="gora">Góra</option>
+                  <option value="dol">Dół</option>
+                </select>
+              </label>
+              <label>Przyciemnienie (kolorem tła) <output id="wygGrafNakladkaWart"></output>
+                <input id="wygGrafNakladka" type="range" min="0" max="90" step="5">
+              </label>
+              <label>Rozmycie <output id="wygGrafRozmycieWart"></output>
+                <input id="wygGrafRozmycie" type="range" min="0" max="20" step="1">
+              </label>
+              <label class="wygGrafCheck"><input id="wygGrafNieruchoma" type="checkbox"> Nieruchoma przy przewijaniu</label>
+              <label>Kafelki i pola nad grafiką
+                <select id="wygGrafKafelki">
+                  <option value="pelne">Pełne</option>
+                  <option value="przezroczyste">Przezroczyste</option>
+                  <option value="szklane">Szklane (rozmyte)</option>
+                </select>
+              </label>
+              <label id="wygGrafKrycieL">Krycie kafelków <output id="wygGrafKrycieWart"></output>
+                <input id="wygGrafKrycie" type="range" min="30" max="100" step="5">
+              </label>
+            </div>
+          </fieldset>
+          <div id="wygEdKolory"></div>
+          <p id="wygEdBlad" hidden></p>
+          <p class="wygEdPrzyciski">
+            <button id="wygEdDomyslne" class="btn" type="button">Wszystkie domyślne</button>
+            <span class="wygEdPrawe">
+              <button id="wygEdAnuluj" class="btn" type="button">Anuluj</button>
+              <button id="wygEdZapisz" class="btn" type="button">Zapisz</button>
+              <button id="wygEdZapiszUstaw" class="btn" type="button">Zapisz i ustaw</button>
+            </span>
+          </p>
+        </div>
+      </div>
+
       <!-- okienko z udostępnioną rzeczą: podgląd albo edycja -->
       <dialog id="uzOkno" aria-labelledby="uzOknoTytul">
         <div>
@@ -1135,7 +1289,6 @@
           <input id="hasKat" type="text" placeholder="Kategorie, np. bank, praca" autocomplete="off" aria-label="Kategorie (oddzielone przecinkami)">
           <button onclick="dodajHaslo()">Zapisz</button>
         </p>
-        <div id="hasKatPodpowiedzi" class="hasPodpowiedzi" hidden></div>
         <p id="hasBlad" role="alert" hidden></p>
 
         <!-- kategorie (tabelka z ramek jak w Linkach) z lewej, wyszukiwarka, Widok ▾ i lista z prawej -->
@@ -1278,6 +1431,9 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
   <script src="js/baza.js"></script>
   <script src="js/ustawienia.js"></script> <!-- przed modułami: zapis widoków i układów na koncie -->
+  <script src="js/wyglad.js"></script> <!-- zaraz po ustawieniach: kolory motywu (zmienne CSS) -->
+  <script src="js/kategorie.js"></script> <!-- przed modułami: lista podpowiedzi pod polami kategorii -->
+  <script src="js/gwiazdki.js"></script> <!-- przed modułami: gwiazdki przy zadaniach, linkach, hasłach i notatkach -->
   <script src="js/zalaczniki.js"></script> <!-- przed modułami: edytor z plikami w zadaniach i notatkach -->
   <script src="js/zadania.js"></script>
   <script src="js/notatki.js"></script>

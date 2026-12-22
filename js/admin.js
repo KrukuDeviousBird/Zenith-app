@@ -206,7 +206,8 @@ function adUstawTryb(tryb, zacheta) {
   const pin = AD_TRYBY_PIN.includes(tryb);
   el('adPin').hidden = !pin;
   if (pin && !el('adTerminal').classList.contains('adZablokowana')) el('adPin').setAttribute('inputmode',
-    AD_TRYBY_TEKST.includes(tryb) || (tryb === 'potw' && adPotwRodzaj === 'bypass' && adMaBypass) ? 'text' : 'numeric');
+    AD_TRYBY_TEKST.includes(tryb) || (tryb === 'potw' && adPotwRodzaj === 'bypass' && adMaBypass)
+      || (tryb === 'pin' && adMaBypass) ? 'text' : 'numeric');   // przy odblokowaniu działa też kod awaryjny
   el('adWejscie').hidden = tryb !== 'sql';
   // w czasie blokady bez zachęty: nic nie zdradza, że pole przyjmuje kod awaryjny
   const zablokowana = el('adTerminal').classList.contains('adZablokowana');
@@ -363,7 +364,7 @@ function adZdejmijBlokade() {
   clearTimeout(adKoniecBlokady);
   el('adTerminal').classList.remove('adZablokowana', 'adMrug', 'adGlitchMocny');
   el('adLinia').classList.remove('adOstatnie');
-  el('adPin').setAttribute('inputmode', 'numeric');
+  el('adPin').setAttribute('inputmode', adTryb === 'pin' && adMaBypass ? 'text' : 'numeric');
 }
 
 function adWyjdz() {
@@ -390,7 +391,7 @@ async function adObsluzPin() {
     if (!data.ok) {
       const bylaBlokada = el('adTerminal').classList.contains('adZablokowana');
       if (data.zdjeto) {
-        // kod awaryjny zdjął blokadę: konsola wraca do zwykłego wyglądu
+        // stara wersja admin.sql: kod awaryjny tylko zdjął blokadę (nowa od razu odblokowuje, ok: true)
         adZdejmijBlokade();
         adDopisz('Podaj PIN.', 'adInfo');
       } else if (data.blokada_do) {
@@ -410,7 +411,7 @@ async function adObsluzPin() {
       return;
     }
     adToken = data.token;
-    adDopisz('Odblokowano (PIN ' + data.nr + '). Sesja wygasa po 15 min bez zapytań. Tryb tylko do odczytu jest włączony.', 'adOk');
+    adDopisz('Odblokowano (' + (data.bypass || data.nr === 0 ? 'kod awaryjny' : 'PIN ' + data.nr) + '). Sesja wygasa po 15 min bez zapytań. Tryb tylko do odczytu jest włączony.', 'adOk');
     await adPoOdblokowaniu();
     return;
   }
@@ -469,7 +470,7 @@ async function adObsluzPin() {
     if (pin !== adNowePiny.p2) { blad('PIN-y się różnią. Wpisz PIN 2 jeszcze raz.', 'nowy2', 'Nowy PIN 2:'); return; }
     if (!adToken) {
       // pierwsze ustawienie: od razu kod awaryjny (bypass) na wypadek blokady
-      adDopisz('Teraz kod awaryjny (bypass), min. 6 znaków. Wpisany w zablokowanej konsoli zdejmuje blokadę 15 min.', 'adInfo');
+      adDopisz('Teraz kod awaryjny (bypass), min. 6 znaków. Działa zamiast PIN-u, a wpisany w zablokowanej konsoli zdejmuje blokadę 15 min.', 'adInfo');
       adUstawTryb('nowy3', 'Kod awaryjny:');
       return;
     }
@@ -942,7 +943,7 @@ async function adPolSesje(zakoncz) {
   if (!w) return;
   const sesje = (w.wiersze || []).map((r) => ({
     kto: r.kto + (adTak(r.ty) ? ' (Ty)' : ''),
-    pin: r.pin === null || r.pin === undefined ? '' : 'PIN ' + r.pin,
+    pin: r.pin === null || r.pin === undefined ? '' : (Number(r.pin) === 0 ? 'kod awaryjny' : 'PIN ' + r.pin),
     ostatnio: adCzasLokalny(new Date(new Date(r.wygasa).getTime() - AD_SESJA_MS).toISOString()),
     wygasa: adCzasLokalny(r.wygasa),
   }));

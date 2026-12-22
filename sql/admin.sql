@@ -85,7 +85,8 @@ begin
                       else 5 - coalesce(v_p.bledne, 0) end);
 end $$;
 
--- ===== 3. odblokowanie PIN-em (zwraca token sesji); w czasie blokady przyjmuje kod awaryjny =====
+-- ===== 3. odblokowanie PIN-em albo kodem awaryjnym (zwraca token sesji) =====
+-- Kod awaryjny odblokowuje konsolę zawsze, także w czasie blokady (wtedy zdejmuje ją przy okazji).
 -- Nie rzuca wyjątków po zliczeniu próby (wyjątek cofnąłby licznik), tylko zwraca JSON.
 create or replace function public.admin_odblokuj(p_pin text)
 returns json language plpgsql security definer set search_path = public as $$
@@ -100,11 +101,16 @@ begin
 
   select * into v_p from admin_proby where user_id = auth.uid();
   if v_p.blokada_do > now() then
-    -- blokada: działa tylko kod awaryjny, maks. 3 próby na jedną blokadę
+    -- blokada: działa tylko kod awaryjny, maks. 3 próby na jedną blokadę;
+    -- dobry kod zdejmuje blokadę i od razu odblokowuje konsolę
     if v_p.bypass_proby < 3 and exists (
         select 1 from admin_bypass where hash = extensions.crypt(coalesce(p_pin, ''), hash)) then
-      update admin_proby set bledne = 0, blokada_do = null, bypass_proby = 0 where user_id = auth.uid();
-      return json_build_object('ok', false, 'zdjeto', true, 'pozostalo', 5);
+      delete from admin_proby where user_id = auth.uid();
+      delete from admin_sesje where user_id = auth.uid() or wygasa < now();
+      insert into admin_sesje (user_id, nr_pinu, wygasa)
+        values (auth.uid(), 0, now() + interval '15 minutes')
+        returning token into v_token;
+      return json_build_object('ok', true, 'token', v_token, 'nr', 0, 'bypass', true, 'zdjeto', true);
     end if;
     update admin_proby set bypass_proby = bypass_proby + 1 where user_id = auth.uid();
     return json_build_object('ok', false, 'blokada_do', v_p.blokada_do, 'pozostalo', 0);
@@ -117,6 +123,12 @@ begin
   select nr into v_nr from admin_piny
     where hash = extensions.crypt(coalesce(p_pin, ''), hash)
     order by nr limit 1;
+
+  -- kod awaryjny działa też zamiast PIN-u (sesja z nr_pinu = 0); zły kod liczy się jak zły PIN
+  if v_nr is null and exists (
+      select 1 from admin_bypass where hash = extensions.crypt(coalesce(p_pin, ''), hash)) then
+    v_nr := 0;
+  end if;
 
   if v_nr is null then
     insert into admin_proby (user_id, bledne) values (auth.uid(), 1)
@@ -135,7 +147,7 @@ begin
   insert into admin_sesje (user_id, nr_pinu, wygasa)
     values (auth.uid(), v_nr, now() + interval '15 minutes')
     returning token into v_token;
-  return json_build_object('ok', true, 'token', v_token, 'nr', v_nr);
+  return json_build_object('ok', true, 'token', v_token, 'nr', v_nr, 'bypass', v_nr = 0);
 end $$;
 
 -- ===== 4. zablokowanie (wyjście z sekcji, przycisk Zablokuj) =====

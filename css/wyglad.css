@@ -1,0 +1,176 @@
+/* ===== WYGLĄD: motywy kolorów (wyglad.js) ===== */
+/* Kolory pisz zwykłymi kodami z palety aplikacji (#080A0F, #A7A7E1, #423B49...):
+   wyglad.js zamienia je przy starcie na zmienne motywu. */
+
+/* --- mechanika --- */
+#uzWyglad [hidden], #wygPrzymiarka[hidden], #uzMotywyOsoby[hidden] { display: none; }
+
+.wygMotywy {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+}
+
+.wygMotyw { display: flex; flex-direction: column; gap: 8px; }
+.wygMotywGora { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wygMotywAkcje { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+
+/* miniatura: kolory ustawia JS (inline), więc nie podlegają zamianie */
+.wygMini {
+    position: relative;
+    height: 84px;
+    border: 1px solid;
+    border-radius: 6px;
+    overflow: hidden;
+}
+.wygMini span { background-color: transparent; }
+.wygMini .wygMiniPasek, .wygMini .wygMiniKafel, .wygMini .wygMiniPrzycisk { position: absolute; }
+.wygMini .wygMiniPasek { left: 0; right: 0; top: 0; height: 12px; border-bottom: 3px solid; }
+.wygMini .wygMiniKafel {
+    left: 10px; top: 24px; width: 58%; height: 48px;
+    border: 1px solid; border-radius: 4px;
+    display: flex; flex-direction: column; justify-content: center; padding: 0 8px;
+    font-size: 11px; line-height: 1.2;
+}
+.wygMini .wygMiniTytul { font-weight: bold; font-size: 13px; }
+.wygMini .wygMiniPrzycisk {
+    right: 10px; bottom: 12px;
+    padding: 3px 10px; border-radius: 4px; font-size: 11px; font-weight: bold;
+}
+
+.wygKolor {
+    display: grid;
+    grid-template-columns: 44px 84px 1fr auto;
+    align-items: center;
+    gap: 10px;
+}
+.wygKolorTeksty { display: flex; flex-direction: column; min-width: 0; }
+.wygKolorPole { width: 44px; height: 32px; padding: 0; cursor: pointer; }
+.wygEdPrzyciski { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.wygEdPrawe { display: flex; flex-wrap: wrap; gap: 8px; }
+
+#wygPrzymiarka {
+    position: fixed;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    z-index: 1500;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    max-width: calc(100vw - 24px);
+    box-sizing: border-box;
+}
+.wygPrzymiarkaPrzyciski { display: flex; flex-wrap: wrap; gap: 6px; }
+
+@media (max-width: 560px) {
+    .wygKolor { grid-template-columns: 44px 1fr auto; }
+    .wygKolor .wygKolorHex { grid-column: 2; grid-row: 2; }
+    .wygKolor .wygKolorTeksty { grid-column: 2; grid-row: 1; }
+}
+
+/* --- wygląd (w kolorach aplikacji) --- */
+#wygAktywnyInfo { color: #A7A7E1; }
+.wygPasek { display: flex; flex-wrap: wrap; gap: 8px; }
+#uzWyglad h4 { color: #A7A7E1; margin: 18px 0 8px; }
+
+.wygMotyw {
+    border: 1px solid #423B49;
+    border-radius: 8px;
+    padding: 10px;
+}
+.wygMotyw.uzywany { border-color: #A7A7E1; }
+.wygMotywNazwa { color: #E5E7EB; font-weight: bold; }
+.wygUzywany { color: #A7A7E1; font-size: 0.85em; }
+.wygUkryty { color: #9CA3AF; font-size: 0.85em; }
+.wygPusto { color: #9CA3AF; }
+
+#wygImport textarea { width: 100%; box-sizing: border-box; font-family: Consolas, monospace; }
+#wygBlad, #wygImportBlad, #wygEdBlad { color: #F87171; }
+
+.wygEdGora { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wygEdWidocznyL { color: #9CA3AF; }
+.wygPomoc { color: #9CA3AF; font-size: 0.9em; }
+
+.wygGrupa {
+    border: 1px solid #423B49;
+    border-radius: 8px;
+    margin: 0 0 12px;
+    padding: 8px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.wygGrupa legend { color: #A7A7E1; padding: 0 6px; }
+.wygKolorNazwa { color: #E5E7EB; }
+.wygKolorOpis { color: #9CA3AF; font-size: 0.85em; }
+.wygKolorHex {
+    font-family: Consolas, monospace;
+    text-transform: uppercase;
+    width: 84px;
+    box-sizing: border-box;
+}
+.wygKolorHex.zly { outline: 2px solid #F87171; }
+.wygKolorPole { border: 1px solid #A7A7E1; border-radius: 4px; background-color: #423B49; }
+.wygKolorReset:disabled { opacity: 0.35; cursor: default; }
+
+#wygPrzymiarka {
+    background-color: #423B49;
+    color: #E5E7EB;
+    border: 1px solid #A7A7E1;
+    border-radius: 8px;
+    padding: 10px 14px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+}
+#wygPrzymiarka span { background-color: transparent; }
+
+/* ===== GRAFIKA TŁA (wyglad.js) ===== */
+/* --- mechanika --- */
+/* warstwy pod całą stroną: obrazek i nakładka w kolorze tła (przyciemnienie) */
+#wygGrafika, #wygNakladka {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+}
+#wygGrafika[hidden], #wygNakladka[hidden] { display: none; }
+#wygGrafika { background-color: var(--wyg-tlo); }
+#wygNakladka { background-color: var(--wyg-tlo); }
+/* „nieruchoma” wyłączona: grafika przewija się razem ze stroną */
+html.wygGrafikaPrzewijana { position: relative; min-height: 100%; }
+html.wygGrafikaPrzewijana #wygGrafika, html.wygGrafikaPrzewijana #wygNakladka { position: absolute; }
+/* okienka, menu i listy zostają pełne, żeby dało się je czytać */
+html.wygZGrafika :is(dialog, [role="menu"], [role="listbox"], #menuPanel) { background-color: var(--wyg-tlo); }
+
+#wygEdGrafika [hidden] { display: none; }
+.wygGrafGora { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.wygGrafZrodlo { flex: 1 1 260px; min-width: 0; }
+.wygGrafZrodlo p { margin: 4px 0; }
+#wygGrafLink { flex: 1 1 200px; min-width: 0; }
+#wygGrafPodglad {
+    width: 160px;
+    height: 100px;
+    background-size: cover;
+    background-position: center;
+    border-radius: 6px;
+    flex: 0 0 auto;
+}
+#wygGrafOpcje {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 10px 16px;
+    align-items: end;
+}
+#wygGrafOpcje label { display: flex; flex-direction: column; gap: 4px; }
+#wygGrafOpcje .wygGrafCheck { flex-direction: row; align-items: center; }
+#wygGrafInfo { overflow-wrap: anywhere; }
+
+/* --- wygląd (w kolorach aplikacji) --- */
+#wygGrafPodglad { border: 1px solid #A7A7E1; }
+#wygGrafOpcje label { color: #E5E7EB; }
+#wygGrafOpcje output { color: #A7A7E1; }
+#wygGrafOpcje input[type="range"] { accent-color: #A7A7E1; }
+#wygGrafBlad { color: #9CA3AF; }
+.wygZGrafikaZnak { color: #9CA3AF; font-size: 0.85em; }

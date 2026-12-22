@@ -19,11 +19,13 @@ Osobista aplikacja webowa „wszystko w jednym": **strona główna** z planem dn
 - wydarzenia z datą i godzinami (albo na cały dzień), miejscem, kategorią i kolorem (8 gotowych albo własny z koła barw), powtarzaniem (co dzień, tydzień, miesiąc, rok) i przypomnieniem na stronie,
 - **wspólne wydarzenia**: dodajesz osoby po nazwie i nadajesz im prawa (edycja, zapraszanie innych); usunąć wydarzenie może tylko właściciel, a pozostali mogą poprosić o usunięcie, które właściciel zatwierdza albo odrzuca,
 - w kalendarzu widać też terminy zadań,
+- **zadania przypięte do wydarzenia**: w okienku wydarzenia checklista zadań (odhaczanie, otwieranie, odpinanie), przypinanie istniejących zadań z wyszukiwarki albo dodanie nowego z terminem w dniu wydarzenia, opcjonalnie z dodaniem osób z wydarzenia do zadania; przy wydarzeniu licznik „☑ 1/3”, a w szczegółach zadania link do wydarzenia (SQL: `sql/kalendarz_zadania.sql`),
 - cztery widoki przyciskiem **Widok ▾**: miesiąc (domyślny), tydzień z godzinami, lista, miesiąc + lista; filtr po kategoriach.
 
 ### Zadania
 - zadania z terminem i opisem, oznaczanie jako zrobione,
-- **5 wyglądów listy** (przycisk Widok ▾): lista, karty z postępem podzadań, kanban (Do zrobienia / Zrobione), tabela z sortowaniem, grupy po terminie (po terminie, dziś, ten tydzień, później, bez terminu, zrobione),
+- **6 wyglądów listy** (przycisk Widok ▾): lista, karty z postępem podzadań, kanban (Do zrobienia / Zrobione), tabela z sortowaniem, grupy po terminie (po terminie, dziś, ten tydzień, później, bez terminu, zrobione), grupy po kategoriach (zwijane),
+- **kategorie** (tagi, kilka na zadanie, np. `praca, dom`): pole w formularzu i edycji z listą podpowiedzi istniejących kategorii, przyciski filtra nad listą z licznikami i „Bez kategorii”, klik w tag przy zadaniu filtruje listę (SQL: `sql/zadania.sql`),
 - **3 układy strony** (przycisk Układ ▾): lista i otwarte zadanie obok siebie (domyślny), formularz dodawania w okienku, formularz na górze,
 - **eksport do pliku Markdown (.md)**: przycisk ⬇ Eksport (wybrane, niezrobione albo wszystkie zadania, z opisami, podzadaniami, komentarzami i osobami do wyboru, z podglądem) i ⬇ Eksportuj to zadanie w szczegółach; plik można pobrać albo skopiować,
 - podzadania z własnymi opisami (z linkami) i paskiem postępu,
@@ -35,6 +37,11 @@ Osobista aplikacja webowa „wszystko w jednym": **strona główna** z planem dn
 ### Notatki
 - notatki z tytułem i treścią, z zachowaniem nowych linii,
 - lista od najnowszej, usuwanie notatek.
+
+### Gwiazdki
+- zadania, linki, hasła i notatki oznaczasz przyciskiem „Oznacz gwiazdką” (w szczegółach zadania, w okienku linku i hasła, przy notatce); oznaczone mają ★ po prawej,
+- w każdej z tych sekcji filtr „★ Z gwiazdką”, a na stronie głównej blok „★ Z gwiazdką” ze wszystkim, co oznaczone,
+- każdy ma własne gwiazdki (też przy wspólnych zadaniach).
 
 ### Załączniki (zadania, komentarze, notatki)
 - piszesz tekst i w dowolnym miejscu wrzucasz plik albo zdjęcie: przeciągnij je do pola, wklej (Ctrl+V) albo kliknij 📎 Dodaj plik,
@@ -69,6 +76,7 @@ Osobista aplikacja webowa „wszystko w jednym": **strona główna** z planem dn
 - **Wszyscy użytkownicy**: lista z wyszukiwarką i profil każdej osoby (statystyki widzą wszyscy zalogowani),
 - zaproszenie osoby do swojego zadania i **udostępnianie** linków, notatek, ściąg, talii fiszek i planów z prawem „tylko odczyt” albo „odczyt i edycja”; zakładka **Udostępnione** (podgląd, edycja, kopia do siebie),
 - **role**: administrator nadaje role, blokuje konta, usuwa profile i jako jedyny widzi zakładkę Resources.
+- **Wygląd**: własne motywy kolorów aplikacji w 5 grupach (tło, czcionki, obramowania i linie, kafelki i przyciski, podświetlenia), kilka własnych z przełączaniem, 6 gotowych (Domyślny, Jasny, Morski, Zielony terminal, Bursztyn, Wysoki kontrast), grafika tła z pliku albo linku (dopasowanie, położenie, przyciemnienie, rozmycie, nieruchoma przy przewijaniu, kafelki pełne, przezroczyste albo szklane), podgląd na żywo, eksport i import; motywy widać w profilach, więc można przymierzyć i skopiować czyjś motyw (SQL: `sql/motywy.sql`).
 
 ### Admin
 - tylko dla administratora: **terminal SQL** i pod nim **edytor tabel** (podgląd, edycja komórek, dodawanie i usuwanie wierszy),
@@ -97,6 +105,7 @@ Osobista aplikacja webowa „wszystko w jednym": **strona główna** z planem dn
 - „Trening" rozwija w menu cztery opcje: Plany, Treningi, Statystyki, Nowe osiągi,
 - „Nauka" rozwija sześć opcji: Talie i fiszki, Powtórka, Ściągi, Sesje nauki, Statystyki, Przedmioty i egzaminy,
 - wybrane widoki i układy sekcji (Widok ▾, Układ ▾, Dostosuj na stronie głównej) zapisują się na koncie, więc są takie same na każdym urządzeniu i nie giną po wyczyszczeniu danych przeglądarki (SQL: `sql/ustawienia.sql`).
+- pola kategorii (Zadania, Linki, Hasła, Kalendarz) pokazują pod sobą listę istniejących kategorii: pisanie ją zawęża, strzałki + Enter albo klik dopisują kategorię, nową wpisuje się normalnie.
 
 ### Resources
 - paski zużycia bazy: rozmiar bazy (względem limitu planu Free) i liczba połączeń, odświeżane co 30 s, gdy zakładka jest otwarta,
@@ -128,9 +137,13 @@ zenith-app/
 │   ├── admin.sql         # SQL dla sekcji Admin (PIN-y, sesje, dziennik, konsola)
 │   ├── changelog.sql     # SQL dla sekcji Changelog (wpisy administratora)
 │   ├── kalendarz.sql     # SQL dla sekcji Kalendarz (wydarzenia i osoby)
+│   ├── kalendarz_zadania.sql # zadania przypięte do wydarzeń w kalendarzu
 │   ├── zalaczniki.sql    # SQL dla załączników (tabela + prywatny kubełek Storage)
 │   ├── hasla.sql         # kolumna kategorii w sejfie (passwords.kategorie)
-│   └── ustawienia.sql    # widoki i układy sekcji zapisane na koncie
+│   ├── zadania.sql       # kolumna kategorii zadań (tasks.kategorie)
+│   ├── ustawienia.sql    # widoki i układy sekcji zapisane na koncie
+│   ├── motywy.sql        # własne motywy kolorów (Wygląd)
+│   └── gwiazdki.sql      # gwiazdki przy zadaniach, linkach, hasłach i notatkach
 ├── index.html            # strona logowania
 ├── app.html              # aplikacja (dostępna po zalogowaniu)
 ├── css/
@@ -148,6 +161,9 @@ zenith-app/
 │   ├── glowna.css        # strona główna
 │   ├── kalendarz.css     # kalendarz
 │   ├── zalaczniki.css    # edytor z plikami i zdjęciami, podgląd zdjęcia
+│   ├── kategorie.css     # lista podpowiedzi kategorii
+│   ├── wyglad.css        # edytor motywów kolorów
+│   ├── gwiazdki.css      # ★ przy oznaczonych i filtr „Z gwiazdką”
 │   ├── hasla.css         # sekcja Hasła
 │   └── zasoby.css        # paski w zakładce Resources
 ├── img/
@@ -156,6 +172,9 @@ zenith-app/
 └── js/
     ├── baza.js           # połączenie z Supabase (URL i klucz publiczny), funkcje wspólne
     ├── ustawienia.js     # zapis widoków i układów sekcji na koncie (tabela ustawienia)
+    ├── wyglad.js         # motywy kolorów: zamiana kolorów CSS na zmienne, edytor, przymierzanie
+    ├── kategorie.js      # lista podpowiedzi istniejących kategorii pod polami kategorii
+    ├── gwiazdki.js       # gwiazdki: oznaczanie, ★, filtr, blok na stronie głównej
     ├── zalaczniki.js     # pliki i zdjęcia w zadaniach, komentarzach i notatkach (Supabase Storage)
     ├── auth.js           # logowanie i rejestracja
     ├── app.js            # sprawdzenie sesji, wylogowanie, przełączanie sekcji (pokaz)
@@ -182,7 +201,7 @@ Kolejność skryptów w `app.html` ma znaczenie: najpierw biblioteki (Supabase, 
 ## Uruchomienie
 
 1. **Utwórz projekt w Supabase** (darmowy plan wystarczy).
-2. **Utwórz tabele** w SQL Editor (patrz sekcja „Baza danych"): wklej i uruchom po kolei pliki z folderu `sql/`: `schema.sql` (trening, osiągi), `nauka.sql` (Nauka), `linki.sql` (Linki) , `uzytkownicy.sql` (Użytkownicy; potem odkomentuj i uruchom jego ostatni fragment ze swoją nazwą, żeby zostać administratorem) `admin.sql` (konsola Admin; PIN-y ustawisz przy pierwszym wejściu do sekcji) `changelog.sql` (Changelog), `kalendarz.sql` (Kalendarz) `zalaczniki.sql` (pliki i zdjęcia; tworzy też prywatny kubełek Storage) `hasla.sql` (kategorie w sejfie; wymaga istniejącej tabeli `passwords`) i `ustawienia.sql` (widoki i układy sekcji na koncie). Skrypty same włączają Row Level Security; dla pozostałych tabel włącz je ręcznie.
+2. **Utwórz tabele** w SQL Editor (patrz sekcja „Baza danych"): wklej i uruchom po kolei pliki z folderu `sql/`: `schema.sql` (trening, osiągi), `nauka.sql` (Nauka), `linki.sql` (Linki) , `uzytkownicy.sql` (Użytkownicy; potem odkomentuj i uruchom jego ostatni fragment ze swoją nazwą, żeby zostać administratorem) `admin.sql` (konsola Admin; PIN-y ustawisz przy pierwszym wejściu do sekcji) `changelog.sql` (Changelog), `kalendarz.sql` (Kalendarz), `kalendarz_zadania.sql` (zadania przypięte do wydarzeń; po `kalendarz.sql`) `zalaczniki.sql` (pliki i zdjęcia; tworzy też prywatny kubełek Storage) `hasla.sql` (kategorie w sejfie; wymaga istniejącej tabeli `passwords`), `zadania.sql` (kategorie zadań; wymaga istniejącej tabeli `tasks`), `ustawienia.sql` (widoki i układy sekcji na koncie) i `motywy.sql` (własne motywy kolorów), `gwiazdki.sql` (gwiazdki). Skrypty same włączają Row Level Security; dla pozostałych tabel włącz je ręcznie.
 3. **Wyłącz potwierdzanie e-maili**: *Authentication → Sign In / Providers → Email → Confirm email* (logowanie używa nazwy użytkownika zamiast prawdziwego adresu).
 4. **Wpisz dane projektu** w `js/baza.js`: adres projektu (Project URL) i klucz publiczny (`anon` / publishable key).
 5. **Otwórz `index.html`** (strona logowania) lokalnie (najlepiej przez prosty serwer, np. rozszerzenie Live Server w VS Code albo `python -m http.server`). Szyfrowanie haseł wymaga bezpiecznego kontekstu, więc działa na `localhost` i na HTTPS, ale nie z adresu `file://` w niektórych przeglądarkach.
@@ -194,11 +213,13 @@ Aplikacja korzysta z tabel (wszystkie z włączonym RLS, każdy użytkownik widz
 
 | Tabela | Zawartość |
 | --- | --- |
-| `tasks`, `subtasks`, `task_comments`, `task_members` | zadania, podzadania, komentarze i użytkownicy przypisani do zadań (widoczne dla właściciela i członków) |
+| `tasks`, `subtasks`, `task_comments`, `task_members` | zadania, podzadania, komentarze i użytkownicy przypisani do zadań (`tasks.kategorie`: tagi zadania, kolumna z `sql/zadania.sql`) (widoczne dla właściciela i członków) |
 | `profiles` | nazwy użytkowników (do wyszukiwania i wyświetlania autorów) |
 | `notes` | notatki (`title`, `content`, `created_at`) |
 | `passwords` | wpisy sejfu (`service`, `kategorie`: jawne tagi, `secret_enc`: zaszyfrowany login i hasło; kolumna kategorii z `sql/hasla.sql`) |
 | `ustawienia` | wybrane widoki i układy sekcji (jeden wiersz na użytkownika, `sql/ustawienia.sql`) |
+| `motywy` | własne motywy kolorów (nazwa, kolory, czy widoczny w profilu; `sql/motywy.sql`); widoczne motywy czytają wszyscy zalogowani, zmienia tylko autor |
+| `gwiazdki` | gwiazdki przy zadaniach, linkach, hasłach i notatkach (rodzaj + id obiektu; `sql/gwiazdki.sql`); każdy widzi tylko swoje |
 | `plany` | plany treningowe |
 | `plan_cwiczenia` | ćwiczenia w planie (nazwa, liczba serii) |
 | `treningi` | rozpoczęte treningi (nazwa, data, powiązany plan) |

@@ -1,0 +1,59 @@
+/* ===================== LISTA PODPOWIEDZI KATEGORII (kategorie.js) ===================== */
+/* mechanika: lista przyklejona pod polem (position: fixed, położenie liczy JS) */
+.katLista {
+    position: fixed;
+    z-index: 2000;
+    margin: 0;
+    padding: 4px 0;
+    list-style: none;
+    max-width: min(360px, 90vw);
+    overflow-y: auto;
+    box-sizing: border-box;
+}
+
+.katLista[hidden] {
+    display: none;
+}
+
+.katPozycja {
+    padding: 4px 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* wygląd w kolorach aplikacji (napisany przez Claude, można go zmieniać) */
+.katLista {
+    background-color: #11131A;
+    border: 1px solid #A7A7E1;
+    border-radius: 6px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+    font-size: 0.9em;
+}
+
+.katPozycja {
+    background-color: transparent;
+    color: #E5E7EB;
+    font-weight: normal;
+}
+
+.katPozycja::before {
+    content: '#';
+    margin-right: 2px;
+    color: #A7A7E1;
+    background-color: transparent;
+}
+
+.katPozycja:hover {
+    background-color: #423B49;
+}
+
+.katPozycja.aktywna {
+    background-color: #A7A7E1;
+    color: #080A0F;
+}
+
+.katPozycja.aktywna::before {
+    color: #080A0F;
+}

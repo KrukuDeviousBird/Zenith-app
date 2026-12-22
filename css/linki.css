@@ -445,7 +445,6 @@
   cursor: pointer;
 }
 
-.linkPodpowiedzi,
 #linkOknoKategorie {
   display: flex;
   flex-wrap: wrap;
@@ -796,23 +795,11 @@
 }
 
 /* KATEGORIE W FORMULARZACH I OKIENKU */
-.linkKatPodpowiedz.btn,
 .linkKat.btn {
     height: auto;
     padding: 2px 10px;
     border-radius: 12px;
     font-size: 0.85em;
-}
-
-.linkKatPodpowiedz.btn {
-    border: 1px dashed #A7A7E1;
-    background-color: transparent;
-    color: #A7A7E1;
-}
-
-.linkKatPodpowiedz.btn:hover {
-    background-color: #A7A7E1;
-    color: black;
 }
 
 .linkKat.btn {

@@ -27,6 +27,9 @@ let kalData = null;                  // wybrany dzień (YYYY-MM-DD), ustawiany p
 let kalWydarzenia = [];              // wiersze tabeli wydarzenia (moje i te, do których mnie dodano)
 let kalOsoby = [];                   // wiersze wydarzenia_osoby
 let kalZadania = [];                 // zadania z terminem
+let kalZadaniaWszystkie = [];         // wszystkie widoczne zadania (do przypinania do wydarzeń)
+let kalPrzypiete = [];                // wiersze wydarzenia_zadania (zadania przypięte do wydarzeń)
+let kalBrakPrzypiec = false;          // brak tabeli wydarzenia_zadania (nie uruchomiono sql/kalendarz_zadania.sql)
 let kalNazwy = {};                   // user_id -> nazwa
 let kalFiltr = null;                 // null = wszystko, '' = bez kategorii, inaczej nazwa kategorii
 let kalListaDni = 60;                // zasięg widoku listy
@@ -139,10 +142,11 @@ function kalMogeZapraszac(w) {
 async function wczytajKalendarz() {
   if (!kalData) kalData = kalDzis();
   const blad = el('kalBlad');
-  const [w, o, z] = await Promise.all([
+  const [w, o, z, p] = await Promise.all([
     kalPobierzWszystko(() => db.from('wydarzenia').select('*').order('data').order('id')),
     kalPobierzWszystko(() => db.from('wydarzenia_osoby').select('wydarzenie_id, user_id, moze_edytowac, moze_zapraszac')),
     db.from('tasks').select('id, title, due_date, done, user_id'),
+    kalPobierzWszystko(() => db.from('wydarzenia_zadania').select('wydarzenie_id, task_id, dodal')),
   ]);
   kalWczytano = Date.now();
 
@@ -160,7 +164,11 @@ async function wczytajKalendarz() {
     kalWydarzenia = w.data;
     kalOsoby = o.error ? [] : o.data;
   }
-  kalZadania = (z.data || []).filter((t) => t.due_date);
+  kalZadaniaWszystkie = z.data || [];
+  kalZadania = kalZadaniaWszystkie.filter((t) => t.due_date);
+  kalBrakPrzypiec = !!p.error;
+  kalPrzypiete = p.error ? [] : p.data;
+  if (p.error && !w.error) console.warn('Kalendarz: brak przypiętych zadań (uruchom sql/kalendarz_zadania.sql):', p.error.message);
 
   const ids = kalWydarzenia.map((x) => x.user_id).concat(kalOsoby.map((x) => x.user_id),
     kalWydarzenia.map((x) => x.usun_prosba).filter(Boolean));
@@ -295,7 +303,12 @@ function kalChip(e) {
     if (e.w.usun_prosba) b.classList.add('kalDoUsuniecia');
     if (kalOsobyWydarzenia(e.w).length || !kalJestemWlascicielem(e.w)) b.classList.add('wspolne');
     b.textContent = (e.w.caly_dzien ? '' : kalGodzina(e.w.od) + ' ') + e.w.tytul;
-    b.title = e.w.tytul + ' · ' + kalOpisGodzin(e.w) + (e.w.miejsce ? ' · ' + e.w.miejsce : '');
+    b.title = e.w.tytul + ' · ' + kalOpisGodzin(e.w) + (e.w.miejsce ? ' · ' + e.w.miejsce : '')
+    const licz = kalLicznikZadan(e.w);
+    if (licz) {
+      b.append(' ', kalZnaczekZadan(licz));
+      b.title += ' · zadania: ' + licz.zrobione + '/' + licz.razem;
+    }
   }
   b.addEventListener('click', (ev) => { ev.stopPropagation(); kalOtworzElement(e); });
   return b;
@@ -327,6 +340,8 @@ function kalPozycja(e, zData) {
     if (kalKategoria(w)) czesci.push('#' + kalKategoria(w));
     const osoby = kalOsobyWydarzenia(w).length;
     if (osoby || !kalJestemWlascicielem(w)) czesci.push('👥 ' + (kalJestemWlascicielem(w) ? kalOdmiana(osoby, 'osoba', 'osoby', 'osób') : 'od: ' + kalNazwa(w.user_id)));
+    const licz = kalLicznikZadan(w);
+    if (licz) czesci.push('☑ ' + licz.zrobione + '/' + licz.razem);
     if (w.powtarzanie !== 'brak') czesci.push('↻ ' + KAL_POWTARZANIE[w.powtarzanie]);
     if (w.usun_prosba) czesci.push('prośba o usunięcie');
     meta.textContent = czesci.join(' · ');
@@ -610,6 +625,7 @@ function kalOtworzElement(e) {
 function kalOtworzWydarzenie(id, data) {
   kalOtwarte = { id, data };
   kalEdytowane = null;
+  kalZadZamknijFormularze();
   el('kalOknoInfo').textContent = '';
   kalRysujOkno();
   const okno = el('kalOkno');
@@ -700,6 +716,8 @@ function kalRysujOkno() {
   el('kalOsobaEdycja').disabled = !kalMogeEdytowac(w);
   if (!kalMogeEdytowac(w)) el('kalOsobaEdycja').checked = false;
 
+  kalRysujZadaniaWyd(w);
+
   // przyciski
   const p = el('kalOknoPrzyciski');
   p.replaceChildren();
@@ -745,6 +763,290 @@ function kalOdswiezOkno() {
 
 function kalInfoOkna(tekst) {
   el('kalOknoInfo').textContent = tekst;
+}
+
+// ===== ZADANIA PRZYPIĘTE DO WYDARZENIA (tabela wydarzenia_zadania, sql/kalendarz_zadania.sql) =====
+// W okienku wydarzenia checklista: odhaczanie (tylko własne zadania, jak w sekcji Zadania), tytuł otwiera
+// zadanie, ✕ odpina. Przypinać może osoba, która może edytować wydarzenie: istniejące zadanie
+// (wyszukiwarka) albo nowe (tytuł, termin = dzień wydarzenia). Opcjonalnie osoby z wydarzenia trafiają
+// do zadania (task_members), żeby je widziały. Licznik „☑ 1/3” przy wydarzeniach w kalendarzu.
+
+const KAL_ZAD_WYNIKOW = 20;   // pozycji w wyszukiwarce zadań do przypięcia
+
+const kalZadanieId = (id) => kalZadaniaWszystkie.find((t) => String(t.id) === String(id)) || null;
+const kalPrzypieteDo = (w) => kalPrzypiete.filter((p) => p.wydarzenie_id === w.id);
+
+// { razem, zrobione } przypiętych zadań albo null, gdy nie ma żadnego
+function kalLicznikZadan(w) {
+  const przyp = kalPrzypieteDo(w);
+  if (!przyp.length) return null;
+  const zrobione = przyp.filter((p) => { const z = kalZadanieId(p.task_id); return z && z.done; }).length;
+  return { razem: przyp.length, zrobione };
+}
+
+function kalZnaczekZadan(licz) {
+  const s = kalEl('span', 'kalZadZnaczek' + (licz.zrobione === licz.razem ? ' gotowe' : ''), '☑ ' + licz.zrobione + '/' + licz.razem);
+  s.setAttribute('aria-label', 'zadania: ' + licz.zrobione + ' z ' + licz.razem + ' zrobione');
+  return s;
+}
+
+// najbliższe wystąpienie od dziś (seria), inaczej data wydarzenia
+function kalNastepneWystapienie(w) {
+  const dzis = kalDzis();
+  return kalWystapienia(w, dzis, kalDodajDni(dzis, 800))[0] || w.data;
+}
+
+function kalZadInfo(tekst) {
+  kalInfoOkna(tekst);
+}
+
+function kalZadZamknijFormularze() {
+  ['kalZadPrzypnij', 'kalZadNowe'].forEach((id) => { if (el(id)) el(id).hidden = true; });
+  ['kalZadPrzypnijBtn', 'kalZadNoweBtn'].forEach((id) => { if (el(id)) el(id).setAttribute('aria-expanded', 'false'); });
+  if (el('kalZadOsobyL')) el('kalZadOsobyL').hidden = true;
+}
+
+// inne osoby wydarzenia (właściciel i dodani), bez mnie
+function kalInneOsoby(w) {
+  return [w.user_id, ...kalOsobyWydarzenia(w).map((o) => o.user_id)].filter((id, i, t) => id && id !== mojeId && t.indexOf(id) === i);
+}
+
+function kalRysujZadaniaWyd(w) {
+  const box = el('kalZadaniaWyd');
+  if (!box) return;
+  const lista = el('kalZadLista');
+  lista.replaceChildren();
+  const mogeEdytowac = kalMogeEdytowac(w);
+  const przyp = kalPrzypieteDo(w);
+
+  if (kalBrakPrzypiec) {
+    box.hidden = false;
+    el('kalZadLicznik').textContent = '';
+    el('kalZadPasek').hidden = true;
+    lista.append(kalEl('li', 'kalPusto', 'Przypinanie zadań wymaga jednego pliku SQL: uruchom sql/kalendarz_zadania.sql w Supabase (SQL Editor).'));
+    el('kalZadAkcje').hidden = true;
+    kalZadZamknijFormularze();
+    return;
+  }
+
+  const licz = kalLicznikZadan(w);
+  el('kalZadLicznik').textContent = licz ? '(' + licz.zrobione + '/' + licz.razem + ')' : '';
+  el('kalZadPasek').hidden = !licz;
+  if (licz) { el('kalZadPasek').max = licz.razem; el('kalZadPasek').value = licz.zrobione; }
+  el('kalZadPasek').setAttribute('aria-label', licz ? 'Zrobione zadania: ' + licz.zrobione + ' z ' + licz.razem : 'Brak zadań');
+
+  if (!przyp.length) {
+    lista.append(kalEl('li', 'kalPusto', mogeEdytowac ? 'Brak zadań. Przypnij istniejące albo dodaj nowe.' : 'Brak przypiętych zadań.'));
+  }
+  // widoczne: niezrobione od najbliższego terminu, potem zrobione; bez dostępu na końcu
+  const widoczne = przyp.map((p) => ({ p, z: kalZadanieId(p.task_id) })).filter((x) => x.z);
+  const ukryte = przyp.length - widoczne.length;
+  widoczne.sort((a, b) => (!!a.z.done - !!b.z.done) || (a.z.due_date || '9999').localeCompare(b.z.due_date || '9999')
+    || a.z.title.localeCompare(b.z.title, 'pl'));
+  widoczne.forEach(({ p, z }) => {
+    const li = kalEl('li', 'kalZadanie' + (z.done ? ' zrobione' : ''));
+    li.dataset.id = z.id;
+    const cb = kalEl('input', 'kalZadCheck');
+    cb.type = 'checkbox';
+    cb.checked = !!z.done;
+    cb.setAttribute('aria-label', (z.done ? 'Zrobione: ' : 'Oznacz jako zrobione: ') + z.title);
+    if (z.user_id !== mojeId) { cb.disabled = true; cb.title = 'Stan zmienia tylko właściciel zadania'; }
+    cb.addEventListener('change', () => kalZadPrzelacz(z, cb.checked, cb));
+    const tytul = kalBtn(z.title, 'kalZadTytulBtn', () => kalZadOtworz(z.id));
+    tytul.title = 'Otwórz zadanie';
+    li.append(cb, tytul);
+    if (z.due_date) {
+      const po = !z.done && z.due_date < kalDzis();
+      const t = kalEl('span', 'kalZadTermin' + (po ? ' poTerminie' : ''), z.due_date === kalDzis() ? 'dziś' : kalKrotkaData(z.due_date));
+      t.title = 'Termin: ' + z.due_date + (po ? ' (po terminie)' : '');
+      li.append(t);
+    }
+    if (z.user_id !== mojeId) li.append(kalEl('span', 'kalZadAutor', 'od: ' + kalNazwa(z.user_id)));
+    if (mogeEdytowac || p.dodal === mojeId) {
+      const odepnij = kalBtn('✕', 'btn-usun kalZadOdepnij', () => kalZadOdepnij(w, z.id, z.title));
+      odepnij.setAttribute('aria-label', 'Odepnij od wydarzenia: ' + z.title);
+      odepnij.title = 'Odepnij (zadanie zostaje w sekcji Zadania)';
+      li.append(odepnij);
+    }
+    lista.append(li);
+  });
+  if (ukryte) lista.append(kalEl('li', 'kalZadUkryte', '+ ' + kalOdmiana(ukryte, 'zadanie', 'zadania', 'zadań') + ' innych osób, do których nie masz dostępu'));
+
+  el('kalZadAkcje').hidden = !mogeEdytowac;
+  if (!mogeEdytowac) kalZadZamknijFormularze();
+  else if (!el('kalZadPrzypnij').hidden) kalZadRysujWyniki();
+  kalZadPokazOsoby(w);
+}
+
+// „Dodaj też osoby z wydarzenia do zadania”: tylko przy otwartym formularzu i gdy są inne osoby
+function kalZadPokazOsoby(w) {
+  const otwarty = !el('kalZadPrzypnij').hidden || !el('kalZadNowe').hidden;
+  el('kalZadOsobyL').hidden = !otwarty || !kalInneOsoby(w).length;
+}
+
+function kalZadPokazFormularz(rodzaj) {
+  const w = kalWydarzenia.find((x) => x.id === (kalOtwarte && kalOtwarte.id));
+  if (!w) return;
+  const przypnij = rodzaj === 'przypnij';
+  const cel = el(przypnij ? 'kalZadPrzypnij' : 'kalZadNowe');
+  const otworz = cel.hidden;
+  kalZadZamknijFormularze();
+  if (!otworz) return;
+  cel.hidden = false;
+  el(przypnij ? 'kalZadPrzypnijBtn' : 'kalZadNoweBtn').setAttribute('aria-expanded', 'true');
+  if (przypnij) {
+    el('kalZadSzukaj').value = '';
+    kalZadRysujWyniki();
+    el('kalZadSzukaj').focus();
+  } else {
+    el('kalZadNowyTytul').value = '';
+    el('kalZadNowyTermin').value = (kalOtwarte && kalOtwarte.data) || w.data;
+    el('kalZadNowyTytul').focus();
+  }
+  kalZadPokazOsoby(w);
+}
+
+// wyniki wyszukiwania: widoczne zadania, jeszcze nieprzypięte; niezrobione od najbliższego terminu
+function kalZadRysujWyniki() {
+  const w = kalWydarzenia.find((x) => x.id === (kalOtwarte && kalOtwarte.id));
+  const ul = el('kalZadWyniki');
+  ul.replaceChildren();
+  if (!w) return;
+  const przypiete = new Set(kalPrzypieteDo(w).map((p) => String(p.task_id)));
+  const norm = (t) => String(t || '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/\p{M}/gu, '');
+  const slowa = norm(el('kalZadSzukaj').value).split(/\s+/).filter(Boolean);
+  const wyniki = kalZadaniaWszystkie
+    .filter((z) => !przypiete.has(String(z.id)) && slowa.every((s) => norm(z.title).includes(s)))
+    .sort((a, b) => (!!a.done - !!b.done) || (a.due_date || '9999').localeCompare(b.due_date || '9999') || a.title.localeCompare(b.title, 'pl'));
+  if (!wyniki.length) {
+    ul.append(kalEl('li', 'kalPusto', kalZadaniaWszystkie.length ? 'Nic nie pasuje.' : 'Nie masz jeszcze zadań. Użyj „+ Nowe zadanie”.'));
+    return;
+  }
+  wyniki.slice(0, KAL_ZAD_WYNIKOW).forEach((z, i) => {
+    const li = kalEl('li', 'kalZadWynik' + (z.done ? ' zrobione' : ''));
+    li.id = 'kalZadWynik-' + i;
+    li.setAttribute('role', 'option');
+    li.setAttribute('aria-selected', 'false');
+    li.dataset.id = z.id;
+    li.append(kalEl('span', 'kalZadWynikTytul', (z.done ? '☑ ' : '☐ ') + z.title));
+    const meta = [];
+    if (z.due_date) meta.push(kalKrotkaData(z.due_date));
+    if (z.user_id !== mojeId) meta.push('od: ' + kalNazwa(z.user_id));
+    if (meta.length) li.append(kalEl('span', 'kalZadWynikMeta', meta.join(' · ')));
+    li.addEventListener('mousedown', (e) => e.preventDefault());
+    li.addEventListener('click', () => kalZadPrzypnij(w, z));
+    ul.append(li);
+  });
+  if (wyniki.length > KAL_ZAD_WYNIKOW) ul.append(kalEl('li', 'kalZadWiecej', 'i jeszcze ' + (wyniki.length - KAL_ZAD_WYNIKOW) + '… (wpisz więcej liter)'));
+}
+
+// ↑/↓ i Enter w wyszukiwarce
+function kalZadKlawisze(e) {
+  const opcje = [...el('kalZadWyniki').querySelectorAll('.kalZadWynik')];
+  const i = opcje.findIndex((o) => o.getAttribute('aria-selected') === 'true');
+  const ustaw = (n) => {
+    opcje.forEach((o, j) => { o.setAttribute('aria-selected', j === n ? 'true' : 'false'); o.classList.toggle('aktywna', j === n); });
+    if (opcje[n]) { el('kalZadSzukaj').setAttribute('aria-activedescendant', opcje[n].id); opcje[n].scrollIntoView({ block: 'nearest' }); }
+  };
+  if (e.key === 'ArrowDown' && opcje.length) { e.preventDefault(); ustaw((i + 1) % opcje.length); }
+  else if (e.key === 'ArrowUp' && opcje.length) { e.preventDefault(); ustaw(i <= 0 ? opcje.length - 1 : i - 1); }
+  else if (e.key === 'Enter') {
+    e.preventDefault();
+    const cel = opcje[i >= 0 ? i : 0];
+    if (cel) cel.click();
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();   // zamyka formularz, nie całe okienko
+    kalZadZamknijFormularze();
+    el('kalZadPrzypnijBtn').focus();
+  }
+}
+
+// osoby z wydarzenia dodane do zadania (tylko przy własnym zadaniu: osoby do zadania dodaje właściciel)
+async function kalZadDodajOsoby(w, z) {
+  if (el('kalZadOsobyL').hidden || !el('kalZadOsoby').checked) return '';
+  if (z.user_id !== mojeId) return ' Osoby dodaje do zadania tylko jego właściciel.';
+  const osoby = kalInneOsoby(w);
+  let dodane = 0;
+  for (const id of osoby) {
+    const { error } = await db.from('task_members').insert({ task_id: z.id, user_id: id });
+    if (!error) dodane++;
+    else if (error.code !== '23505') return ' Nie udało się dodać osób: ' + error.message;
+  }
+  return dodane ? ' Dodano do zadania: ' + kalOdmiana(dodane, 'osoba', 'osoby', 'osób') + '.' : ' Osoby już były w zadaniu.';
+}
+
+async function kalZadPrzypnij(w, z) {
+  const { error } = await db.from('wydarzenia_zadania').insert({ wydarzenie_id: w.id, task_id: z.id });
+  if (error && error.code !== '23505') { kalZadInfo('Błąd: ' + error.message); return; }
+  const osoby = await kalZadDodajOsoby(w, z);
+  kalZadZamknijFormularze();
+  await kalPoZmianieZadan('Przypięto „' + z.title + '”.' + osoby);
+  el('kalZadPrzypnijBtn').focus();
+}
+
+async function kalZadNowe() {
+  const w = kalWydarzenia.find((x) => x.id === (kalOtwarte && kalOtwarte.id));
+  const tytul = el('kalZadNowyTytul').value.trim();
+  if (!w) return;
+  if (!tytul) { kalZadInfo('Wpisz tytuł zadania.'); el('kalZadNowyTytul').focus(); return; }
+  const { data, error } = await db.from('tasks')
+    .insert({ title: tytul, description: '', due_date: el('kalZadNowyTermin').value || null })
+    .select('id').single();
+  if (error) { kalZadInfo('Błąd: ' + error.message); return; }
+  const z = { id: data.id, title: tytul, user_id: mojeId };
+  const { error: e2 } = await db.from('wydarzenia_zadania').insert({ wydarzenie_id: w.id, task_id: z.id });
+  if (e2) { kalZadInfo('Zadanie dodano, ale nie udało się go przypiąć: ' + e2.message); await kalPoZmianieZadan(); return; }
+  const osoby = await kalZadDodajOsoby(w, z);
+  kalZadZamknijFormularze();
+  await kalPoZmianieZadan('Dodano i przypięto „' + tytul + '”.' + osoby);
+  el('kalZadNoweBtn').focus();
+}
+
+async function kalZadOdepnij(w, taskId, tytul) {
+  const { error } = await db.from('wydarzenia_zadania').delete().eq('wydarzenie_id', w.id).eq('task_id', taskId);
+  if (error) { kalZadInfo('Błąd: ' + error.message); return; }
+  await kalPoZmianieZadan('Odpięto „' + tytul + '” (zadanie zostało w sekcji Zadania).');
+}
+
+async function kalZadPrzelacz(z, zrobione, cb) {
+  const { error } = await db.from('tasks').update({ done: zrobione }).eq('id', z.id);
+  if (error) { cb.checked = !zrobione; kalZadInfo('Błąd: ' + error.message); return; }
+  await kalPoZmianieZadan();
+}
+
+function kalZadOtworz(id) {
+  el('kalOkno').close();
+  if (typeof pokaz === 'function') pokaz('zadania');
+  if (typeof otworzZadanie === 'function') otworzZadanie(id);
+}
+
+// po zmianie: kalendarz, sekcja Zadania (lista i otwarte zadanie) i komunikat w okienku
+async function kalPoZmianieZadan(info) {
+  await wczytajKalendarz();
+  if (info) kalZadInfo(info);
+  if (typeof wczytajZadania === 'function' && typeof zadWczytano !== 'undefined' && zadWczytano) wczytajZadania();
+  if (typeof otwarteId !== 'undefined' && otwarteId !== null && typeof odswiezSzczegoly === 'function') odswiezSzczegoly();
+}
+
+// szczegóły zadania (sekcja Zadania): „📅 wydarzenie · data”, klik otwiera wydarzenie
+function kalRysujWydarzeniaZadania(kontener, taskId) {
+  if (!kontener) return;
+  kontener.replaceChildren();
+  const wyd = kalPrzypiete.filter((p) => String(p.task_id) === String(taskId))
+    .map((p) => kalWydarzenia.find((w) => w.id === p.wydarzenie_id)).filter(Boolean)
+    .map((w) => ({ w, data: kalNastepneWystapienie(w) }))
+    .sort((a, b) => a.data.localeCompare(b.data));
+  kontener.hidden = !wyd.length;
+  if (!wyd.length) return;
+  kontener.append(kalEl('span', 'szWydEtykieta', wyd.length === 1 ? 'Wydarzenie: ' : 'Wydarzenia: '));
+  wyd.forEach(({ w, data }) => {
+    const b = kalBtn('📅 ' + w.tytul + ' · ' + kalKrotkaData(data) + (w.caly_dzien ? '' : ' ' + kalGodzina(w.od)), 'szWydarzenie',
+      () => kalOtworzWydarzenie(w.id, data));
+    b.style.setProperty('--kal-kolor', kalPoprawnyKolor(w.kolor));
+    b.title = 'Otwórz wydarzenie w kalendarzu';
+    kontener.append(b);
+  });
 }
 
 // ===== akcje na wydarzeniu =====
@@ -1094,10 +1396,6 @@ function kalOtworzEdycje(w, domyslne) {
   el('kalEdZapisz').disabled = false;
   el('kalEdZapisz').textContent = w ? 'Zapisz' : 'Dodaj';
 
-  const lista = el('kalKategorieLista');
-  lista.replaceChildren();
-  kalKategorie().forEach((k) => { const o = kalEl('option'); o.value = k; lista.append(o); });
-
   kalPokazPolaZalezne();
   kalPokazTrybOkna(true);
   const okno = el('kalOkno');
@@ -1331,6 +1629,7 @@ function ustawWidokKalendarza(widok) {
     if (z.value) el('kalOknoKolor').style.backgroundColor = z.value;
   });
   kalPodepnijKolo();
+  katPodepnij('kalEdKategoria', kalKategorie, { wiele: false });   // lista istniejących kategorii pod polem (kategorie.js)
   // zamknięcie okienka chowa dymek (atrybut open znika od razu, zdarzenie close przychodzi później)
   new MutationObserver(() => { if (!okno.open) kalZamknijKolo(false); })
     .observe(okno, { attributes: true, attributeFilter: ['open'] });
@@ -1340,6 +1639,17 @@ function ustawWidokKalendarza(widok) {
   });
   el('kalOsobaDodaj').addEventListener('click', kalDodajOsobe);
   el('kalOsobaNazwa').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); kalDodajOsobe(); } });
+
+  // zadania przypięte do wydarzenia
+  el('kalZadPrzypnijBtn').addEventListener('click', () => kalZadPokazFormularz('przypnij'));
+  el('kalZadNoweBtn').addEventListener('click', () => kalZadPokazFormularz('nowe'));
+  el('kalZadSzukaj').addEventListener('input', kalZadRysujWyniki);
+  el('kalZadSzukaj').addEventListener('keydown', kalZadKlawisze);
+  el('kalZadNoweDodaj').addEventListener('click', kalZadNowe);
+  el('kalZadNowe').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); kalZadNowe(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); kalZadZamknijFormularze(); el('kalZadNoweBtn').focus(); }
+  });
 
   // menu Widok ▾
   const menu = el('kalWidokMenu');

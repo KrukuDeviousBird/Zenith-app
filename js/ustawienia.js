@@ -20,7 +20,8 @@ const UST_KLUCZE = [
   'zenithWidokZadan', 'zenithUkladZadan', 'zenithWidokPodzadan', 'zenithEksportZadan',
   'zenithWidokTreningu', 'zenithUkladTreningu',
   'zenithWidokLinkow', 'zenithWidokHasel', 'zenithWidokChangelog',
-  'zenithAdminPrefiks', 'zenithAdminCzas', 'zenithAdminKolor'
+  'zenithAdminPrefiks', 'zenithAdminCzas', 'zenithAdminKolor',
+  'zenithMotyw'
 ];
 const UST_NIEWYSLANE = 'zenithUstawieniaNiewyslane';     // localStorage: JSON z listą kluczy do wysłania
 const UST_PRZELADOWANO = 'zenithUstawieniaPrzeladowano'; // sessionStorage: chroni przed pętlą przeładowań
@@ -118,6 +119,7 @@ async function ustWyslij() {
 // stan modułów trzymany w pamięci jako obiekt (inaczej stara karta zapisałaby go w całości)
 function ustOdswiezModul(klucz) {
   try {
+    if (klucz === 'zenithMotyw' && typeof wygWczytajAktywny === 'function') wygWczytajAktywny();
     if (klucz === 'zenithWidokTreningu' && typeof trWczytajWidoki === 'function') trWidoki = trWczytajWidoki();
     if (klucz === 'zenithUkladGlownej' && typeof glWczytajUklad === 'function') {
       glUklad = glWczytajUklad();

@@ -1,0 +1,113 @@
+/* ===== GWIAZDKI (gwiazdki.js) ===== */
+/* Najpierw mechanika (położenie ★ po prawej w każdym widoku), potem wygląd w kolorach aplikacji. */
+
+/* MECHANIKA */
+.gwZnak {
+    flex: none;
+    margin-left: auto;          /* w wierszach flex: na prawy brzeg */
+    line-height: 1;
+}
+
+/* wiersze, które nie są flexem: ★ dosunięta w prawo */
+#listaZadan li > .gwZnak,
+#listaNotatek li > .gwZnak,
+.zadTabTytul > .gwZnak,
+.linkTabNazwaKom > .gwZnak,
+#hasTabela td > .gwZnak,
+#szTytul > .gwZnak {
+    float: right;
+    margin-left: 8px;
+}
+
+/* siatka linków: prawa strona kafelka, pod przyciskiem ⋮ (ten zajmuje górny róg) */
+.link > .gwZnak {
+    position: absolute;
+    top: 30px;
+    right: 7px;
+    pointer-events: none;
+}
+
+/* karta hasła (nagłówek to przycisk na całą szerokość) i kafelek hasła */
+.karta-hasla,
+.hasKafel {
+    position: relative;
+}
+
+.karta-hasla > .gwZnak,
+.hasKafel > .gwZnak {
+    position: absolute;
+    top: 0.55em;
+    right: 0.7em;
+    pointer-events: none;
+}
+
+#notFiltr[hidden] {
+    display: none;
+}
+
+#notFiltr {
+    margin: 12px 0 4px;
+}
+
+.gwFiltr {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* WYGLĄD (#aplikacja: style sekcji dla span, np. w liście zadań, nie przykrywają koloru ★) */
+#aplikacja .gwZnak {
+    background-color: transparent;
+    color: #A7A7E1;
+    font-size: 1.05em;
+}
+
+.gwPrzycisk.gwOznaczony {
+    color: #A7A7E1;
+}
+
+/* filtr notatek (w Zadaniach przycisk ma wygląd filtrów kategorii) */
+#notFiltr .gwFiltr {
+    height: auto;
+    padding: 3px 10px;
+    border: 1px solid #423B49;
+    border-radius: 12px;
+    background-color: transparent;
+    color: #A7A7E1;
+    font-size: 0.85em;
+    transition: 0.3s;
+}
+
+#notFiltr .gwFiltr:hover,
+#notFiltr .gwFiltr:focus-visible {
+    border-color: #A7A7E1;
+}
+
+#notFiltr .gwFiltr[aria-pressed="true"] {
+    border-color: #A7A7E1;
+    background-color: #A7A7E1;
+    color: black;
+}
+
+.gwLicznik {
+    min-width: 1.4em;
+    padding: 0 5px;
+    border-radius: 8px;
+    background-color: #423B49;
+    color: #E5E7EB;
+    font-size: 0.85em;
+    text-align: center;
+}
+
+/* strona główna: blok „Z gwiazdką” korzysta z wyglądu listy zadań (.glZadanie, .glZadanieTytul) */
+.glUlubioneGrupa + .glUlubioneGrupa {
+    margin-top: 8px;
+}
+
+.glUlubiony .glZadanieTermin {
+    margin-left: auto;
+}
+
+a.glUlubionyTytul {
+    text-decoration: none;
+}

@@ -5,7 +5,7 @@
 // Tabele i polityki: uzytkownicy.sql.
 
 const UZ_AVATAR_PX = 96;                     // avatar skalowany do kwadratu 96x96
-const UZ_ZAKLADKI = ['uzProfil', 'uzLista', 'uzOsoba', 'uzUdostepnione'];
+const UZ_ZAKLADKI = ['uzProfil', 'uzLista', 'uzOsoba', 'uzUdostepnione', 'uzWyglad'];
 
 // typy udostępnień: tabela, pola, nazwa do wyświetlenia
 const UZ_TYPY = {
@@ -152,6 +152,7 @@ function pokazUz(id, bezWczytania) {
     uzLista: () => wczytajUzytkownikow().then(rysujListeUzytkownikow),
     uzOsoba: () => wczytajUzytkownikow().then(() => rysujOsobe(uzOsobaId)),
     uzUdostepnione: wczytajUdostepnienia,
+    uzWyglad: () => (typeof wczytajWyglad === 'function' ? wczytajWyglad() : null),
   };
   return Promise.resolve(akcje[id]()).catch((e) => console.error('Użytkownicy:', e));
 }
@@ -357,6 +358,7 @@ function rysujOsobe(id) {
   wczytajZadaniaDoZaproszenia();
   wczytajObiektyDoUdostepnienia();
   wczytajUdostepnieniaOsobie();
+  if (typeof wygRysujMotywyOsoby === 'function') wygRysujMotywyOsoby(id);
 }
 
 // --- zaproszenie do zadania ---

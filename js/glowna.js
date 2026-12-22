@@ -9,7 +9,7 @@ const GL_WIDOKI = ['dzien', 'kafelki', 'liczby', 'minimalny'];
 const GL_WIDOK_ZNAK = { dzien: '☰', kafelki: '▦', liczby: '▤', minimalny: '○' };
 const GL_WIDOK_KLUCZ = 'zenithWidokGlownej';
 const GL_UKLAD_KLUCZ = 'zenithUkladGlownej';
-const GL_BLOKI = ['powitanie', 'szukaj', 'szybkie', 'zadania', 'kalendarz', 'trening'];
+const GL_BLOKI = ['powitanie', 'szukaj', 'szybkie', 'zadania', 'ulubione', 'kalendarz', 'trening'];
 const GL_KAL_ZAKRESY = [1, 7, 14, 30];   // dni w bloku kalendarza (Dziś, Tydzień, 2 tygodnie, Miesiąc)
 const GL_KAL_KLUCZ = 'zenithGlownaKalZakres';
 const GL_KAL_MAKS = 40;             // pozycji w liście bloku kalendarza (reszta: „i jeszcze N”)
@@ -250,13 +250,17 @@ async function wczytajGlowna() {
   glSzukajObietnica = null;
   const dzis = glDzis();
   const od = glDodajDni(glPoniedzialek(dzis), -7 * (GL_TYGODNIE - 1));
-  const [zad, plany, tren, ostatni] = await Promise.all([
+  const [zad, plany, tren, ostatni, notatki, linki, hasla] = await Promise.all([
     db.from('tasks').select('id, title, due_date, done, user_id'),
     db.from('plany').select('id, nazwa').eq('user_id', mojeId).order('nazwa'),
     db.from('treningi').select('id, nazwa, data, plan_id').eq('user_id', mojeId).gte('data', od)
       .order('data', { ascending: false }).order('id', { ascending: false }),
     db.from('treningi').select('id, nazwa, data, plan_id').eq('user_id', mojeId)
       .order('data', { ascending: false }).order('id', { ascending: false }).limit(1),
+    // do bloku „Z gwiazdką” (gwiazdki.js): same tytuły; brak tabeli nie psuje reszty
+    db.from('notes').select('id, title').eq('user_id', mojeId).order('created_at', { ascending: false }),
+    db.from('linki').select('id, nazwa, url').eq('user_id', mojeId),
+    db.from('passwords').select('id, service').order('service'),
   ]);
   glDane = {
     zadania: zad.data || [],
@@ -265,6 +269,9 @@ async function wczytajGlowna() {
     treningi: tren.data || [],
     ostatni: (ostatni.data || [])[0] || null,
     treningBlad: (plany.error || tren.error) ? (plany.error || tren.error).message : null,
+    notatki: notatki.error ? [] : notatki.data || [],
+    linki: linki.error ? [] : linki.data || [],
+    hasla: hasla.error ? [] : hasla.data || [],
   };
   glRysuj();
 }
@@ -309,6 +316,7 @@ function glRysuj() {
   glPowitanie();
   if (!glDane) return;
   glRysujZadania();
+  glRysujUlubione();
   glRysujTrening();
   glRysujKalendarz();
 }
@@ -398,6 +406,96 @@ function glRysujZadania() {
     else box.append(glEl('p', 'glWkrotce', 'Wkrótce: ' + g.wkrotce.slice(0, 5).map((t) => t.title + ' (' + glKiedy(t.due_date) + ')').join(', ')));
   }
   box.append(otworz);
+}
+
+// ===== blok „Z gwiazdką”: oznaczone zadania, notatki, linki i hasła (gwiazdki.js) =====
+const GL_GW_RODZAJE = [
+  { rodzaj: 'zadanie', tytul: 'Zadania', dane: () => glDane.zadania, nazwa: (x) => x.title },
+  { rodzaj: 'notatka', tytul: 'Notatki', dane: () => glDane.notatki, nazwa: (x) => x.title },
+  { rodzaj: 'link', tytul: 'Linki', dane: () => glDane.linki, nazwa: (x) => (x.nazwa || '').trim() || x.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') },
+  { rodzaj: 'haslo', tytul: 'Hasła', dane: () => glDane.hasla, nazwa: (x) => x.service },
+];
+
+// oznaczone gwiazdką elementy każdego rodzaju
+function glUlubione() {
+  if (typeof gwJest !== 'function') return GL_GW_RODZAJE.map((r) => ({ ...r, lista: [] }));
+  return GL_GW_RODZAJE.map((r) => ({ ...r, lista: (r.dane() || []).filter((x) => gwJest(r.rodzaj, x.id)) }));
+}
+
+// jeden wiersz: link otwiera stronę, reszta przenosi do swojej sekcji
+function glUlubionyEl(r, x) {
+  const li = glEl('li', 'glZadanie glUlubiony' + (r.rodzaj === 'zadanie' && x.done ? ' zrobione' : ''));
+  li.dataset.rodzaj = r.rodzaj;
+  let e;
+  if (r.rodzaj === 'link') {
+    e = glEl('a', 'btn glZadanieTytul glUlubionyTytul', r.nazwa(x) || '(bez nazwy)');
+    e.href = x.url;
+    e.target = '_blank';
+    e.rel = 'noopener noreferrer';
+    e.title = x.url;
+  } else {
+    e = glBtn(r.nazwa(x) || '(bez tytułu)', 'glZadanieTytul glUlubionyTytul', () => glOtworzUlubiony(r.rodzaj, x));
+  }
+  li.append(e);
+  if (r.rodzaj === 'zadanie' && x.due_date) {
+    const t = glEl('span', 'glZadanieTermin', x.due_date === glDzis() ? 'dziś' : glKiedy(x.due_date));
+    if (!x.done && x.due_date < glDzis()) t.classList.add('poTerminie');
+    li.append(t);
+  }
+  return li;
+}
+
+function glOtworzUlubiony(rodzaj, x) {
+  if (rodzaj === 'zadanie') return glOtworzZadanie(x.id);
+  if (rodzaj === 'notatka') return glOtworzWynik({ rodzaj: 'notatka', id: x.id, tytul: x.title });
+  if (rodzaj === 'haslo') {
+    glIdzDo('hasla');
+    // przy odblokowanym sejfie od razu okienko wpisu; inaczej zostaje prośba o hasło główne
+    if (typeof hasloGlowne !== 'undefined' && hasloGlowne && typeof hasOtworzOkno === 'function') hasOtworzOkno(x.id);
+  }
+}
+
+function glRysujUlubione() {
+  const box = el('glUlubione');
+  if (!box || !glDane) return;
+  box.replaceChildren();
+  if (typeof gwBrakTabeli !== 'undefined' && gwBrakTabeli) { box.append(glEl('p', 'glBlad', GW_BRAK_SQL)); return; }
+  const grupy = glUlubione();
+  const razem = grupy.reduce((s, g) => s + g.lista.length, 0);
+  if (!razem) {
+    box.append(glEl('p', 'glPusto', 'Nic nie ma gwiazdki. Oznacz zadanie, notatkę, link albo hasło przyciskiem „Oznacz gwiazdką”.'));
+    return;
+  }
+  const niepuste = grupy.filter((g) => g.lista.length);
+
+  if (glWidok === 'minimalny') {
+    box.append(glEl('p', 'glPodsumowanie', '★ ' + niepuste.map((g) => g.tytul.toLowerCase() + ': ' + g.lista.length).join(' · ')));
+    return;
+  }
+  if (glWidok === 'liczby') {
+    const liczniki = glEl('div', 'glLiczniki');
+    grupy.forEach((g) => liczniki.append(glLicznik(g.lista.length, g.tytul.toLowerCase())));
+    box.append(liczniki);
+  }
+  if (glWidok === 'kafelki') {
+    const duze = glEl('p', 'glDuzaLiczba');
+    duze.append(glEl('b', null, String(razem)), ' z gwiazdką');
+    box.append(duze);
+    const ul = glEl('ul', 'glZadaniaLista glUlubioneLista');
+    niepuste.flatMap((g) => g.lista.map((x) => [g, x])).slice(0, 5).forEach(([g, x]) => ul.append(glUlubionyEl(g, x)));
+    box.append(ul);
+    return;
+  }
+  // plan dnia i panel z liczbami: listy w grupach
+  niepuste.forEach((g) => {
+    const grupa = glEl('div', 'glZadaniaGrupa glUlubioneGrupa');
+    grupa.dataset.rodzaj = g.rodzaj;
+    grupa.append(glEl('p', 'glGrupaTytul', g.tytul + ' (' + g.lista.length + ')'));
+    const ul = glEl('ul', 'glZadaniaLista glUlubioneLista');
+    g.lista.forEach((x) => ul.append(glUlubionyEl(g, x)));
+    grupa.append(ul);
+    box.append(grupa);
+  });
 }
 
 // przyciski szybkiego startu z planów (maks. ile)
@@ -752,6 +850,7 @@ function glOtworzWynik(w) {
     glIdzDo('notatki');
     // notatki nie mają osobnego widoku: przewijamy do notatki o tym tytule i ją podświetlamy
     const li = [...el('listaNotatek').children].find((x) => {
+      if (w.id !== undefined && x.dataset.id !== undefined) return x.dataset.id === String(w.id);
       const b = x.querySelector('b');
       return b && b.textContent === w.tytul;
     });
