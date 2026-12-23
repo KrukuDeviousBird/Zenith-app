@@ -311,12 +311,10 @@ async function przypnijSciage() {
   el('scPrzypnij').textContent = s.przypieta ? 'Odepnij' : 'Przypnij';
 }
 
+// Usuń = przeniesienie do archiwum (archiwum.js)
 async function usunSciage() {
-  if (!scOtwarta || !confirm('Usunąć tę ściągę?')) return;
-  const { error } = await db.from('sciagi').delete().eq('id', scOtwarta);
-  if (error) return alert('Błąd: ' + error.message);
-  await wczytajSciagi();
-  pokazListeSciag();
+  if (!scOtwarta) return;
+  await arPrzenies('sciaga', scOtwarta, async () => { await wczytajSciagi(); pokazListeSciag(); });
 }
 
 // ----- ściąga -> fiszki -----
@@ -497,3 +495,9 @@ function przelaczPodgladSciagi() {
     if (scZmiany && !el('scEdycja').hidden) { e.preventDefault(); e.returnValue = ''; }
   });
 })();
+
+// archiwum ściąg: przycisk pod tytułem listy, widok zamiast listy
+const scArchiwum = el('scArchPasek') ? arPodepnijSekcje({
+  rodzaj: 'sciaga', kontener: el('scLista'), pasek: el('scArchPasek'), idWidoku: 'scArchiwum',
+  zostaw: [el('scLista').querySelector('h3'), el('scArchPasek')], poZmianie: () => wczytajSciagi()
+}) : null;

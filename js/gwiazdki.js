@@ -1,4 +1,4 @@
-// ===== GWIAZDKI: oznaczanie zadań, linków, haseł i notatek (sql/gwiazdki.sql) =====
+// ===== GWIAZDKI: oznaczanie zadań, linków, haseł i notatek (sql/dodatki/gwiazdki.sql) =====
 // Każdy ma własne gwiazdki (tabela gwiazdki: rodzaj + id obiektu jako tekst).
 // Oznaczanie: przycisk „Oznacz gwiazdką” w akcjach (szczegóły zadania, okienko linku i hasła,
 // przyciski notatki); oznaczone mają ★ po prawej stronie. Pustej gwiazdki nie ma.
@@ -6,7 +6,7 @@
 
 const GW_RODZAJE = ['zadanie', 'link', 'haslo', 'notatka'];
 const GW_FILTR = Object.freeze({ gwiazdka: true });   // wartość filtra „★ Z gwiazdką” (porównywana przez ===)
-const GW_BRAK_SQL = 'Gwiazdki wymagają jednego polecenia SQL: uruchom sql/gwiazdki.sql w Supabase (SQL Editor → New query → wklej → Run).';
+const GW_BRAK_SQL = 'Gwiazdki wymagają jednego polecenia SQL: uruchom sql/dodatki/gwiazdki.sql w Supabase (SQL Editor → New query → wklej → Run).';
 const GW_NAZWY = { zadanie: 'zadanie', link: 'link', haslo: 'hasło', notatka: 'notatkę' };
 
 let gwZbior = Object.fromEntries(GW_RODZAJE.map((r) => [r, new Set()]));
@@ -121,6 +121,30 @@ function gwPrzyciskFiltra(ile, wlaczony, klasa) {
   b.append(nazwa, licznik);
   return b;
 }
+
+// ===== ★ przy polu tytułu w formularzach tworzenia (#zadanieGw #notatkaGw #linkGw #hasGw) =====
+// Przełącznik (aria-pressed): szary = bez gwiazdki, w kolorze akcentu = z gwiazdką.
+// Gwiazdka trafia do bazy dopiero po zapisie elementu (gwPoUtworzeniu z dodajZadanie, dodajNotatke...).
+function gwNowyUstaw(id, wlaczony) {
+  const b = el(id);
+  if (!b) return;
+  b.setAttribute('aria-pressed', wlaczony ? 'true' : 'false');
+  b.classList.toggle('gwOznaczony', wlaczony);
+}
+
+const gwNowyWlaczony = (id) => !!el(id) && el(id).getAttribute('aria-pressed') === 'true';
+
+// po zapisie nowego elementu: gwiazdka, jeśli ★ była włączona; przełącznik wraca do „bez gwiazdki”
+async function gwPoUtworzeniu(idPrzycisku, rodzaj, idObiektu) {
+  if (!gwNowyWlaczony(idPrzycisku)) return;
+  gwNowyUstaw(idPrzycisku, false);
+  if (idObiektu !== undefined && idObiektu !== null && !gwJest(rodzaj, idObiektu)) await gwPrzelacz(rodzaj, idObiektu);
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.gwNowy');
+  if (b) gwNowyUstaw(b.id, b.getAttribute('aria-pressed') !== 'true');
+});
 
 // klik w dowolny przycisk „Oznacz gwiazdką” (także w okienkach z app.html)
 document.addEventListener('click', (e) => {

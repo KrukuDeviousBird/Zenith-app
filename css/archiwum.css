@@ -1,0 +1,168 @@
+/* Archiwum (js/archiwum.js): przycisk „🗄 Archiwum (N)”, widok archiwum w sekcjach, panel w profilu, komunikat.
+   Najpierw mechanika, potem wygląd w kolorach aplikacji (napisany przez Claude, możesz go dowolnie zmieniać). */
+
+/* ===================== MECHANIKA ===================== */
+
+.arWidok [hidden], .arPrzycisk[hidden], #arKomunikat[hidden] { display: none; }
+
+.arGora {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.arLista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.arWiersz {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.arTeksty {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.arNazwa {
+  overflow-wrap: anywhere;
+}
+
+.arMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.arAkcje {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
+#arKomunikat {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 1000;
+  pointer-events: none;
+}
+
+.arUstawienia {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.arUstawieniaInfo {
+  flex-basis: 100%;
+}
+
+/* ===================== WYGLĄD ===================== */
+
+.arWidok, .arWidok :where(div, span, p, h3, ul, li, label),
+.arUstawienia, .arUstawienia :where(span, label) { background-color: transparent; }
+
+.arWidok {
+  margin: 12px 0;
+  color: #E5E7EB;
+}
+
+.arTytul {
+  margin: 0;
+  color: #A7A7E1;
+}
+
+.arInfo {
+  margin: 6px 0 12px;
+  color: #9CA3AF;
+  font-size: 0.9em;
+}
+
+.arWiersz {
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border: 1px solid #423B49;
+  border-radius: 8px;
+  background-color: #11131A;
+}
+
+.arWidok .arWiersz { background-color: #11131A; }
+
+.arNazwa {
+  color: #E5E7EB;
+  font-weight: bold;
+}
+
+.arMeta {
+  color: #9CA3AF;
+  font-size: 0.85em;
+}
+
+.arZostalo { color: #A7A7E1; }
+
+.arPusto {
+  color: #9CA3AF;
+  font-style: italic;
+}
+
+.arPrzycisk[aria-pressed="true"] {
+  outline: 2px solid #A7A7E1;
+}
+
+#arKomunikat {
+  padding: 8px 16px;
+  border: 1px solid #A7A7E1;
+  border-radius: 8px;
+  background-color: #0A1123;
+  color: #E5E7EB;
+}
+
+.arUstawienia {
+  margin: 14px 0;
+  padding: 12px;
+  border: 1px solid #423B49;
+  border-radius: 8px;
+  color: #E5E7EB;
+}
+
+.arUstawieniaInfo {
+  color: #9CA3AF;
+  font-size: 0.85em;
+}
+
+.arUstawienia select {
+  background-color: #080A0F;
+  color: #E5E7EB;
+  border: 1px solid #423B49;
+  border-radius: 4px;
+  padding: 4px 6px;
+}
+
+/* ===================== TRYB ARCHIWUM W SEKCJI (mechanika) ===================== */
+/* kontener z .arTryb pokazuje tylko pasek (.arZostaw) i widok archiwum (.arKontener) */
+.arKontener { display: none; }
+.arTryb > .arKontener { display: block; }
+.arTryb > :not(.arZostaw):not(.arKontener):not(dialog) { display: none !important; }
+
+/* Linki i Hasła: archiwum zastępuje listę w prawej kolumnie, panel kategorii, wyszukiwarka i Widok ▾ znikają */
+#liLista:has(#linkPrawa.arTryb) #linkPanelKategorii,
+#linkPrawa.arTryb #linkPasek > :not(.arPrzycisk),
+#hasla:has(#hasPrawa.arTryb) #hasPanelKategorii,
+#hasPrawa.arTryb #hasPasek > :not(.arPrzycisk) { display: none !important; }
+
+/* Kalendarz: w trybie archiwum znika nawigacja okresu i przyciski paska poza „🗄 Archiwum” */
+#kalendarz.arTryb #kalNawigacja,
+#kalendarz.arTryb #kalPrawa > :not(.arPrzycisk) { display: none !important; }

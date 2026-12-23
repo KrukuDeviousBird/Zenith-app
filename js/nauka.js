@@ -17,6 +17,7 @@ const NA_ZAKLADKI = {
 };
 
 let naPrzedmiotyLista = [];   // przedmioty użytkownika (do list wyboru we wszystkich zakładkach)
+let naPrzedmiotyWczytane = false;   // lista przyszła z bazy (brak id na liście = przedmiot w archiwum)
 
 // ===================== POMOCNIKI =====================
 
@@ -201,12 +202,15 @@ async function wczytajPrzedmiotyNauki() {
   const { data, error } = await db.from('przedmioty').select('*').order('nazwa');
   if (error) { console.error('przedmioty:', error.message); return; }
   naPrzedmiotyLista = data;
+  naPrzedmiotyWczytane = true;
   odswiezSelectyPrzedmiotow();
 }
 
 function nazwaPrzedmiotu(id) {
   const p = naPrzedmiotyLista.find((x) => String(x.id) === String(id));
-  return p ? p.nazwa : '';
+  if (p) return p.nazwa;
+  // przedmiot w archiwum (archiwum.js): talie, ściągi i sesje dalej na niego wskazują
+  return id !== null && id !== undefined && id !== '' && naPrzedmiotyWczytane ? '(przedmiot w archiwum)' : '';
 }
 
 // wypełnia <select class="naPrzedmiotSelect"> (pierwsza opcja z data-pusta albo "bez przedmiotu")
@@ -250,6 +254,7 @@ async function wczytajPrzedmiotyWidok() {
   if (blad) return alert('Błąd: ' + blad.error.message);
 
   naPrzedmiotyLista = p.data;
+  naPrzedmiotyWczytane = true;
   odswiezSelectyPrzedmiotow();
   rysujEgzaminy(e.data);
 
@@ -460,12 +465,9 @@ async function zapiszNazwePrzedmiotu(id, nazwa) {
   wczytajPrzedmiotyWidok();
 }
 
+// Usuń = przeniesienie do archiwum z tematami i egzaminami (archiwum.js); talie, ściągi i sesje zachowują przedmiot
 async function usunPrzedmiot(id) {
-  if (!confirm('Usunąć przedmiot razem z tematami i egzaminami?\nTalie, ściągi i sesje zostaną, tylko bez przypisanego przedmiotu.')) return;
-  const { error } = await db.from('przedmioty').delete().eq('id', id);
-  if (error) return alert('Błąd: ' + error.message);
-  delete przStan[id];
-  wczytajPrzedmiotyWidok();
+  await arPrzenies('przedmiot', id, async () => { delete przStan[id]; await wczytajPrzedmiotyWidok(); });
 }
 
 // ===================== STATYSTYKI I CELE =====================
@@ -590,3 +592,10 @@ async function zapiszCele() {
   }
   wczytajStatyNauki();
 }
+
+// archiwum przedmiotów: przycisk nad listą, widok zamiast zakładki
+const przArchiwum = el('przPasek') ? arPodepnijSekcje({
+  rodzaj: 'przedmiot', kontener: el('naPrzedmioty'), pasek: el('przPasek'), idWidoku: 'przArchiwum',
+  zostaw: [el('przPasek')],
+  poZmianie: async () => { await wczytajPrzedmiotyNauki(); await wczytajPrzedmiotyWidok(); }
+}) : null;

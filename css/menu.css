@@ -119,3 +119,10 @@ button#menuZamknij.btn {
     width: 4vh;
     height: 4vh;
 }
+
+/* strzałka grupy bierze tło przycisku (też podświetlonego), bez ciemnego kwadratu
+   z reguły span.menu-strzalka wyżej i z globalnego * { background-color } w style.css */
+#menuPanel .menu-pozycja .menu-strzalka {
+    background-color: transparent;
+    color: inherit;
+}

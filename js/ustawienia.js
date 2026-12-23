@@ -1,7 +1,7 @@
 // ===== USTAWIENIA NA KONCIE =====
 // Moduły zapisują wybrane widoki i układy (Widok ▾, Układ ▾, Dostosuj na stronie głównej...)
 // w localStorage tej przeglądarki. Ten plik trzyma je dodatkowo w tabeli `ustawienia`
-// (sql/ustawienia.sql), więc nie giną po wyczyszczeniu danych przeglądarki i są takie same
+// (sql/uzytkownicy/ustawienia.sql), więc nie giną po wyczyszczeniu danych przeglądarki i są takie same
 // na komputerze i telefonie.
 // - zapis: każda zmiana klucza z UST_KLUCZE trafia do bazy (po 0,8 s); zanim się uda, klucz
 //   czeka na liście „niewysłanych” w localStorage, więc zamknięta karta albo brak sieci nic nie gubią,
@@ -21,16 +21,17 @@ const UST_KLUCZE = [
   'zenithWidokTreningu', 'zenithUkladTreningu',
   'zenithWidokLinkow', 'zenithWidokHasel', 'zenithWidokChangelog',
   'zenithAdminPrefiks', 'zenithAdminCzas', 'zenithAdminKolor',
-  'zenithMotyw'
+  'zenithMotyw', 'zenithWidokCzasu', 'zenithArchiwumDni'
 ];
 const UST_NIEWYSLANE = 'zenithUstawieniaNiewyslane';     // localStorage: JSON z listą kluczy do wysłania
 const UST_PRZELADOWANO = 'zenithUstawieniaPrzeladowano'; // sessionStorage: chroni przed pętlą przeładowań
 const UST_CZEKAJ_MS = 4000;      // dłużej start aplikacji na bazę nie czeka
 const UST_ODSTEP_MS = 800;       // zbiera kilka szybkich zmian w jeden zapis
 const UST_POWROT_MS = 60000;     // po powrocie do karty pobiera z bazy najwyżej co minutę
+const UST_PONOW_MS = 30000;      // po błędzie sieci ponawia pobranie ustawień
 
 let ustGotowe = false;     // true po pierwszym udanym wczytaniu z bazy (dopiero wtedy wysyła)
-let ustBezTabeli = false;  // sql/ustawienia.sql nieuruchomiony: działa samo localStorage
+let ustBezTabeli = false;  // sql/uzytkownicy/ustawienia.sql nieuruchomiony: działa samo localStorage
 let ustWczytuje = false;   // wpisywanie wartości z bazy nie jest „zmianą do wysłania”
 let ustCzasomierz = null;
 let ustWysylanie = null;   // trwający zapis (Promise)
@@ -81,12 +82,12 @@ function ustPoZmianie(klucz) {
   } catch (e) { /* przeglądarka bez Storage: ustawienia tylko do przeładowania */ }
 })();
 
-// brak tabeli albo funkcji = nieuruchomiony sql/ustawienia.sql
+// brak tabeli albo funkcji = nieuruchomiony sql/uzytkownicy/ustawienia.sql
 function ustBlad(blad) {
   const tekst = String((blad && (blad.message || blad.code)) || blad);
   const kod = blad && blad.code;
   if (['42P01', '42883', 'PGRST202', 'PGRST205'].includes(kod) || /ustawienia/.test(tekst)) {
-    if (!ustBezTabeli) console.warn('Ustawienia zapisują się tylko w tej przeglądarce. Uruchom sql/ustawienia.sql w Supabase.', tekst);
+    if (!ustBezTabeli) console.warn('Ustawienia zapisują się tylko w tej przeglądarce. Uruchom sql/uzytkownicy/ustawienia.sql w Supabase.', tekst);
     ustBezTabeli = true;
   } else {
     console.warn('Ustawienia: nie udało się połączyć z bazą (zostają w przeglądarce, wyślą się później):', tekst);
@@ -128,16 +129,46 @@ function ustOdswiezModul(klucz) {
   } catch (e) { console.warn('Ustawienia: odświeżenie modułu', klucz, e); }
 }
 
-// pobiera ustawienia z bazy do localStorage; zwraca listę kluczy, które się zmieniły
+// pobiera ustawienia z bazy do localStorage; zwraca listę kluczy, które się zmieniły (null = nie udało się).
+// Czeka najwyżej UST_CZEKAJ_MS; odpowiedź, która przyjdzie później, nie przepada: trafia do przeglądarki
+// i do modułów w tle (darmowy Supabase po przerwie potrafi odpowiadać kilka sekund), a dopiero potem
+// zaczyna się wysyłanie zmian. Błąd sieci = ponowna próba za UST_PONOW_MS.
 async function ustPobierz() {
-  let wynik;
-  try {
-    wynik = await Promise.race([
-      db.from('ustawienia').select('dane').eq('user_id', mojeId).maybeSingle(),
-      new Promise((ok) => setTimeout(() => ok({ error: { message: 'baza nie odpowiada' }, czas: true }), UST_CZEKAJ_MS))
-    ]);
-  } catch (e) { wynik = { error: e }; }
-  if (!wynik || wynik.error) { ustBlad(wynik ? wynik.error : 'brak odpowiedzi'); return null; }
+  const zapytanie = (async () => {
+    try { return await db.from('ustawienia').select('dane').eq('user_id', mojeId).maybeSingle(); }
+    catch (e) { return { error: e }; }
+  })();
+  const CZAS = {};
+  const wynik = await Promise.race([zapytanie, new Promise((ok) => setTimeout(() => ok(CZAS), UST_CZEKAJ_MS))]);
+  if (wynik !== CZAS) return ustPrzyjmij(wynik);
+  console.warn('Ustawienia: baza odpowiada wolno, aplikacja startuje z ustawieniami z przeglądarki.');
+  zapytanie.then((pozny) => {
+    const zmienione = ustPrzyjmij(pozny);
+    if (zmienione) zmienione.forEach(ustOdswiezModul);
+    if (zmienione && ustOczekujace().length) ustWyslij();
+  });
+  return null;
+}
+
+let ustPonowCzas = null;
+function ustPonowPozniej() {
+  if (ustGotowe || ustBezTabeli || ustPonowCzas) return;
+  ustPonowCzas = setTimeout(async () => {
+    ustPonowCzas = null;
+    if (ustGotowe || ustBezTabeli) return;
+    const zmienione = await ustPobierz();
+    if (zmienione) zmienione.forEach(ustOdswiezModul);
+    if (zmienione && ustOczekujace().length) ustWyslij();
+  }, UST_PONOW_MS);
+}
+
+// odpowiedź bazy → localStorage; zwraca zmienione klucze albo null przy błędzie
+function ustPrzyjmij(wynik) {
+  if (!wynik || wynik.error) {
+    ustBlad(wynik ? wynik.error : 'brak odpowiedzi');
+    ustPonowPozniej();
+    return null;
+  }
 
   const zBazy = wynik.data && wynik.data.dane && typeof wynik.data.dane === 'object' ? wynik.data.dane : {};
   const oczekujace = ustOczekujace();
@@ -193,9 +224,10 @@ async function ustWczytaj() {
 
 // powrót do karty: wyślij zaległe, pobierz zmiany z innych urządzeń (bez przeładowania)
 document.addEventListener('visibilitychange', async () => {
-  if (!ustGotowe || ustBezTabeli) return;
-  if (document.visibilityState === 'hidden') { if (ustOczekujace().length) ustWyslij(); return; }
-  if (Date.now() - ustOstatnio < UST_POWROT_MS) return;
+  if (ustBezTabeli || !mojeId) return;
+  if (document.visibilityState === 'hidden') { if (ustGotowe && ustOczekujace().length) ustWyslij(); return; }
+  // jeszcze nie wczytano z bazy (wolny start, błąd sieci): spróbuj od razu
+  if (ustGotowe && Date.now() - ustOstatnio < UST_POWROT_MS) return;
   const zmienione = await ustPobierz();
   if (zmienione) zmienione.forEach(ustOdswiezModul);
   if (ustOczekujace().length) ustWyslij();

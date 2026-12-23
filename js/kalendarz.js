@@ -1,7 +1,7 @@
 // Kalendarz: wydarzenia (z powtarzaniem, kolorem/kategorią, miejscem i przypomnieniem), wspólne wydarzenia
 // z uprawnieniami (edycja, zapraszanie; usunięcie zatwierdza właściciel) i terminy zadań.
 // Cztery widoki (przycisk Widok ▾): miesiąc (domyślny), tydzień z godzinami, lista, miesiąc + lista.
-// Baza: sql/kalendarz.sql (tabele wydarzenia i wydarzenia_osoby, RLS i wyzwalacze pilnują uprawnień).
+// Baza: sql/kalendarz/kalendarz.sql (tabele wydarzenia i wydarzenia_osoby, RLS i wyzwalacze pilnują uprawnień).
 // Wczytywany przy starcie (app.js), bo przypomnienia działają w każdej sekcji, i przy każdym wejściu do sekcji.
 // Powtórzenia liczy przeglądarka: w bazie jest jeden wiersz na serię, zmiana dotyczy całej serii.
 
@@ -29,7 +29,7 @@ let kalOsoby = [];                   // wiersze wydarzenia_osoby
 let kalZadania = [];                 // zadania z terminem
 let kalZadaniaWszystkie = [];         // wszystkie widoczne zadania (do przypinania do wydarzeń)
 let kalPrzypiete = [];                // wiersze wydarzenia_zadania (zadania przypięte do wydarzeń)
-let kalBrakPrzypiec = false;          // brak tabeli wydarzenia_zadania (nie uruchomiono sql/kalendarz_zadania.sql)
+let kalBrakPrzypiec = false;          // brak tabeli wydarzenia_zadania (nie uruchomiono sql/kalendarz/kalendarz_zadania.sql)
 let kalNazwy = {};                   // user_id -> nazwa
 let kalFiltr = null;                 // null = wszystko, '' = bez kategorii, inaczej nazwa kategorii
 let kalListaDni = 60;                // zasięg widoku listy
@@ -153,7 +153,7 @@ async function wczytajKalendarz() {
   if (w.error) {
     kalBrakTabel = /wydarzenia|relation|schema cache|does not exist/i.test(w.error.message);
     blad.textContent = kalBrakTabel
-      ? 'Brak tabel kalendarza w bazie. Uruchom plik sql/kalendarz.sql w Supabase (SQL Editor). Terminy zadań działają bez niego.'
+      ? 'Brak tabel kalendarza w bazie. Uruchom plik sql/kalendarz/kalendarz.sql w Supabase (SQL Editor). Terminy zadań działają bez niego.'
       : 'Nie udało się wczytać wydarzeń: ' + w.error.message;
     blad.hidden = false;
     kalWydarzenia = [];
@@ -168,7 +168,7 @@ async function wczytajKalendarz() {
   kalZadania = kalZadaniaWszystkie.filter((t) => t.due_date);
   kalBrakPrzypiec = !!p.error;
   kalPrzypiete = p.error ? [] : p.data;
-  if (p.error && !w.error) console.warn('Kalendarz: brak przypiętych zadań (uruchom sql/kalendarz_zadania.sql):', p.error.message);
+  if (p.error && !w.error) console.warn('Kalendarz: brak przypiętych zadań (uruchom sql/kalendarz/kalendarz_zadania.sql):', p.error.message);
 
   const ids = kalWydarzenia.map((x) => x.user_id).concat(kalOsoby.map((x) => x.user_id),
     kalWydarzenia.map((x) => x.usun_prosba).filter(Boolean));
@@ -765,7 +765,7 @@ function kalInfoOkna(tekst) {
   el('kalOknoInfo').textContent = tekst;
 }
 
-// ===== ZADANIA PRZYPIĘTE DO WYDARZENIA (tabela wydarzenia_zadania, sql/kalendarz_zadania.sql) =====
+// ===== ZADANIA PRZYPIĘTE DO WYDARZENIA (tabela wydarzenia_zadania, sql/kalendarz/kalendarz_zadania.sql) =====
 // W okienku wydarzenia checklista: odhaczanie (tylko własne zadania, jak w sekcji Zadania), tytuł otwiera
 // zadanie, ✕ odpina. Przypinać może osoba, która może edytować wydarzenie: istniejące zadanie
 // (wyszukiwarka) albo nowe (tytuł, termin = dzień wydarzenia). Opcjonalnie osoby z wydarzenia trafiają
@@ -823,7 +823,7 @@ function kalRysujZadaniaWyd(w) {
     box.hidden = false;
     el('kalZadLicznik').textContent = '';
     el('kalZadPasek').hidden = true;
-    lista.append(kalEl('li', 'kalPusto', 'Przypinanie zadań wymaga jednego pliku SQL: uruchom sql/kalendarz_zadania.sql w Supabase (SQL Editor).'));
+    lista.append(kalEl('li', 'kalPusto', 'Przypinanie zadań wymaga jednego pliku SQL: uruchom sql/kalendarz/kalendarz_zadania.sql w Supabase (SQL Editor).'));
     el('kalZadAkcje').hidden = true;
     kalZadZamknijFormularze();
     return;
@@ -1056,14 +1056,20 @@ async function kalPoZmianie(info) {
   if (info) kalInfoOkna(info);
 }
 
+// Usuń (też całą serię i zatwierdzenie prośby o usunięcie) = przeniesienie do archiwum (archiwum.js);
+// osoby z wydarzenia widzą je w swoim archiwum, przywraca tylko właściciel
 async function kalUsunWydarzenie(w) {
-  const pytanie = w.powtarzanie === 'brak' ? 'Usunąć wydarzenie „' + w.tytul + '”?' : 'Usunąć całą serię „' + w.tytul + '” (wszystkie powtórzenia)?';
-  if (!confirm(pytanie)) return;
-  const { error } = await db.from('wydarzenia').delete().eq('id', w.id);
-  if (error) { kalInfoOkna('Błąd: ' + error.message); return; }
-  el('kalOkno').close();
-  await wczytajKalendarz();
+  await arPrzenies('wydarzenie', w.id, async () => {
+    if (el('kalOkno').open) el('kalOkno').close();
+    await wczytajKalendarz();
+  });
 }
+
+// archiwum: przycisk w #kalPrawa, widok zamiast filtrów i kalendarza
+const kalArchiwum = el('kalPrawa') ? arPodepnijSekcje({
+  rodzaj: 'wydarzenie', kontener: el('kalendarz'), pasek: el('kalPrawa'), idWidoku: 'kalArchiwum',
+  zostaw: [el('kalPasek')], przed: el('kalWidok'), poZmianie: () => wczytajKalendarz()
+}) : null;
 
 async function kalUstawProsbe(w, kto) {
   const { error } = await db.from('wydarzenia').update({ usun_prosba: kto }).eq('id', w.id);
@@ -1365,7 +1371,7 @@ function kalPokazPolaZalezne() {
 
 // w = null: nowe wydarzenie (domyslne: { data, od })
 function kalOtworzEdycje(w, domyslne) {
-  if (kalBrakTabel) { alert('Najpierw uruchom sql/kalendarz.sql w Supabase (SQL Editor).'); return; }
+  if (kalBrakTabel) { alert('Najpierw uruchom sql/kalendarz/kalendarz.sql w Supabase (SQL Editor).'); return; }
   kalZbudujKolory();
   kalEdytowane = w ? w.id : null;
   if (!w) kalOtwarte = null;

@@ -230,12 +230,9 @@ async function dodajTalie() {
   if (pole) pole.focus();
 }
 
+// Usuń = przeniesienie do archiwum razem z fiszkami (archiwum.js); fiszki talii w archiwum nie trafiają do powtórki
 async function usunTalie(id) {
-  if (!confirm('Usunąć talię razem ze wszystkimi fiszkami?')) return;
-  const { error } = await db.from('talie').delete().eq('id', id);
-  if (error) return alert('Błąd: ' + error.message);
-  delete talieStan[id];
-  wczytajTalie();
+  await arPrzenies('talia', id, async () => { delete talieStan[id]; await wczytajTalie(); });
 }
 
 async function dodajFiszke(talia_id, przodIn, tylIn) {
@@ -542,3 +539,9 @@ document.addEventListener('keydown', (e) => {
     }
   }
 });
+
+// archiwum talii: przycisk nad listą, widok zamiast zakładki
+const taliaArchiwum = el('taliaPasek') ? arPodepnijSekcje({
+  rodzaj: 'talia', kontener: el('naTalie'), pasek: el('taliaPasek'), idWidoku: 'taliaArchiwum',
+  zostaw: [el('taliaPasek')], poZmianie: () => wczytajTalie()
+}) : null;

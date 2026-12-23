@@ -50,20 +50,16 @@ function rysujNotatki() {
   });
 }
 
-// Usuń: najpierw pliki z notatki (uprawnienie w Storage sprawdza notatkę), potem notatka
+// Usuń = przeniesienie do archiwum (archiwum.js); pliki zostają do przywrócenia albo do usunięcia na zawsze
 function przyciskUsunNotatke(n) {
-  const b = document.createElement('button');
-  b.textContent = 'Usuń';
-  b.id = `usun-notes-${n.id}`;
-  b.className = 'btn-usun';
-  b.onclick = async () => {
-    await zalUsunObiektu('notatka', n.id);
-    const { error } = await db.from('notes').delete().eq('id', n.id);
-    if (error) alert('Błąd: ' + error.message);
-    wczytajNotatki();
-  };
-  return b;
+  return arPrzyciskUsun('notatka', n.id, wczytajNotatki);
 }
+
+// archiwum: przycisk w #notPasek, widok zamiast formularza i listy
+const notArchiwum = el('notPasek') ? arPodepnijSekcje({
+  rodzaj: 'notatka', kontener: el('notatki'), pasek: el('notPasek'), idWidoku: 'notArchiwum',
+  zostaw: [el('notatki').querySelector('h2'), el('notPasek')], poZmianie: () => wczytajNotatki()
+}) : null;
 
 async function dodajNotatke() {
   const tytul = el('notatkaTytul').value.trim();
@@ -74,6 +70,7 @@ async function dodajNotatke() {
   const { data, error } = await db.from('notes').insert({ title: tytul, content: tresc }).select('id').single();
   if (error) { alert('Błąd: ' + error.message); return; }
   await zalPrzypisz(tresc, 'notatka', data.id);
+  await gwPoUtworzeniu('notatkaGw', 'notatka', data.id);   // ★ przy tytule (gwiazdki.js)
 
   el('notatkaTytul').value = '';
   el('notatkaTresc').value = '';

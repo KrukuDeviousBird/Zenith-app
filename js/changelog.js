@@ -1,4 +1,4 @@
-// Changelog: wpisy administratora (tabela changelog, sql/changelog.sql) oraz wydania (Releases) i commity
+// Changelog: wpisy administratora (tabela changelog, sql/dodatki/changelog.sql) oraz wydania (Releases) i commity
 // z GitHuba (publiczne API bez tokenu; repozytorium i zapytania biorą funkcje repoGithub() i zapytanieGithub()
 // z zasoby.js). Trzy wyglądy do wyboru przyciskiem Widok ▾: oś czasu (z filtrem), dwie kolumny, zakładki.
 // Czytać mogą wszyscy zalogowani; przycisk „+ Nowy wpis”, Edytuj i Usuń (też przy commitach i wydaniach:
@@ -101,7 +101,7 @@ async function chWczytajWpisy() {
   const blad = el('chBlad');
   if (error) {
     chWpisy = [];
-    blad.textContent = 'Nie udało się wczytać wpisów (' + error.message + '). Czy uruchomiono sql/changelog.sql?';
+    blad.textContent = 'Nie udało się wczytać wpisów (' + error.message + '). Czy uruchomiono sql/dodatki/changelog.sql?';
     blad.hidden = false;
     return;
   }
@@ -129,7 +129,7 @@ async function chUstawUkrycie(rodzaj, poz, ukryj) {
   const { error } = ukryj
     ? await db.from('changelog_ukryte').insert({ rodzaj, klucz })
     : await db.from('changelog_ukryte').delete().eq('rodzaj', rodzaj).eq('klucz', klucz);
-  if (error && error.code !== '23505') { alert('Błąd: ' + error.message + (error.code === '42P01' ? ' (uruchom ponownie sql/changelog.sql)' : '')); return; }
+  if (error && error.code !== '23505') { alert('Błąd: ' + error.message + (error.code === '42P01' ? ' (uruchom ponownie sql/dodatki/changelog.sql)' : '')); return; }
   await chWczytajUkryte();
   rysujChangelog();
 }

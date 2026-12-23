@@ -55,6 +55,15 @@
     gap: 6px;
 }
 
+/* ★ przy polu tytułu w formularzach tworzenia */
+#aplikacja .gwNowy {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    flex: none;
+}
+
 /* WYGLĄD (#aplikacja: style sekcji dla span, np. w liście zadań, nie przykrywają koloru ★) */
 #aplikacja .gwZnak {
     background-color: transparent;
@@ -63,6 +72,31 @@
 }
 
 .gwPrzycisk.gwOznaczony {
+    color: #A7A7E1;
+}
+
+/* przełącznik ★: szary bez gwiazdki, w kolorze akcentu z gwiazdką */
+#aplikacja .gwNowy {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid #423B49;
+    border-radius: 6px;
+    background-color: transparent;
+    color: #9CA3AF;
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+#aplikacja .gwNowy:hover,
+#aplikacja .gwNowy:focus-visible {
+    border-color: #A7A7E1;
+}
+
+#aplikacja .gwNowy[aria-pressed="true"] {
+    border-color: #A7A7E1;
     color: #A7A7E1;
 }
 

@@ -1,0 +1,287 @@
+/* Zenith: rangi za sekcje (js/rangi.js)
+   Najpierw mechanika (układ), potem wygląd w kolorach aplikacji
+   (napisany przez Claude, możesz go dowolnie zmieniać). Kolor sekcji to zmienna --ra-kolor z JS. */
+
+/* ===================== MECHANIKA ===================== */
+
+.raZnaczki {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.raZnaczek,
+.raWiecej {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.raWiersz {
+  display: grid;
+  grid-template-columns: minmax(80px, 110px) minmax(80px, 110px) 1fr minmax(10em, 16em);
+  align-items: center;
+  gap: 10px;
+}
+
+.raMoje .raWiersz {
+  grid-template-columns: minmax(80px, 110px) minmax(80px, 110px) 1fr minmax(10em, 16em) 10.5em;
+}
+
+.raPasek {
+  display: block;
+  height: 10px;
+  overflow: hidden;
+}
+
+.raPasekWypelnienie {
+  display: block;
+  height: 100%;
+}
+
+.raPokazL {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.raKomunikat:empty,
+.raAdmBlad:empty {
+  display: none;
+}
+
+/* wąski ekran: nazwa + znaczek w linii, pasek i reszta pod spodem */
+@media (max-width: 700px) {
+  .raWiersz,
+  .raMoje .raWiersz {
+    grid-template-columns: 1fr auto;
+  }
+  .raPokazPusty {
+    display: none;
+  }
+  .raPasek,
+  .raBrakuje,
+  .raPokazL {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ===================== WYGLĄD ===================== */
+
+/* globalne * { background-color } ze style.css: bez ciemnych łatek w panelu */
+:where(.raPanel, .raZnaczki) :where(div, span, p, h3, label):not(.raPasek):not(.raPasekWypelnienie):not(.raZnaczek) {
+  background-color: transparent;
+}
+
+.raZnaczek {
+  font-size: 0.75em;
+  padding: 1px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--ra-kolor, #A7A7E1);
+  color: var(--ra-kolor, #A7A7E1);
+  background-color: color-mix(in srgb, var(--ra-kolor, #A7A7E1) 14%, transparent);
+  font-weight: 600;
+}
+
+.raWiecej {
+  font-size: 0.75em;
+  color: #9CA3AF;
+}
+
+.raPanel {
+  margin-top: 14px;
+  padding: 12px 16px;
+  border: 1px solid #423B49;
+  border-radius: 10px;
+}
+
+.raTytul {
+  margin: 0 0 10px;
+  color: #A7A7E1;
+  font-size: 1.05em;
+}
+
+.raLista {
+  display: grid;
+  gap: 8px;
+  color: #E5E7EB;
+}
+
+.raNazwa {
+  color: #E5E7EB;
+}
+
+.raBezPoziomu,
+.raBrakuje,
+.raInfo,
+.raPusto {
+  color: #9CA3AF;
+  font-size: 0.9em;
+}
+
+.raPasek {
+  background-color: #423B49;
+  border-radius: 6px;
+}
+
+.raPasekWypelnienie {
+  background-color: var(--ra-kolor, #A7A7E1);
+  border-radius: 6px;
+}
+
+.raUkryta {
+  opacity: 0.5;
+}
+
+.raPokazL {
+  color: #9CA3AF;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+
+.raPokaz {
+  accent-color: #A7A7E1;
+}
+
+.raKomunikat {
+  margin: 8px 0 0;
+  color: #F87171;
+  font-size: 0.9em;
+}
+
+/* ===================== USTAWIENIA RANG (admin) ===================== */
+
+/* mechanika */
+.raAdmProgi {
+  display: inline-grid;
+  grid-template-columns: repeat(5, 5.5em);
+  gap: 6px;
+}
+
+#raAdmPoziomy {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(6em, 1fr));
+  gap: 6px;
+}
+
+.raAdmSekcjaGora,
+.raAdmZrodlo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.raAdmZrodloNazwa {
+  min-width: 11em;
+}
+
+.raAdmPrzyciski {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.raAdmProg,
+.raAdmPoziom,
+.raAdmKolorHex {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+.raAdmKolorHex {
+  width: 6.5em;
+}
+
+.raAdmInfo:empty {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  #raAdmPoziomy,
+  .raAdmProgi {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: 100%;
+  }
+}
+
+/* wygląd */
+:where(#uzRangi) :where(div, span, p, fieldset, legend, label, strong):not(.raZnaczek) {
+  background-color: transparent;
+}
+
+.raAdmPomoc {
+  color: #9CA3AF;
+  font-size: 0.9em;
+}
+
+.raAdmGrupa {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px solid #423B49;
+  border-radius: 10px;
+}
+
+.raAdmGrupa legend {
+  padding: 0 6px;
+  color: #A7A7E1;
+}
+
+.raAdmSekcja {
+  padding: 10px 0;
+  border-bottom: 1px solid #423B49;
+  display: grid;
+  gap: 8px;
+}
+
+.raAdmSekcja:last-child {
+  border-bottom: none;
+}
+
+.raAdmNazwa {
+  color: #E5E7EB;
+  min-width: 6em;
+}
+
+.raAdmWylaczona .raAdmZrodlo,
+.raAdmWylaczona .raAdmPodglad {
+  opacity: 0.4;
+}
+
+.raAdmZrodloNazwa,
+.raAdmBezZrodel,
+.raAdmWlaczonaL {
+  color: #9CA3AF;
+  font-size: 0.9em;
+}
+
+.raAdmBezZrodel {
+  margin: 0;
+}
+
+/* pola mają wygląd z #uzytkownicy input[type="text"] (uzytkownicy.css); tu tylko złe wartości */
+#uzytkownicy #uzRangi input.zly {
+  border-color: #F87171;
+  outline: 1px solid #F87171;
+}
+
+.raAdmKolor {
+  width: 2.2em;
+  height: 1.8em;
+  padding: 0;
+  border: 1px solid #423B49;
+  border-radius: 6px;
+  background-color: transparent;
+  cursor: pointer;
+}
+
+.raAdmBlad {
+  color: #F87171;
+}
+
+.raAdmInfo {
+  color: #A7A7E1;
+}

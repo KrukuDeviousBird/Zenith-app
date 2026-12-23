@@ -4,7 +4,7 @@
 // (--wyg-tlo, --wyg-ramki...), wybierane według tego, czego kolor dotyczy (tło, tekst, ramka).
 // Domyślne wartości zmiennych to obecne kolory, więc bez własnego motywu nic się nie zmienia.
 // - aktywny motyw: localStorage `zenithMotyw` (JSON { nazwa, zrodlo, kolory }), na koncie przez ustawienia.js,
-// - własne motywy: tabela `motywy` (sql/motywy.sql), widoczne też w profilu (Użytkownicy → profil osoby),
+// - własne motywy: tabela `motywy` (sql/uzytkownicy/motywy.sql), widoczne też w profilu (Użytkownicy → profil osoby),
 // - edytor: Użytkownicy → Wygląd (#uzWyglad), zmiany od razu widać w całej aplikacji,
 // - przymierzanie cudzego motywu: pasek #wygPrzymiarka na dole strony,
 // - grafika tła (część motywu): warstwy #wygGrafika i #wygNakladka pod stroną; zwykłe elementy
@@ -384,7 +384,7 @@ function wygWczytajAktywny() {
 // ===== 3. edytor i listy (Użytkownicy → Wygląd) =====
 
 let wygMoje = [];            // moje motywy z bazy: { id, nazwa, kolory, widoczny, grafika }
-let wygBrakTabeli = false;   // sql/motywy.sql nieuruchomiony
+let wygBrakTabeli = false;   // sql/uzytkownicy/motywy.sql nieuruchomiony
 let wygBrakGrafiki = false;  // tabela jest, ale bez kolumny grafika (stara wersja motywy.sql)
 let wygEdycja = null;        // { id (null = nowy), nazwa, kolory, widoczny, grafika }
 let wygPrzymiarka = null;    // przymierzany motyw: { nazwa, autor, kolory, grafika, zrodlo }
@@ -419,8 +419,8 @@ function wygBrakTabeliBlad(error) {
   return !!error && (error.code === '42P01' || error.code === 'PGRST205' || /motywy/.test(error.message || '') && /exist|find|schema/i.test(error.message || ''));
 }
 
-const WYG_SQL = 'Własne motywy wymagają tabeli w bazie: uruchom sql/motywy.sql (Supabase → SQL Editor). Gotowe motywy działają bez niej.';
-const WYG_SQL_GRAFIKA = 'Grafika tła wymaga nowej wersji tabeli: uruchom jeszcze raz sql/motywy.sql (Supabase → SQL Editor). Kolory działają bez tego.';
+const WYG_SQL = 'Własne motywy wymagają tabeli w bazie: uruchom sql/uzytkownicy/motywy.sql (Supabase → SQL Editor). Gotowe motywy działają bez niej.';
+const WYG_SQL_GRAFIKA = 'Grafika tła wymaga nowej wersji tabeli: uruchom jeszcze raz sql/uzytkownicy/motywy.sql (Supabase → SQL Editor). Kolory działają bez tego.';
 
 // motywy z tabeli; gdy brak kolumny grafika, pobiera bez niej
 async function wygPobierzMotywy(filtr) {

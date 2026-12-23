@@ -4,9 +4,9 @@
 // Wysuwanie robi menu.css (klasa "otwarty"). Wybór sekcji korzysta z funkcji pokaz() z app.js.
 // Pozycja "Resources" jest dopisywana przez zasoby.js, dlatego zasoby.js musi być wczytany przed tym plikiem.
 (function () {
-  const SEKCJE = ['glowna', 'kalendarz', 'zadania', 'notatki', 'trening', 'nauka', 'linki', 'uzytkownicy', 'hasla', 'admin', 'changelog', 'zasoby'];
+  const SEKCJE = ['glowna', 'kalendarz', 'zadania', 'notatki', 'trening', 'kalorie', 'nauka', 'linki', 'uzytkownicy', 'hasla', 'admin', 'changelog', 'zasoby'];
   // sekcja z podmenu -> nazwa funkcji, która przełącza jej zakładki
-  const PRZELACZNIKI = { trening: 'pokazTr', nauka: 'pokazNa', linki: 'pokazLi', uzytkownicy: 'pokazUz' };
+  const PRZELACZNIKI = { trening: 'pokazTr', kalorie: 'pokazKc', nauka: 'pokazNa', linki: 'pokazLi', uzytkownicy: 'pokazUz' };
 
   const przycisk = document.getElementById('menuBtn');
   const panel = document.getElementById('menuPanel');

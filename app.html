@@ -12,6 +12,8 @@
   <link rel="stylesheet" href="./css/zadania.css">
   <link rel="stylesheet" href="./css/notatki.css">
   <link rel="stylesheet" href="./css/trening.css">
+  <link rel="stylesheet" href="./css/trprofil.css">
+  <link rel="stylesheet" href="./css/kalorie.css">
   <link rel="stylesheet" href="./css/hasla.css">
   <link rel="stylesheet" href="./css/nauka.css">
   <link rel="stylesheet" href="./css/linki.css">
@@ -24,6 +26,9 @@
   <link rel="stylesheet" href="./css/kategorie.css">
   <link rel="stylesheet" href="./css/wyglad.css">
   <link rel="stylesheet" href="./css/gwiazdki.css">
+  <link rel="stylesheet" href="./css/czas.css">
+  <link rel="stylesheet" href="./css/archiwum.css">
+  <link rel="stylesheet" href="./css/rangi.css">
 </head>
 
 <body>
@@ -60,6 +65,17 @@
             <li><button class="btn menu-podpozycja" data-pod="trSesja">Treningi</button></li>
             <li><button class="btn menu-podpozycja" data-pod="trStaty">Statystyki</button></li>
             <li><button class="btn menu-podpozycja" data-pod="trOsiagi">Nowe osiągi</button></li>
+            <li><button class="btn menu-podpozycja" data-pod="trProfil">Profil</button></li>
+          </ul>
+        </li>
+        <li>
+          <!-- Kalorie: dziennik jedzenia, cel i masa, moje produkty (js/kalorie.js, pokazKc) -->
+          <button id="menuKalorie" class="btn menu-pozycja menu-grupa" data-sekcja="kalorie"
+            aria-expanded="false" aria-controls="menuKaloriePod">Kalorie <span class="menu-strzalka">&#9656;</span></button>
+          <ul id="menuKaloriePod" class="menu-podlista" hidden>
+            <li><button class="btn menu-podpozycja" data-pod="kcDzien">Dzień</button></li>
+            <li><button class="btn menu-podpozycja" data-pod="kcCel">Cel i masa</button></li>
+            <li><button class="btn menu-podpozycja" data-pod="kcProdukty">Moje produkty</button></li>
           </ul>
         </li>
         <li>
@@ -84,6 +100,7 @@
             <li><button class="btn menu-podpozycja" data-pod="liLista">Lista linków</button></li>
           </ul>
         </li>
+        <li><button class="btn menu-pozycja" data-sekcja="hasla">Hasła</button></li>
         <li>
           <!-- Użytkownicy: wybór opcji wywołuje pokazUz() z uzytkownicy.js -->
           <button id="menuUzytkownicy" class="btn menu-pozycja menu-grupa" data-sekcja="uzytkownicy"
@@ -93,12 +110,12 @@
             <li><button class="btn menu-podpozycja" data-pod="uzLista">Wszyscy użytkownicy</button></li>
             <li><button class="btn menu-podpozycja" data-pod="uzUdostepnione">Udostępnione</button></li>
             <li><button class="btn menu-podpozycja" data-pod="uzWyglad">Wygląd</button></li>
+            <li id="menuRangiLi" hidden><button class="btn menu-podpozycja" data-pod="uzRangi">Rangi</button></li>
           </ul>
         </li>
-        <li><button class="btn menu-pozycja" data-sekcja="hasla">Hasła</button></li>
+        <li><button class="btn menu-pozycja" data-sekcja="changelog">Changelog</button></li>
         <!-- Admin: odsłaniane tylko administratorowi (uzytkownicy.js); baza i tak sprawdza rolę -->
         <li id="menuAdminLi" hidden><button class="btn menu-pozycja" data-sekcja="admin">Admin</button></li>
-        <li><button class="btn menu-pozycja" data-sekcja="changelog">Changelog</button></li>
       </ul>
     </nav>
 
@@ -213,7 +230,7 @@
     </div>
 
     <!-- ===================== KALENDARZ ===================== -->
-    <!-- obsługa w js/kalendarz.js, baza: sql/kalendarz.sql; widok (miesiac | tydzien | lista | obok) pamięta przeglądarka -->
+    <!-- obsługa w js/kalendarz.js, baza: sql/kalendarz/kalendarz.sql; widok (miesiac | tydzien | lista | obok) pamięta przeglądarka -->
     <div id="kalendarz" hidden>
       <div id="kalPasek">
         <h2 id="kalNaglowek">Kalendarz</h2>
@@ -282,7 +299,7 @@
             <button id="kalOsobaDodaj" class="btn" type="button">Dodaj osobę</button>
           </div>
         </div>
-        <!-- zadania przypięte do wydarzenia (sql/kalendarz_zadania.sql) -->
+        <!-- zadania przypięte do wydarzenia (sql/kalendarz/kalendarz_zadania.sql) -->
         <div id="kalZadaniaWyd">
           <h4 class="kalZadTytul">Zadania <span id="kalZadLicznik"></span></h4>
           <progress id="kalZadPasek" max="1" value="0" hidden></progress>
@@ -477,7 +494,7 @@
         <!-- formularz dodawania: na stałe w układzie „formularz na górze”, w pozostałych przenoszony do okienka -->
         <div id="zadFormularz">
           <p>
-            <input id="zadanieTytul" type="text" placeholder="Tytuł zadania">
+            <input id="zadanieTytul" type="text" placeholder="Tytuł zadania"> <button id="zadanieGw" class="btn gwNowy" type="button" aria-pressed="false" aria-label="Z gwiazdką" title="Dodaj zadanie z gwiazdką">★</button>
             Termin: <input id="zadanieTermin" type="date">
           </p>
           <p class="zadKatPole">
@@ -506,6 +523,7 @@
           <button id="odswiezSzczegoly" class="btn" onclick="odswiezSzczegoly()">Odśwież</button>
           <button id="szEksportBtn" class="btn" type="button" aria-haspopup="dialog">⬇ Eksportuj to zadanie</button>
           <button id="szGwiazdkaBtn" class="btn gwPrzycisk" type="button" aria-pressed="false">Oznacz gwiazdką</button>
+          <button id="szArchiwizujBtn" class="btn" type="button" hidden>🗄 Archiwizuj</button>
         </p>
 
         <!-- zadanie: podgląd, a po kliknięciu „Edytuj” (tylko właściciel) formularz w tym samym polu -->
@@ -624,9 +642,10 @@
     <!-- ===================== NOTATKI ===================== -->
     <div id="notatki" hidden>
       <h2>Notatki</h2>
-      <p><input id="notatkaTytul" type="text" placeholder="Tytuł"></p>
+      <p><input id="notatkaTytul" type="text" placeholder="Tytuł"> <button id="notatkaGw" class="btn gwNowy" type="button" aria-pressed="false" aria-label="Z gwiazdką" title="Dodaj notatkę z gwiazdką">★</button></p>
       <p><textarea id="notatkaTresc" rows="4" cols="40" placeholder="Treść" data-zalaczniki></textarea></p>
       <button id="zapiszNotatke" class="btn" onclick="dodajNotatke()">Zapisz notatkę</button>
+      <div id="notPasek"></div>   <!-- przycisk „🗄 Archiwum (N)” (archiwum.js) -->
       <div id="notFiltr" role="group" aria-label="Filtr notatek" hidden></div>
       <ul id="listaNotatek"></ul>
     </div>
@@ -734,6 +753,27 @@
         <div id="trRekordy" hidden></div>
         <div id="trSiatka" hidden></div>
       </div>
+
+      <!-- ---------- PROFIL (js/trprofil.js): ludzik z partiami ciała i rangami treningowymi ---------- -->
+      <div id="trProfil" hidden>
+        <h3>Profil</h3>
+        <p id="tpInfo">Ranga partii liczy się ze średniej wszystkich jej ćwiczeń: średnie najlepsze szacowane maksimum i średni progres od pierwszego treningu muszą naraz przekroczyć próg. Profil widzisz tylko Ty.</p>
+        <p id="tpBlad" role="alert"></p>
+        <div id="tpUklad">
+          <div id="tpLudzikBox">
+            <div id="tpLudzik" aria-label="Ludzik z partiami ciała"></div>
+            <div id="tpLegenda"></div>
+          </div>
+          <div id="tpListaBox">
+            <div id="tpLista"></div>
+          </div>
+        </div>
+        <details id="tpCwiczenia">
+          <summary id="tpCwTytul">Ćwiczenia i partie</summary>
+          <p class="tpPomoc">Partię podpowiada nazwa ćwiczenia. Zmiana zapisuje się od razu. „— brak —” = ćwiczenie nie liczy się do żadnej partii.</p>
+          <ul id="tpCwLista"></ul>
+        </details>
+      </div>
     </div>
 
     <!-- okienko treningu: formularz (układ „Formularz w okienku”) albo plan (widoki bez panelu obok) -->
@@ -743,6 +783,115 @@
         <button id="trOknoZamknij" class="btn" type="button" aria-label="Zamknij">✕</button>
       </div>
       <div id="trOknoTresc"></div>
+    </dialog>
+
+    <!-- ===================== KALORIE ===================== -->
+    <!-- obsługa: js/kalorie.js (+ lista produktów js/kalorie-produkty.js); podstrony przełącza pokazKc() z podmenu Kalorie -->
+    <div id="kalorie" hidden>
+      <div id="kcNav"><h2>Kalorie</h2></div>
+      <p id="kcBlad" hidden></p>
+
+      <!-- ---------- DZIEŃ ---------- -->
+      <div id="kcDzien">
+        <div id="kcDzienNawigacja">
+          <button id="kcPoprzedni" class="btn" type="button" aria-label="Poprzedni dzień">◀</button>
+          <h3 id="kcDzienTytul">Dziś</h3>
+          <button id="kcNastepny" class="btn" type="button" aria-label="Następny dzień">▶</button>
+          <button id="kcDzisBtn" class="btn" type="button" hidden>Dziś</button>
+        </div>
+        <div id="kcPosilki"></div>
+        <div id="kcPodsumowanie" aria-live="polite"></div>
+      </div>
+
+      <!-- ---------- CEL I MASA ---------- -->
+      <div id="kcCel" hidden>
+        <h3>Cel i masa</h3>
+        <div id="kcCelUklad">
+          <form id="kcCelForm" autocomplete="off">
+            <label>Płeć
+              <select id="kcPlec"><option value="">—</option><option value="m">Mężczyzna</option><option value="k">Kobieta</option></select>
+            </label>
+            <label>Rok urodzenia <input id="kcRok" type="text" inputmode="numeric" maxlength="4"></label>
+            <label>Wzrost (cm) <input id="kcWzrost" type="text" inputmode="decimal"></label>
+            <label>Aktywność <select id="kcAktywnosc"></select></label>
+            <label>Masa docelowa (kg) <input id="kcMasaCel" type="text" inputmode="decimal"></label>
+            <label>Tempo <select id="kcTempo"></select></label>
+            <details id="kcWlasne">
+              <summary>Własny cel (zastępuje wyliczony)</summary>
+              <p class="kcPomoc">Puste pole = wartość wyliczona.</p>
+              <label>kcal <input id="kcWlKcal" type="text" inputmode="decimal"></label>
+              <label>Białko (g) <input id="kcWlB" type="text" inputmode="decimal"></label>
+              <label>Tłuszcze (g) <input id="kcWlT" type="text" inputmode="decimal"></label>
+              <label>Węglowodany (g) <input id="kcWlW" type="text" inputmode="decimal"></label>
+            </details>
+            <button id="kcCelZapisz" class="btn" type="submit">Zapisz cel</button>
+            <p id="kcCelInfo" aria-live="polite"></p>
+          </form>
+          <div id="kcWyliczenie" aria-live="polite"></div>
+        </div>
+        <div id="kcMasa">
+          <h4>Dziennik masy</h4>
+          <div class="kcMasaFormularz">
+            <label>Dzień <input id="kcMasaDzien" type="date"></label>
+            <label>Masa (kg) <input id="kcMasaKg" type="text" inputmode="decimal"></label>
+            <button id="kcMasaZapisz" class="btn" type="button">Zapisz masę</button>
+          </div>
+          <p id="kcMasaInfo" aria-live="polite"></p>
+          <div class="kcWykresMasy"><canvas id="kcMasaWykres"></canvas></div>
+          <ul id="kcMasaLista"></ul>
+        </div>
+      </div>
+
+      <!-- ---------- MOJE PRODUKTY ---------- -->
+      <div id="kcProdukty" hidden>
+        <h3>Moje produkty</h3>
+        <div id="kcProdPasek">
+          <input id="kcProdSzukaj" type="search" placeholder="Szukaj w moich produktach…" aria-label="Szukaj w moich produktach">
+          <button id="kcProdNowy" class="btn" type="button">+ Nowy produkt</button>
+        </div>
+        <p id="kcProdInfo" aria-live="polite"></p>
+        <ul id="kcProdLista"></ul>
+      </div>
+    </div>
+
+    <!-- okienko dodawania produktu do dnia / edycji wpisu (js/kalorie.js) -->
+    <dialog id="kcOkno" aria-labelledby="kcOknoTytul">
+      <div class="kcOknoGora">
+        <h3 id="kcOknoTytul">Dodaj produkt</h3>
+        <button id="kcOknoZamknij" class="btn" type="button" aria-label="Zamknij">✕</button>
+      </div>
+      <div id="kcKrokSzukaj">
+        <div class="kcSzukajWiersz">
+          <input id="kcSzukaj" type="search" autocomplete="off" placeholder="Nazwa produktu albo kod kreskowy"
+            aria-label="Szukaj produktu" aria-controls="kcWyniki">
+          <button id="kcSkanuj" class="btn" type="button" hidden>📷 Skanuj</button>
+          <button id="kcNowyProdukt" class="btn" type="button">+ Nowy produkt</button>
+        </div>
+        <div id="kcKamera" hidden><video playsinline muted></video><button id="kcKameraStop" class="btn" type="button">Zatrzymaj</button></div>
+        <div id="kcWyniki" role="listbox" aria-label="Wyniki"></div>
+      </div>
+      <form id="kcKrokProdukt" hidden autocomplete="off">
+        <label class="kcPelne">Nazwa <input id="kcPNazwa" type="text" maxlength="100"></label>
+        <div class="kcPWiersz">
+          <label>Gramy <input id="kcPGramy" type="text" inputmode="decimal"></label>
+          <button id="kcPPorcja" class="btn" type="button" hidden></button>
+          <label>Posiłek <select id="kcPPosilek"></select></label>
+        </div>
+        <fieldset class="kcPNa100">
+          <legend>Na 100 g</legend>
+          <label>kcal <input id="kcPKcal" type="text" inputmode="decimal"></label>
+          <label>Białko (g) <input id="kcPB" type="text" inputmode="decimal"></label>
+          <label>Tłuszcze (g) <input id="kcPT" type="text" inputmode="decimal"></label>
+          <label>Węglowodany (g) <input id="kcPW" type="text" inputmode="decimal"></label>
+        </fieldset>
+        <p id="kcPWynik" aria-live="polite"></p>
+        <p id="kcPUwaga" aria-live="polite"></p>
+        <p id="kcOknoBlad" aria-live="polite"></p>
+        <div class="kcOknoPrzyciski">
+          <button id="kcPWstecz" class="btn" type="button">← Wstecz</button>
+          <button id="kcPDodaj" class="btn" type="submit">Dodaj</button>
+        </div>
+      </form>
     </dialog>
 
     <!-- ===================== NAUKA ===================== -->
@@ -761,6 +910,7 @@
           <button class="btn" onclick="dodajTalie()">Utwórz talię</button>
         </p>
         <h3>Moje talie</h3>
+        <div id="taliaPasek" class="arPasekSekcji"></div>   <!-- 🗄 Archiwum (archiwum.js) -->
         <div id="listaTalii"></div>
       </div>
 
@@ -814,6 +964,7 @@
         <!-- lista -->
         <div id="scLista">
           <h3>Ściągi</h3>
+          <div id="scArchPasek" class="arPasekSekcji"></div>   <!-- 🗄 Archiwum (archiwum.js) -->
           <p>
             <input id="scSzukaj" type="search" placeholder="Szukaj w ściągach" oninput="rysujListeSciag()">
             <select id="scFiltrPrzedmiot" class="naPrzedmiotSelect" data-pusta="Wszystkie przedmioty"
@@ -920,6 +1071,7 @@
         </p>
 
         <h3>Ostatnie sesje</h3>
+        <div id="sePasek" class="arPasekSekcji"></div>   <!-- 🗄 Archiwum (archiwum.js) -->
         <p id="seDzis"></p>
         <ul id="listaSesji"></ul>
       </div>
@@ -961,6 +1113,7 @@
           <button class="btn" onclick="dodajPrzedmiot()">Dodaj przedmiot</button>
         </p>
         <h3>Moje przedmioty</h3>
+        <div id="przPasek" class="arPasekSekcji"></div>   <!-- 🗄 Archiwum (archiwum.js) -->
         <div id="listaPrzedmiotow"></div>
       </div>
     </div>
@@ -977,7 +1130,7 @@
         <h3>Nowy link</h3>
         <p>
           <input id="linkUrl" type="text" inputmode="url" placeholder="Adres, np. youtube.com" autocomplete="off">
-          <input id="linkNazwa" type="text" placeholder="Nazwa (opcjonalnie)" maxlength="60">
+          <input id="linkNazwa" type="text" placeholder="Nazwa (opcjonalnie)" maxlength="60"> <button id="linkGw" class="btn gwNowy" type="button" aria-pressed="false" aria-label="Z gwiazdką" title="Dodaj link z gwiazdką">★</button>
         </p>
         <p class="linkIkonaWybor">
           <label for="linkIkonaPlik">Ikonka (opcjonalnie):</label>
@@ -1256,6 +1409,15 @@
         </div>
       </div>
 
+      <!-- ---------- RANGI: ustawienia (tylko admin; rangi.js, sql/uzytkownicy/rangi.sql) ---------- -->
+      <div id="uzRangi" hidden>
+        <h3>Rangi: ustawienia</h3>
+        <p class="raAdmPomoc">Poziom rangi w sekcji to wyższy z dwóch: według czasu w sekcji albo według aktywności. Progi to wartości potrzebne do kolejnych poziomów (rosnąco). Zmiana dotyczy wszystkich użytkowników.</p>
+        <p id="raAdmBlad" class="raAdmBlad" role="alert"></p>
+        <p id="raAdmInfo" class="raAdmInfo" role="status"></p>
+        <div id="raAdmin"></div>
+      </div>
+
       <!-- okienko z udostępnioną rzeczą: podgląd albo edycja -->
       <dialog id="uzOkno" aria-labelledby="uzOknoTytul">
         <div>
@@ -1283,7 +1445,7 @@
       <div id="sejf" hidden>
         <p><button onclick="zablokujSejf()">Zablokuj sejf</button></p>
         <p id="hasFormularz">
-          <input id="hasSerwis" type="text" placeholder="Serwis, np. Netflix">
+          <input id="hasSerwis" type="text" placeholder="Serwis, np. Netflix"> <button id="hasGw" class="btn gwNowy" type="button" aria-pressed="false" aria-label="Z gwiazdką" title="Dodaj hasło z gwiazdką">★</button>
           <input id="hasLogin" type="text" placeholder="Login lub e-mail" autocomplete="off">
           <input id="hasSekret" type="password" placeholder="Hasło" autocomplete="new-password">
           <input id="hasKat" type="text" placeholder="Kategorie, np. bank, praca" autocomplete="off" aria-label="Kategorie (oddzielone przecinkami)">
@@ -1359,7 +1521,7 @@
       </div>
     </div>
 
-    <!-- ===================== CHANGELOG (changelog.js + sql/changelog.sql) ===================== -->
+    <!-- ===================== CHANGELOG (changelog.js + sql/dodatki/changelog.sql) ===================== -->
     <!-- Wpisy administratora z bazy + wydania i commity z GitHuba; trzy wyglądy (Widok ▾) -->
     <div id="changelog" hidden>
       <h2>Changelog</h2>
@@ -1434,10 +1596,16 @@
   <script src="js/wyglad.js"></script> <!-- zaraz po ustawieniach: kolory motywu (zmienne CSS) -->
   <script src="js/kategorie.js"></script> <!-- przed modułami: lista podpowiedzi pod polami kategorii -->
   <script src="js/gwiazdki.js"></script> <!-- przed modułami: gwiazdki przy zadaniach, linkach, hasłach i notatkach -->
+  <script src="js/czas.js"></script> <!-- czas w sekcjach (bez AFK) i panel w profilu -->
+  <script src="js/archiwum.js"></script> <!-- archiwum: przenoszenie, widok, sprzątanie (sql/dodatki/archiwum.sql) -->
+  <script src="js/rangi.js"></script>    <!-- rangi za sekcje (sql/uzytkownicy/rangi.sql) -->
   <script src="js/zalaczniki.js"></script> <!-- przed modułami: edytor z plikami w zadaniach i notatkach -->
   <script src="js/zadania.js"></script>
   <script src="js/notatki.js"></script>
   <script src="js/trening.js"></script>
+  <script src="js/trprofil.js"></script>
+  <script src="js/kalorie-produkty.js"></script> <!-- lista ~150 podstawowych produktów -->
+  <script src="js/kalorie.js"></script>
   <script src="js/nauka.js"></script>
   <script src="js/fiszki.js"></script>
   <script src="js/sciagi.js"></script>

@@ -1332,3 +1332,11 @@ ul#listaSerii {
     color: #E5E7EB;
     min-height: 28px;
 }
+
+
+/* „niezapisane zmiany” / „zapisane” w nagłówku ćwiczenia: tło przycisku zamiast łatki
+   z globalnego * { background-color } w style.css (pozostałe napisy mają reguły wyżej) */
+.cwNaglowek .cwStatus {
+    background-color: transparent;
+    color: inherit;
+}

@@ -1,4 +1,5 @@
 let otwarteId = null;       // id aktualnie otwartego zadania
+let zadArchiwum = null;     // archiwum w sekcji Zadania (arPodepnijSekcje z archiwum.js)
 let otwarteZadanie = null;  // jego dane
 
 // Wygląd listy (przycisk Widok ▾): lista (dawny wygląd), karty, kanban, tabela, grupy po terminie, grupy po kategoriach.
@@ -100,12 +101,12 @@ function zadMeta(z) {
   return meta;
 }
 
-// ===== KATEGORIE (tagi w kolumnie tasks.kategorie, sql/zadania.sql) =====
+// ===== KATEGORIE (tagi w kolumnie tasks.kategorie, sql/sekcje/zadania.sql) =====
 // Zadanie może mieć kilka kategorii. Ustawia je właściciel (formularz i edycja),
 // osoby w zadaniu widzą te same. Filtr: przyciski nad listą, działa we wszystkich widokach.
 const ZAD_MAX_KATEGORII = 10;
 const ZAD_MAX_DL_KATEGORII = 30;
-const ZAD_BRAK_SQL = 'Kategorie zadań wymagają jednego polecenia SQL: uruchom sql/zadania.sql w Supabase (SQL Editor). Zadanie zapisano bez kategorii.';
+const ZAD_BRAK_SQL = 'Kategorie zadań wymagają jednego polecenia SQL: uruchom sql/sekcje/zadania.sql w Supabase (SQL Editor). Zadanie zapisano bez kategorii.';
 let zadFiltrKat = null;              // null = wszystkie, '' = bez kategorii, inaczej nazwa kategorii
 let zadKatZwiniete = new Set();      // widok „Kategorie”: zwinięte grupy (do przeładowania strony)
 
@@ -134,7 +135,7 @@ function zadPasujeDoFiltra(z) {
   return zadKategorie(z).includes(zadFiltrKat);
 }
 
-// błąd z bazy o brakującej kolumnie kategorie (nie uruchomiono sql/zadania.sql)
+// błąd z bazy o brakującej kolumnie kategorie (nie uruchomiono sql/sekcje/zadania.sql)
 function zadBrakKolumnyKat(error) {
   return !!error && /kategorie/i.test(error.message || '');
 }
@@ -740,7 +741,7 @@ async function dodajZadanie() {
     due_date: el('zadanieTermin').value || null
   };
   const kategorie = zadParsujKategorie(el('zadanieKat').value);
-  if (kategorie.length) nowe.kategorie = kategorie;   // bez kategorii działa też bez sql/zadania.sql
+  if (kategorie.length) nowe.kategorie = kategorie;   // bez kategorii działa też bez sql/sekcje/zadania.sql
   let { data, error } = await db.from('tasks').insert(nowe).select('id').single();
   if (error && nowe.kategorie && zadBrakKolumnyKat(error)) {
     delete nowe.kategorie;
@@ -749,6 +750,7 @@ async function dodajZadanie() {
   }
   if (error) { alert('Błąd: ' + error.message); return; }
   await zalPrzypisz(opis, 'zadanie', data.id);
+  await gwPoUtworzeniu('zadanieGw', 'zadanie', data.id);   // ★ przy tytule (gwiazdki.js)
 
   el('zadanieTytul').value = '';
   el('zadanieOpis').value = '';
@@ -798,13 +800,14 @@ async function odswiezSzczegoly() {
   const tagi = zadTagi(data);
   el('szKategorie').replaceChildren(...(tagi ? [tagi] : []));
   el('szKategorie').hidden = !tagi;
-  // wydarzenia z kalendarza, do których przypięto to zadanie (kalendarz.js, sql/kalendarz_zadania.sql)
+  // wydarzenia z kalendarza, do których przypięto to zadanie (kalendarz.js, sql/kalendarz/kalendarz_zadania.sql)
   if (typeof kalRysujWydarzeniaZadania === 'function') kalRysujWydarzeniaZadania(el('szWydarzenia'), data.id);
   zalRenderuj(el('szOpis'), data.description || '(brak opisu)');   // tekst z plikami i zdjęciami
 
   // edycja (przycisk ✎ Edytuj w rogu pola) i dodawanie osób tylko dla właściciela
   if (!wlasciciel && zadEdycja) zadKoniecEdycji();
   el('szEdytujBtn').hidden = !wlasciciel || zadEdycja;
+  el('szArchiwizujBtn').hidden = !wlasciciel || !data.done;
   el('szDodajCzlonka').hidden = !wlasciciel;
 
   await Promise.all([wczytajCzlonkow(), wczytajPodzadania(), wczytajKomentarze()]);
@@ -886,12 +889,16 @@ async function zapiszZadanie() {
   odswiezSzczegoly();
 }
 
+// usunięcie = przeniesienie do archiwum (archiwum.js): podzadania, komentarze, pliki i osoby zostają do przywrócenia
 async function usunZadanie() {
-  if (!confirm('Usunąć zadanie razem z podzadaniami, komentarzami, załącznikami i listą osób?')) return;
-  await zalUsunObiektu('zadanie', otwarteId);   // pliki z opisu i komentarzy (przed zadaniem, bo uprawnienie sprawdza zadanie)
-  const { error } = await db.from('tasks').delete().eq('id', otwarteId);
-  if (error) { alert('Błąd: ' + error.message); return; }
-  zamknijZadanie();
+  if (otwarteId === null) return;
+  await arPrzenies('zadanie', otwarteId, async () => { zamknijZadanie(); });
+}
+
+// „Archiwizuj” przy zrobionym własnym zadaniu: to samo co usunięcie, z innym pytaniem w przycisku
+async function zadArchiwizuj() {
+  if (otwarteId === null) return;
+  await arPrzenies('zadanie', otwarteId, async () => { zamknijZadanie(); });
 }
 
 // ====================== UŻYTKOWNICY W ZADANIU ======================
@@ -1830,6 +1837,13 @@ function zadEksMignij(przycisk, tekst) {
   if (!okno) { console.error('Brak #zadEksOkno w app.html'); return; }
   el('zadEksportBtn').addEventListener('click', () => zadEksOtworz());
   el('szEksportBtn').addEventListener('click', () => { if (otwarteId !== null) zadEksOtworz(otwarteId); });
+  el('szArchiwizujBtn').addEventListener('click', zadArchiwizuj);
+  // archiwum (archiwum.js): przycisk „🗄 Archiwum (N)” w pasku, widok zamiast listy
+  zadArchiwum = arPodepnijSekcje({
+    rodzaj: 'zadanie', kontener: el('zadaniaLista'), pasek: el('zadPasek'), idWidoku: 'zadArchiwum',
+    zostaw: [el('zadaniaLista').querySelector('h2'), el('zadPasek')], przed: el('zadWidok'),
+    poZmianie: () => wczytajZadania()
+  });
   el('zadEksZamknij').addEventListener('click', zadEksZamknij);
   okno.addEventListener('click', (e) => { if (e.target === okno) zadEksZamknij(); });   // klik w tło
   document.querySelectorAll('input[name="zadEksZakres"]').forEach((r) => r.addEventListener('change', zadEksOdswiez));

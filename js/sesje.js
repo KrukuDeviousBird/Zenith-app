@@ -177,7 +177,7 @@ async function wczytajSesje() {
       nEl('span', 'sesjaPrzedmiot', nazwaPrzedmiotu(s.przedmiot_id) || 'bez przedmiotu'), ' ',
       nEl('span', 'sesjaCzas', nCzas(s.minuty)), ' ',
       nEl('span', 'sesjaOpis', s.opis || ''), ' ',
-      przyciskUsun('sesje_nauki', s.id, wczytajSesje)
+      arPrzyciskUsun('sesja', s.id, wczytajSesje)
     );
     ul.append(li);
   });
@@ -187,3 +187,9 @@ async function wczytajSesje() {
 window.addEventListener('beforeunload', (e) => {
   if (stoper) { e.preventDefault(); e.returnValue = ''; }
 });
+
+// archiwum sesji: przycisk nad listą, widok zamiast zakładki (sesja w archiwum nie liczy się w statystykach Nauki)
+const seArchiwum = el('sePasek') ? arPodepnijSekcje({
+  rodzaj: 'sesja', kontener: el('naSesje'), pasek: el('sePasek'), idWidoku: 'seArchiwum',
+  zostaw: [el('sePasek')], poZmianie: () => wczytajSesje()
+}) : null;

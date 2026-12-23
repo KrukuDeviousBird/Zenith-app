@@ -592,8 +592,9 @@ async function dodajLink() {
   const opis = el('linkOpis').value.trim() || null;
   const kategorie = parsujKategorieLinku(el('linkKat').value);
 
-  const { error } = await db.from('linki').insert({ nazwa, url, opis, kategorie, ikona: linkNowaIkona });
+  const { data, error } = await db.from('linki').insert({ nazwa, url, opis, kategorie, ikona: linkNowaIkona }).select('id').single();
   if (error) { alert('Błąd: ' + error.message); return; }
+  await gwPoUtworzeniu('linkGw', 'link', data.id);   // ★ przy nazwie (gwiazdki.js)
 
   el('linkUrl').value = '';
   el('linkNazwa').value = '';
@@ -683,13 +684,10 @@ async function kopiujLink() {
   setTimeout(() => { if (b.textContent === 'Skopiowano ✓') b.textContent = 'Kopiuj link'; }, 1500);
 }
 
+// Usuń = przeniesienie do archiwum (archiwum.js)
 async function usunLink() {
   if (!linkOtwarty) return;
-  if (!confirm('Usunąć link „' + podpisLinku(linkOtwarty) + '”?')) return;
-  const { error } = await db.from('linki').delete().eq('id', linkOtwarty.id);
-  if (error) { alert('Błąd: ' + error.message); return; }
-  zamknijOknoLinku();
-  wczytajLinki();
+  await arPrzenies('link', linkOtwarty.id, async () => { zamknijOknoLinku(); await wczytajLinki(); });
 }
 
 // ===== edycja w okienku =====
@@ -742,6 +740,12 @@ function anulujEdycjeLinku() {
 }
 
 // ===== podpięcie zdarzeń (HTML jest w app.html, skrypt ładuje się na końcu strony) =====
+// archiwum: przycisk w #linkPasek, widok w #linkPrawa zamiast listy (panel kategorii chowa CSS)
+const linkArchiwum = el('linkPasek') ? arPodepnijSekcje({
+  rodzaj: 'link', kontener: el('linkPrawa'), pasek: el('linkPasek'), idWidoku: 'linkArchiwum',
+  zostaw: [el('linkPasek')], poZmianie: () => wczytajLinki()
+}) : null;
+
 (function () {
   const okno = el('linkOkno');
   if (!okno) { console.error('Brak #linkOkno w app.html'); return; }

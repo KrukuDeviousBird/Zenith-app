@@ -105,11 +105,11 @@ function hasBlad(tekst) {
   b.hidden = !tekst;
 }
 
-// komunikat, gdy w bazie brakuje kolumny kategorie (nie uruchomiono sql/hasla.sql)
+// komunikat, gdy w bazie brakuje kolumny kategorie (nie uruchomiono sql/sekcje/hasla.sql)
 function hasBrakKolumny(error) {
   return error && /kategorie/i.test(error.message || '');
 }
-const HAS_BRAK_SQL = 'Kategorie wymagają jednego polecenia SQL: uruchom sql/hasla.sql w Supabase (SQL Editor). Hasło zapisano bez kategorii.';
+const HAS_BRAK_SQL = 'Kategorie wymagają jednego polecenia SQL: uruchom sql/sekcje/hasla.sql w Supabase (SQL Editor). Hasło zapisano bez kategorii.';
 
 // ===== SEJF: odblokowanie i blokada =====
 
@@ -158,12 +158,13 @@ async function dodajHaslo() {
   const zapis = await zaszyfruj(
     JSON.stringify({ login: el('hasLogin').value, haslo: sekret }), hasloGlowne);
   const kategorie = hasParsujKategorie(el('hasKat').value);
-  let { error } = await db.from('passwords').insert({ service: serwis, secret_enc: zapis, kategorie });
+  let { data, error } = await db.from('passwords').insert({ service: serwis, secret_enc: zapis, kategorie }).select('id').single();
   if (hasBrakKolumny(error)) {
-    ({ error } = await db.from('passwords').insert({ service: serwis, secret_enc: zapis }));
+    ({ data, error } = await db.from('passwords').insert({ service: serwis, secret_enc: zapis }).select('id').single());
     if (!error) hasBlad(HAS_BRAK_SQL);
   } else if (!error) hasBlad('');
   if (error) { alert('Błąd: ' + error.message); return; }
+  await gwPoUtworzeniu('hasGw', 'haslo', data.id);   // ★ przy serwisie (gwiazdki.js)
 
   el('hasSerwis').value = '';
   el('hasLogin').value = '';
@@ -268,8 +269,7 @@ function zbudujKarteHasla(p) {
   const edytuj = przyciskKarty('✎ Edytuj', () => hasOtworzOkno(p.id, true, dane));
   edytuj.classList.add('hasEdytujBtn');
 
-  const usunBtn = przyciskUsun('passwords', p.id, wczytajHasla);
-  usunBtn.classList.add('btn-usun');
+  const usunBtn = arPrzyciskUsun('haslo', p.id, wczytajHasla);   // do archiwum (archiwum.js)
 
   const przyciski = document.createElement('p');
   przyciski.className = 'karta-przyciski';
@@ -703,14 +703,18 @@ async function hasZapiszEdycje() {
   await wczytajHasla();
 }
 
+// Usuń z okienka = przeniesienie do archiwum (archiwum.js); wpis zostaje zaszyfrowany
 async function hasUsunZOkna() {
   const p = hasDane.find((x) => x.id === hasOtwarty);
-  if (!p || !confirm('Usunąć hasło do „' + p.service + '”?')) return;
-  const { error } = await db.from('passwords').delete().eq('id', p.id);
-  if (error) { alert('Błąd: ' + error.message); return; }
-  hasZamknijOkno();
-  wczytajHasla();
+  if (!p) return;
+  await arPrzenies('haslo', p.id, async () => { hasZamknijOkno(); await wczytajHasla(); });
 }
+
+// archiwum: przycisk w #hasPasek, widok w #hasPrawa zamiast listy (panel kategorii chowa CSS)
+const hasArchiwum = el('hasPasek') ? arPodepnijSekcje({
+  rodzaj: 'haslo', kontener: el('hasPrawa'), pasek: el('hasPasek'), idWidoku: 'hasArchiwum',
+  zostaw: [el('hasPasek')], poZmianie: () => wczytajHasla()
+}) : null;
 
 // ===== PODPIĘCIE ZDARZEŃ (HTML jest w app.html) =====
 (function hasPodepnij() {

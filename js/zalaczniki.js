@@ -13,7 +13,7 @@
 // (np. el('zadanieOpis').value = '') działa jak wcześniej.
 // Plik przy wysłaniu nie jest jeszcze przypisany; zalPrzypisz() wiąże go z zadaniem lub notatką
 // po zapisaniu treści. Nieprzypisane starsze niż 1 dzień sprząta zalSprzatnij() po zalogowaniu.
-// SQL: sql/zalaczniki.sql. Wymaga uzytkownicy.sql.
+// SQL: sql/dodatki/zalaczniki.sql. Wymaga uzytkownicy.sql.
 // =====================================================================
 
 const ZAL_KUBELEK = 'zalaczniki';
@@ -233,7 +233,7 @@ async function zalPobierzDane(ids, bezAdresow) {
   for (let i = 0; i < brak.length; i += 100) {
     const czesc = brak.slice(i, i + 100);
     const { data, error } = await db.from('zalaczniki').select('id, user_id, rodzaj, obiekt_id, nazwa, typ, rozmiar, sciezka').in('id', czesc);
-    if (error) { console.warn('Załączniki: ' + error.message + ' (czy uruchomiono sql/zalaczniki.sql?)'); return; }
+    if (error) { console.warn('Załączniki: ' + error.message + ' (czy uruchomiono sql/dodatki/zalaczniki.sql?)'); return; }
     czesc.forEach((id) => { zalDane[id] = null; });
     data.forEach((w) => { zalDane[String(w.id).toLowerCase()] = w; });
   }
@@ -531,7 +531,7 @@ async function zalWyslij(ed, plik, zakres) {
     const sciezka = `${mojeId}/${id}/${zalNazwaPliku(plik.name)}`;
     const typ = plik.type || 'application/octet-stream';
     const { error: e1 } = await db.storage.from(ZAL_KUBELEK).upload(sciezka, plik, { contentType: typ, upsert: false });
-    if (e1) throw new Error(e1.message + (/bucket/i.test(e1.message) ? ' (uruchom sql/zalaczniki.sql w Supabase)' : ''));
+    if (e1) throw new Error(e1.message + (/bucket/i.test(e1.message) ? ' (uruchom sql/dodatki/zalaczniki.sql w Supabase)' : ''));
     const wiersz = { id, nazwa: (plik.name || 'plik').slice(0, 200), typ: plik.type || '', rozmiar: plik.size, sciezka };
     const { error: e2 } = await db.from('zalaczniki').insert(wiersz);
     if (e2) {

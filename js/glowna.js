@@ -658,7 +658,7 @@ function glRysujKalendarz() {
   const najblizsze = glKalNajblizsze(miesiac);
   const otworz = glBtn('Otwórz kalendarz →', 'glDalej', () => glIdzDo('kalendarz'));
 
-  if (kalBrakTabel) box.append(glEl('p', 'glBlad', 'Wydarzenia wymagają pliku sql/kalendarz.sql w Supabase. Widać tylko terminy zadań.'));
+  if (kalBrakTabel) box.append(glEl('p', 'glBlad', 'Wydarzenia wymagają pliku sql/kalendarz/kalendarz.sql w Supabase. Widać tylko terminy zadań.'));
   const prosbyEl = () => glEl('p', 'glAlarm glKalProsby', glOdmiana(prosby, 'prośba', 'prośby', 'próśb') + ' o usunięcie czeka na Ciebie');
 
   if (glWidok === 'minimalny') {

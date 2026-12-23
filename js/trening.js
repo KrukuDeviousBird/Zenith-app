@@ -26,13 +26,15 @@ async function wczytajTrening() {
 }
 
 function pokazTr(id) {
-  ['trPlany', 'trSesja', 'trStaty', 'trOsiagi'].forEach(x => {
-    document.getElementById(x).hidden = (x !== id);
+  ['trPlany', 'trSesja', 'trStaty', 'trOsiagi', 'trProfil'].forEach(x => {
+    const e = document.getElementById(x);
+    if (e) e.hidden = (x !== id);
   });
   trZakladka = id;
   trPoZmianieZakladki();   // pasek Widok / + Plan, pulpit (część „Widoki i układy” na końcu pliku)
   if (id === 'trStaty') wczytajStaty();
   if (id === 'trOsiagi') wczytajOsiagi();
+  if (id === 'trProfil' && typeof tpWczytaj === 'function') tpWczytaj();   // Profil (js/trprofil.js)
 }
 
 // ===== PLANY =====
@@ -201,6 +203,8 @@ function edycjaPlanu(p, cwiczenia) {
   nowe.className = 'noweCw';
   nowe.innerHTML = `<input type="text" class="nNazwa" placeholder="Nowe ćwiczenie">
     <input type="number" class="nSerie" placeholder="Serie"> `;
+  const nPartia = typeof tpListaPartii === 'function' ? tpListaPartii('nPartia', true) : null;   // partia ciała (js/trprofil.js)
+  if (nPartia) { nowe.append(nPartia, ' '); tpPodepnijPodpowiedz(nowe.querySelector('.nNazwa'), nPartia); }
   const dodaj = document.createElement('button');
   dodaj.className = 'btn';
   dodaj.textContent = 'Dodaj ćwiczenie';
@@ -216,6 +220,8 @@ function zbudujCwiczenie(c) {
   li.id = `cw-${c.id}`;
   li.innerHTML = `<input type="text" class="eNazwa" value="${trEsc(c.nazwa)}">
     <input type="number" class="eSerie" value="${c.serie}"> serie `;
+  const ePartia = typeof tpListaPartii === 'function' ? tpListaPartii('ePartia', true) : null;   // partia ciała (js/trprofil.js)
+  if (ePartia) { li.append(ePartia, ' '); tpPodepnijPodpowiedz(li.querySelector('.eNazwa'), ePartia); }
   const zapisz = document.createElement('button');
   zapisz.className = 'btn';
   zapisz.textContent = 'Zapisz';
@@ -273,6 +279,8 @@ async function dodajCwiczeniePlanu(plan_id, wiersz) {
   }
   const { error } = await db.from('plan_cwiczenia').insert({ plan_id, nazwa, serie });
   if (error) return alert('Błąd: ' + error.message);
+  const lista = wiersz.querySelector('.nPartia');
+  if (lista && typeof tpZapiszPoDodaniu === 'function') await tpZapiszPoDodaniu(nazwa, lista.value);
   wczytajPlany();
 }
 
@@ -286,6 +294,8 @@ async function zapiszCwiczeniePlanu(id, li, przycisk) {
   const { error } = await db.from('plan_cwiczenia')
     .update({ nazwa, serie }).eq('id', id);
   if (error) return alert('Błąd: ' + error.message);
+  const lista = li.querySelector('.ePartia');
+  if (lista && typeof tpZapiszPoDodaniu === 'function') await tpZapiszPoDodaniu(nazwa, lista.value);
   mignij(przycisk);
 }
 
@@ -417,6 +427,8 @@ function zbudujFormularz() {
   dod.id = 'dodajCwWiersz';
   dod.innerHTML = `<input type="text" id="dodCwNazwa" placeholder="Nowe ćwiczenie">
     <input type="number" id="dodCwSerie" min="1" placeholder="Serie (domyślnie 3)"> `;
+  const dodPartia = typeof tpListaPartii === 'function' ? tpListaPartii('#dodCwPartia', true) : null;   // partia ciała (js/trprofil.js)
+  if (dodPartia) { dod.append(dodPartia, ' '); tpPodepnijPodpowiedz(dod.querySelector('#dodCwNazwa'), dodPartia); }
   const dodaj = document.createElement('button');
   dodaj.id = 'dodajCwDoTreningu';
   dodaj.className = 'btn';
@@ -552,6 +564,11 @@ function dodajCwiczenieDoTreningu() {
   }
   const c = { nazwa, serie };
   aktywneCw.push(c);
+  const listaPartii = document.getElementById('dodCwPartia');
+  if (listaPartii && typeof tpZapiszPoDodaniu === 'function') {
+    tpZapiszPoDodaniu(nazwa, listaPartii.value);   // w tle: błąd zapisu partii nie blokuje ćwiczenia
+    tpWyczyscListe(listaPartii);
+  }
   if (trWidoki.trening !== 'lista') {
     if (trWidoki.trening === 'skupienie') trSkupienieNr = aktywneCw.length - 1;   // od razu nowe ćwiczenie
     trPrzebudujFormularz();
@@ -1011,17 +1028,19 @@ const TR_WIDOKI = {
   trening: [['lista', '☰', 'Lista ćwiczeń'], ['skupienie', '◎', 'Tryb skupienia'], ['tabela', '▦', 'Tabela serii']],
   historia: [['lista', '☰', 'Lista z wyborem'], ['os', '┆', 'Oś czasu'], ['kalendarz', '▣', 'Kalendarz']],
   staty: [['wykresy', '∿', 'Wykresy'], ['kafelki', '▤', 'Kafelki z liczbami'], ['rekordy', '▦', 'Rekordy (tabela)'], ['siatka', '▩', 'Siatka wykresów']],
-  osiagi: [['lista', '☰', 'Lista'], ['karty', '▤', 'Karty']]
+  osiagi: [['lista', '☰', 'Lista'], ['karty', '▤', 'Karty']],
+  profil: [['ludzik', '🧍', 'Ludzik i partie']]
 };
 // które grupy widoków pokazuje menu na danej podstronie (podstrona Treningi ma dwie)
 const TR_GRUPY = {
   trPlany: [['plany', null]],
   trSesja: [['trening', 'Otwarty trening'], ['historia', 'Historia']],
   trStaty: [['staty', null]],
-  trOsiagi: [['osiagi', null]]
+  trOsiagi: [['osiagi', null]],
+  trProfil: [['profil', null]]
 };
 const TR_UKLADY = [['kolumny', '◫', 'Dwie kolumny'], ['okienko', '⧉', 'Formularz w okienku'], ['klasyczny', '▭', 'Klasyczny'], ['pulpit', '⊞', 'Pulpit treningu']];
-const TR_DOMYSLNE = { plany: 'lista', trening: 'lista', historia: 'lista', staty: 'wykresy', osiagi: 'lista' };
+const TR_DOMYSLNE = { plany: 'lista', trening: 'lista', historia: 'lista', staty: 'wykresy', osiagi: 'lista', profil: 'ludzik' };
 const TR_SZEROKI = window.matchMedia('(min-width: 900px)');   // od tej szerokości działa układ „Dwie kolumny”
 
 let trZakladka = 'trPlany';

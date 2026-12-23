@@ -5,7 +5,7 @@
 // Tabele i polityki: uzytkownicy.sql.
 
 const UZ_AVATAR_PX = 96;                     // avatar skalowany do kwadratu 96x96
-const UZ_ZAKLADKI = ['uzProfil', 'uzLista', 'uzOsoba', 'uzUdostepnione', 'uzWyglad'];
+const UZ_ZAKLADKI = ['uzProfil', 'uzLista', 'uzOsoba', 'uzUdostepnione', 'uzWyglad', 'uzRangi'];
 
 // typy udostępnień: tabela, pola, nazwa do wyświetlenia
 const UZ_TYPY = {
@@ -139,6 +139,9 @@ async function sprawdzKontoUzytkownika() {
   // Admin (konsola) też tylko dla admina; domyślnie ukryte w app.html
   const adminLi = el('menuAdminLi');
   if (adminLi) adminLi.hidden = !jestemAdminem;
+  // ustawienia rang (Użytkownicy → Rangi) też tylko dla admina
+  const rangiLi = el('menuRangiLi');
+  if (rangiLi) rangiLi.hidden = !jestemAdminem;
   return true;
 }
 
@@ -153,6 +156,7 @@ function pokazUz(id, bezWczytania) {
     uzOsoba: () => wczytajUzytkownikow().then(() => rysujOsobe(uzOsobaId)),
     uzUdostepnione: wczytajUdostepnienia,
     uzWyglad: () => (typeof wczytajWyglad === 'function' ? wczytajWyglad() : null),
+    uzRangi: () => (typeof raRysujAdmin === 'function' ? raRysujAdmin() : null),   // ustawienia rang (rangi.js)
   };
   return Promise.resolve(akcje[id]()).catch((e) => console.error('Użytkownicy:', e));
 }
@@ -171,6 +175,13 @@ async function wczytajUzytkownikow() {
   }
   uzBlad('');
   uzStaty = s.data || [];
+  // archiwum (archiwum.js, sql/dodatki/archiwum.sql): liczby nie maleją, kolumny „w archiwum”; błąd = bez nich
+  if (typeof arPolaczStatystyki === 'function') {
+    const a = await db.rpc('statystyki_archiwum');
+    if (!a.error) arPolaczStatystyki(uzStaty, a.data);
+  }
+  // rangi (rangi.js, sql/uzytkownicy/rangi.sql): czas w sekcjach, ustawienia admina, ukryte rangi
+  if (typeof raWczytaj === 'function') await raWczytaj();
   uzDodatki = {};
   (d.data || []).forEach((x) => { uzDodatki[x.user_id] = x; });
   uzRole = {};
@@ -189,6 +200,7 @@ function zbudujWizytowke(u) {
   naglowek.append(uzEl('span', 'uzRola uzRola-' + rola, rola === 'admin' ? 'admin' : 'użytkownik'));
   if (uzZablokowany(u.user_id)) naglowek.append(uzEl('span', 'uzZablokowanyZnak', 'zablokowany'));
   if (u.user_id === mojeId) naglowek.append(uzEl('span', 'uzTy', 'to Ty'));
+  if (typeof raZnaczki === 'function') naglowek.append(raZnaczki(u));   // rangi (rangi.js)
   dane.append(naglowek);
 
   const opis = (uzDodatki[u.user_id] || {}).opis;
@@ -201,6 +213,23 @@ function zbudujWizytowke(u) {
   return w;
 }
 
+// „, w archiwum N” przy liczbie (archiwum.js)
+function uzWArchiwum(u, rodzaj) {
+  const n = (u.archiwum || {})[rodzaj] || 0;
+  return n ? ', w archiwum ' + n : '';
+}
+
+// kafelek „Archiwum”: ile teraz w archiwum (hasła tylko we własnym profilu, bo baza zwraca je tylko właścicielowi)
+function uzWierszeArchiwum(u) {
+  const a = u.archiwum || {};
+  const nauka = (a.talia || 0) + (a.sciaga || 0) + (a.sesja || 0) + (a.przedmiot || 0);
+  const wiersze = [['Teraz w archiwum', u.archiwumRazem || 0], ['Zadania', a.zadanie || 0], ['Notatki', a.notatka || 0],
+    ['Linki', a.link || 0], ['Nauka', nauka], ['Wydarzenia', a.wydarzenie || 0]];
+  if (a.haslo) wiersze.push(['Hasła', a.haslo]);
+  wiersze.push(['Utworzono łącznie', u.utworzonoLacznie || 0]);
+  return wiersze;
+}
+
 function zbudujKafelki(u) {
   const grupy = [
     ['Aktywność', [
@@ -208,7 +237,7 @@ function zbudujKafelki(u) {
       ['Ostatnio', uzKiedy(u.ostatnio)],
       ['Dni aktywności', u.dni_aktywnosci]]],
     ['Zadania i notatki', [
-      ['Zadania', u.zadania + ' (' + u.zadania_zrobione + ' zrobionych)'],
+      ['Zadania', u.zadania + ' (' + u.zadania_zrobione + ' zrobionych' + uzWArchiwum(u, 'zadanie') + ')'],
       ['Notatki', u.notatki],
       ['Komentarze', u.komentarze]]],
     ['Trening', [
@@ -224,6 +253,7 @@ function zbudujKafelki(u) {
       ['Ściągi', u.sciagi],
       ['Linki', u.linki]]],
   ];
+  if (u.archiwum) grupy.push(['Archiwum', uzWierszeArchiwum(u)]);
   const k = uzEl('div', 'uzKafelki');
   grupy.forEach(([tytul, wiersze]) => {
     const kafel = uzEl('section', 'uzKafel');
@@ -252,6 +282,9 @@ function rysujMojProfil() {
     return;
   }
   kontener.append(zbudujWizytowke(ja), zbudujKafelki(ja));
+  if (typeof czPanel === 'function') kontener.append(czPanel(mojeId));   // czas w sekcjach (czas.js)
+  if (typeof raPanel === 'function') kontener.append(raPanel(ja, true));   // rangi z przełącznikami (rangi.js)
+  if (typeof arPanelUstawien === 'function') kontener.append(arPanelUstawien());   // po ilu dniach archiwum znika (archiwum.js)
 }
 
 function edytujMojProfil() {
@@ -317,9 +350,11 @@ function rysujListeUzytkownikow() {
     if (uzRolaOsoby(u.user_id) === 'admin') znaki.append(uzEl('span', 'uzRola uzRola-admin', 'admin'));
     if (uzZablokowany(u.user_id)) znaki.append(uzEl('span', 'uzZablokowanyZnak', 'zablokowany'));
     if (u.user_id === mojeId) znaki.append(uzEl('span', 'uzTy', 'to Ty'));
+    if (typeof raZnaczki === 'function') znaki.append(raZnaczki(u, { max: 3 }));   // rangi (rangi.js)
     const skrot = uzEl('span', 'uzOsobaSkrot',
       'zadania ' + u.zadania + ' · treningi ' + u.treningi + ' · nauka ' +
-      (Math.round((u.minuty_nauki || 0) / 6) / 10).toLocaleString('pl-PL') + ' h · ostatnio ' + uzKiedy(u.ostatnio));
+      (Math.round((u.minuty_nauki || 0) / 6) / 10).toLocaleString('pl-PL') + ' h · ostatnio ' + uzKiedy(u.ostatnio) +
+      (u.archiwumRazem ? ' · 🗄 ' + u.archiwumRazem : ''));
     const tekst = uzEl('span', 'uzOsobaTekst');
     tekst.append(nazwa, znaki, skrot);
     b.append(uzAvatar(u, 'uzAvatarMaly'), tekst);
@@ -347,6 +382,8 @@ function rysujOsobe(id) {
     return;
   }
   kontener.append(zbudujWizytowke(u), zbudujKafelki(u));
+  if (typeof czPanel === 'function') kontener.append(czPanel(id));       // czas w sekcjach (czas.js)
+  if (typeof raPanel === 'function') kontener.append(raPanel(u, false));   // rangi (rangi.js)
 
   // panel admina (nie na własnym profilu)
   const admin = el('uzAdmin');

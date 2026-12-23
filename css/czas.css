@@ -1,0 +1,432 @@
+/* Czas w sekcjach (js/czas.js): panel w profilu z czterema układami.
+   Najpierw mechanika (układ, paski, słupki, pierścień), potem wygląd w kolorach aplikacji
+   (napisany przez Claude, możesz go dowolnie zmieniać). Kolor sekcji to zmienna --cz-kolor z JS. */
+
+/* ===================== MECHANIKA ===================== */
+
+.czPanel [hidden] { display: none; }
+
+.czGora {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.czPrawa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.czOkresy {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.czMenuBox {
+  position: relative;
+}
+
+.czMenu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+}
+
+.czMenuOpcja {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.czMenuWybrany {
+  margin-left: auto;
+  visibility: hidden;
+}
+
+.czMenuOpcja.aktywna .czMenuWybrany {
+  visibility: visible;
+}
+
+/* paski */
+.czPaski,
+.czTop,
+.czDzienLista,
+.czLegenda {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.czPasekWiersz {
+  display: grid;
+  grid-template-columns: minmax(90px, 140px) 1fr 7.5em;
+  align-items: center;
+  gap: 10px;
+}
+
+.czPasek {
+  display: block;
+  height: 12px;
+  overflow: hidden;
+}
+
+.czPasekWypelnienie {
+  display: block;
+  height: 100%;
+}
+
+.czRazem,
+.czTopWiersz,
+.czDzienWiersz {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.czCzas {
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* kafelek i słupki dni */
+.czKafel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 28px;
+  align-items: flex-start;
+}
+
+.czKafelSuma {
+  display: flex;
+  flex-direction: column;
+}
+
+.czTop {
+  flex: 1;
+  min-width: 200px;
+}
+
+.czSlupki {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  height: 110px;
+}
+
+.czSlupekKol.btn {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: stretch;
+  padding: 0;
+}
+
+.czSlupek {
+  display: block;
+  flex: none;
+}
+
+.czSlupekPodpis {
+  flex: none;
+  text-align: center;
+}
+
+/* tabela */
+.czTabelaPrzewijanie {
+  overflow-x: auto;
+}
+
+.czTabela {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.czLiczbaKol {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.czSortuj.btn {
+  white-space: nowrap;
+}
+
+.czZnacznik {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+}
+
+/* pierścień */
+.czPierscienUklad {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+}
+
+.czPierscien {
+  position: relative;
+  width: 170px;
+  height: 170px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.czPierscienSrodek {
+  position: absolute;
+  inset: 22%;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.czLegenda {
+  flex: 1;
+  min-width: 220px;
+}
+
+.czLegendaWiersz {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ===================== WYGLĄD ===================== */
+
+.czPanel {
+  margin-top: 14px;
+  padding: 12px 16px;
+  border: 1px solid #423B49;
+  border-radius: 10px;
+}
+
+/* globalne * { background-color } ze style.css: bez ciemnych łatek w panelu (przyciski zostają .btn) */
+:where(.czPanel) :where(*:not(button):not(.czPasek):not(.czPasekWypelnienie):not(.czSlupek):not(.czZnacznik):not(.czPierscien):not(.czPierscienSrodek):not(.czMenu)) {
+  background-color: transparent;
+}
+
+.czPanel .btn * {
+  background-color: transparent;
+}
+
+.czTytul {
+  margin: 0;
+  color: #A7A7E1;
+  font-size: 1.05em;
+}
+
+.czTresc {
+  margin-top: 12px;
+  color: #E5E7EB;
+}
+
+.czOkresBtn.btn,
+.czWidokBtn.btn {
+  padding: 3px 10px;
+  font-size: 0.85em;
+}
+
+.czOkresBtn.aktywna {
+  background-color: #A7A7E1;
+  color: black;
+}
+
+.czMenu {
+  padding: 4px;
+  background-color: #080A0F;
+  border: 1px solid #423B49;
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+.czMenuOpcja.aktywna {
+  color: #A7A7E1;
+  font-weight: 600;
+}
+
+.czPusto,
+.czBlad {
+  margin: 0;
+  color: #9CA3AF;
+  font-style: italic;
+}
+
+.czBlad {
+  margin-bottom: 8px;
+  color: #F87171;
+}
+
+.czPasekWiersz + .czPasekWiersz,
+.czLegendaWiersz + .czLegendaWiersz,
+.czDzienWiersz + .czDzienWiersz,
+.czTopWiersz + .czTopWiersz {
+  margin-top: 7px;
+}
+
+.czPasek {
+  background-color: #423B49;
+  border-radius: 6px;
+}
+
+.czPasekWypelnienie {
+  background-color: var(--cz-kolor, #A7A7E1);
+  border-radius: 6px;
+}
+
+.czCzas,
+.czProcent {
+  color: #9CA3AF;
+  font-size: 0.9em;
+}
+
+.czRazem {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #423B49;
+  font-weight: 600;
+}
+
+.czKafelLiczba {
+  font-size: 1.8em;
+  color: #A7A7E1;
+}
+
+.czKafelOpis {
+  color: #9CA3AF;
+  font-size: 0.85em;
+}
+
+.czTopWiersz,
+.czDzienWiersz,
+.czLegendaWiersz {
+  padding-left: 10px;
+  border-left: 3px solid var(--cz-kolor, #A7A7E1);
+}
+
+.czLegendaWiersz {
+  padding-left: 0;
+  border-left: none;
+}
+
+.czSlupki {
+  margin-top: 14px;
+}
+
+.czSlupekKol.btn {
+  background-color: transparent;
+  border: none;
+}
+
+.czPanel .czSlupekKol.btn:hover .czSlupek,
+.czPanel .czSlupekKol[aria-pressed="true"] .czSlupek {
+  background-color: #E5E7EB;
+}
+
+.czPanel .czSlupekKol .czSlupek {
+  background-color: #A7A7E1;
+  border-radius: 3px 3px 0 0;
+}
+
+.czPanel .czSlupekKol .czSlupek.zero {
+  background-color: #423B49;
+}
+
+.czSlupekPodpis {
+  margin-top: 3px;
+  color: #9CA3AF;
+  font-size: 0.7em;
+}
+
+.czDzienSzczegoly {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid #423B49;
+  border-radius: 8px;
+}
+
+.czDzienTytul {
+  margin: 0 0 6px;
+  color: #A7A7E1;
+}
+
+.czTabela th,
+.czTabela td {
+  padding: 5px 8px;
+  border-bottom: 1px solid #423B49;
+  text-align: left;
+}
+
+.czTabela .czLiczbaKol {
+  text-align: right;
+}
+
+.czTabela thead th {
+  color: #9CA3AF;
+  font-weight: normal;
+}
+
+.czSortuj.btn {
+  padding: 0;
+  border: none;
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.czTabNazwa {
+  font-weight: normal;
+}
+
+.czTabNazwa .czZnacznik {
+  margin-right: 8px;
+}
+
+.czRazemWiersz th,
+.czRazemWiersz td {
+  border-bottom: none;
+  font-weight: 600;
+}
+
+.czZnacznik {
+  background-color: var(--cz-kolor, #A7A7E1);
+}
+
+.czPierscienSrodek {
+  background-color: #080A0F;
+}
+
+.czPierscienCzas {
+  font-weight: 600;
+  color: #E5E7EB;
+}
+
+.czPierscienOpis {
+  color: #9CA3AF;
+  font-size: 0.8em;
+}
+
+/* przełącznik czasu w Kalorie (tylko mój panel) */
+.czKalorie { margin-top: 8px; }
+.czKalorieL { color: #E5E7EB; font-size: .9em; cursor: pointer; }
+.czKalorieInfo { color: #9CA3AF; font-size: .8em; margin: 2px 0 0; }
