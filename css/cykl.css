@@ -1,0 +1,265 @@
+/* ===== CYKL (js/cykl.js) ===== */
+/* Część 1: mechanika. Wygląd (kolory palety, okres, owulacja) dochodzi w ostatnim zadaniu. */
+
+#cykl [hidden] { display: none !important; }
+#cyOkno [hidden] { display: none !important; }
+.cyWlaczL { display: flex; align-items: center; gap: 8px; }
+
+/* kreator pierwszego wejścia zasłania podstrony (hidden zostaje bez zmian, żeby pokazCy działało) */
+#cykl.cyKreatorAktywny > div:not(#cyNav):not(#cyKreator) { display: none; }
+#cyKreator .cyKrok { margin: 8px 0; }
+#cyKreator .cyKrok label { display: block; margin-top: 6px; }
+#cyUstawienia fieldset { margin: 10px 0; }
+#cyUstawienia label { display: block; }
+#cyUstawienia .cyOkresWiersz, #cyUstawienia .cyWlasny { display: flex; align-items: center; gap: 8px; }
+
+/* kalendarz miesiąca: siatka pn–nd (kolory stanów i wygląd w ostatnim zadaniu) */
+.cyKalNaw { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cyKalTytul { flex: 1; text-align: center; text-transform: capitalize; }
+.cyKalSiatka { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin: 8px 0; }
+.cyKalDzienTyg { text-align: center; }
+.cyDzien { position: relative; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; }
+.cyDzien.innyMiesiac { opacity: .45; }
+.cyDzien .cySerce { position: absolute; top: 1px; right: 3px; font-size: .8em; }
+.cyLegenda { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.cyLegendaZnak { display: inline-block; width: 12px; height: 12px; border-radius: 50%; }
+
+/* wpis dnia */
+#cyOkno { max-width: min(560px, 94vw); max-height: 90vh; overflow: auto; }
+.cyOknoGora { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cyWpis .cyPole { display: block; margin: 6px 0; }
+.cyTagi { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.cyOknoPrzyciski { display: flex; gap: 8px; margin-top: 10px; }
+
+/* Dziś: układy (Widok ▾). Mechanika; kolory i wygląd w ostatnim zadaniu. */
+#cyPasekGorny { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+#cyWidok { position: relative; }
+#cyWidokMenu { position: absolute; right: 0; top: 100%; z-index: 20; display: flex; flex-direction: column; min-width: 220px; }
+#cyWidokMenu[hidden] { display: none; }
+.cyWidokOpcja { text-align: left; }
+
+/* pierścień cyklu: conic-gradient ustawia JS (style.background), tu geometria */
+.cyPierscien { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 10px 0; }
+.cyPierscienKolo { position: relative; width: min(260px, 80vw); aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.cyPierscienSrodek { position: absolute; inset: 14%; border-radius: 50%; background: #080A0F; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 8px; box-sizing: border-box; }
+.cyPierscienSrodek p { margin: 2px 0; }
+.cyPierscienZnacznik { position: absolute; inset: 0; transform: rotate(var(--cy-kat, 0deg)); pointer-events: none; }
+.cyPierscienZnacznik::before { content: ''; position: absolute; top: -4px; left: calc(50% - 7px); width: 14px; height: 14px; border-radius: 50%; background: white; border: 2px solid black; box-sizing: border-box; }
+.cyNiepewne, .cyKrotko { text-align: center; margin: 4px 0; }
+
+/* starania i kafelki */
+.cyStaranie { margin: 8px 0; }
+.cyKafle { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 8px 0; }
+.cyKafel, .cySkrotDzis { padding: 8px; }
+.cyKafel p, .cySkrotDzis p { margin: 2px 0; }
+
+/* kalendarz + panel dnia: ≥ 900 px kalendarz z lewej, panel z prawej */
+#cyDzis[data-widok="kalendarz"] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px 16px; }
+#cyDzis[data-widok="kalendarz"] > #cyPasekGorny, #cyDzis[data-widok="kalendarz"] > #cyGlowa { grid-column: 1 / -1; }
+@media (min-width: 900px) {
+  #cyDzis[data-widok="kalendarz"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  #cyDzis[data-widok="kalendarz"] > #cyPanelDnia { position: sticky; top: 8px; max-height: 90vh; overflow: auto; }
+}
+#cyPanelDnia .cyWpAnuluj { display: none; }
+
+/* pasek dni */
+.cyPasekNaw { display: flex; align-items: stretch; gap: 4px; }
+.cyPasekLista { display: flex; flex: 1; gap: 4px; overflow-x: auto; scroll-snap-type: x proximity; }
+.cyPasekDzien { flex: 0 0 auto; min-width: 48px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; scroll-snap-align: center; }
+.cyPasekZnaki { display: flex; gap: 2px; min-height: 8px; }
+.cyPasekZnak { display: inline-block; width: 6px; height: 6px; border-radius: 50%; }
+#cyPasekKalendarz { margin: 6px 0; }
+
+/* podgląd partnera */
+.cyPodTekst { margin: 2px 0; }
+#cyPodWskazowka, #cyPodDzis { margin: 8px 0; padding: 8px; }
+#cyPodWskazowka p, #cyPodDzis p { margin: 2px 0; }
+
+/* dymki Cyklu (poza sekcjami, widoczne wszędzie) */
+#cyPowiadomienie[hidden] { display: none; }
+#cyPowiadomienie { position: fixed; right: 16px; bottom: 80px; z-index: 100; display: flex; flex-direction: column; gap: 8px; max-width: min(380px, calc(100vw - 32px)); }
+.cyPowiadomienieWpis { display: flex; align-items: center; gap: 8px; }
+.cyPowiadomienieTekst { flex: 1; min-width: 0; }
+
+/* statystyki i raport (mechanika; wygląd w ostatnim zadaniu) */
+.cyStWykres { position: relative; height: 240px; margin: 8px 0; }
+#cyStTabela, #cyStObjawy { overflow-x: auto; }
+#cyStKafle { display: flex; flex-wrap: wrap; gap: 8px; }
+.cyStKafel { display: flex; flex-direction: column; min-width: 120px; }
+#cyStTemp .cyStWykres { height: 260px; }
+#cyDoDruku { display: none; }
+
+/* druk raportu: tylko #cyDoDruku, czarne na białym; reguły dotyczą wyłącznie body.drukCyklu */
+@media print {
+  body.drukCyklu #aplikacja > :not(#cykl),
+  body.drukCyklu #cykl > :not(#cyStaty),
+  body.drukCyklu #cyStaty > :not(#cyDoDruku) {
+    display: none !important;
+  }
+
+  body.drukCyklu #cyDoDruku { display: block !important; }
+
+  html:has(body.drukCyklu),
+  body.drukCyklu,
+  body.drukCyklu #aplikacja,
+  body.drukCyklu #cykl,
+  body.drukCyklu #cyStaty,
+  body.drukCyklu #cyDoDruku,
+  body.drukCyklu #cyDoDruku * {
+    background: #fff !important;
+    color: #000 !important;
+    filter: none !important;
+    box-shadow: none !important;
+  }
+
+  body.drukCyklu #cyDoDruku { font-size: 10pt; }
+  body.drukCyklu #cyDoDruku table { border-collapse: collapse; width: 100%; margin: 6px 0; }
+  body.drukCyklu #cyDoDruku th,
+  body.drukCyklu #cyDoDruku td { border: 1px solid #000 !important; padding: 3px 6px; text-align: left; vertical-align: top; }
+  body.drukCyklu #cyDoDruku tr { break-inside: avoid; }
+  body.drukCyklu #cyDoDruku h2,
+  body.drukCyklu #cyDoDruku h3 { break-after: avoid; }
+}
+
+/* ===== Część 2: wygląd (kolory aplikacji + kolory stanów; możesz go dowolnie zmieniać) ===== */
+/* Kolory stanów (można nadpisać zmiennymi): okres #DC2626/#F87171, owulacja i okno płodne turkus, serduszko #F472B6 */
+#cykl { --cy-okres: #DC2626; --cy-okres-jasny: #F87171; --cy-okno: #2DD4BF; --cy-owulacja: #14B8A6; --cy-serce: #F472B6; }
+#cykl h2, #cykl h3, #cykl h4, #cyOkno h3 { color: #E5E7EB; }
+#cyBlad { color: #F87171; }
+#cykl .btn, #cyOkno .btn { height: auto; min-height: 30px; padding: 2px 12px; }
+#cykl input[type="text"], #cykl input[type="search"], #cykl input[type="date"], #cykl input[type="number"], #cykl input[type="time"], #cykl select, #cykl textarea,
+#cyOkno input[type="text"], #cyOkno input[type="number"], #cyOkno input[type="date"], #cyOkno select, #cyOkno textarea {
+  background-color: #423B49; border: 1px solid #A7A7E1; border-radius: 4px; color: #E5E7EB; padding: 4px 6px; min-height: 28px; box-sizing: border-box;
+}
+#cykl textarea, #cyOkno textarea { width: 100%; }
+#cykl input.zly, #cyOkno input.zly, .cyBladPola { border-color: #F87171; color: #F87171; }
+#cykl label, #cyOkno label { color: #9CA3AF; font-size: .9em; }
+.cyPomoc, .cyPusto, .cyRapPusto, .cyStPusto, #cyUstInfo, #cyPartnerInfo, #cyPodPusto, .cyKrotko, .cyNiepewne, .cyAntykoncepcja { color: #9CA3AF; font-size: .9em; }
+.cyAntykoncepcja { text-align: center; }
+
+/* dymki, menu widoku */
+#cyWidokMenu { background-color: #0A1123; border: 1px solid #423B49; border-radius: 8px; padding: 4px; box-shadow: 0 6px 16px rgba(0, 0, 0, .5); }
+#cyWidokMenu .cyWidokOpcja { background-color: transparent; border: 1px solid transparent; color: #E5E7EB; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+#cyWidokMenu .cyWidokOpcja:hover, #cyWidokMenu .cyWidokOpcja.aktywna { border-color: #A7A7E1; }
+.cyWidokWybrany { color: #A7A7E1; font-size: .8em; }
+
+/* kreator i ustawienia */
+#cyKreator { border: 1px solid #423B49; border-radius: 8px; padding: 10px 16px; margin: 10px 0; }
+.cyKreatorPrzyciski { display: flex; gap: 8px; margin-top: 10px; }
+#cyUstawienia fieldset, .cyGrupa { border: 1px solid #423B49; border-radius: 8px; }
+#cyUstawienia legend, .cyGrupaTytul { color: #A7A7E1; }
+.cyGrupaOpis { color: #9CA3AF; font-size: .85em; margin: 2px 0 6px; }
+.cyOkresWiersz { padding: 4px 0; border-bottom: 1px solid #1F2430; color: #E5E7EB; }
+.cyImportWiersz { color: #E5E7EB; }
+.cyWlasnyTekst { color: #E5E7EB; }
+
+/* kalendarz miesiąca */
+.cyKalTytul { color: #E5E7EB; font-weight: bold; }
+.cyKalDzienTyg { color: #9CA3AF; font-size: .8em; }
+.cyDzien { background-color: #11131A; border: 1px solid #423B49; border-radius: 6px; color: #E5E7EB; padding: 2px; box-sizing: border-box; }
+.cyDzien:hover { border-color: #A7A7E1; }
+.cyDzien.okres { background-color: var(--cy-okres); border-color: var(--cy-okres); color: white; }
+.cyDzien.okres[data-intensywnosc="lekkie"] { background-color: #B45454; }
+.cyDzien.okres[data-intensywnosc="srednie"] { background-color: #C73A3A; }
+.cyDzien.okres[data-intensywnosc="obfite"] { background-color: #991B1B; }
+.cyDzien.okresPrzew { border: 2px dashed var(--cy-okres-jasny); }
+.cyDzien.plamienie { border-color: var(--cy-okres-jasny); box-shadow: inset 0 0 0 2px #7F1D1D; }
+.cyDzien.okno { background-color: #123B38; border-color: var(--cy-okno); }
+.cyDzien.owulacja { background-color: var(--cy-owulacja); border-color: var(--cy-okno); color: black; font-weight: bold; }
+.cyDzien.dzis { outline: 2px solid #A7A7E1; outline-offset: 1px; }
+.cyDzien.wybrany { box-shadow: 0 0 0 2px #7272B0; }
+.cyDzien.maWpis::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 5px; height: 5px; margin-left: -2px; border-radius: 50%; background-color: #A7A7E1; }
+.cyDzien .cySerce, .cyPasekDzien .cySerce { color: var(--cy-serce); }
+.cyNumer { font-size: .95em; }
+.cyKalSerceTryb[aria-pressed="true"] { border-color: var(--cy-serce); color: var(--cy-serce); }
+
+/* legenda */
+.cyLegenda { color: #9CA3AF; font-size: .85em; margin: 6px 0; }
+.cyLegendaZnak { border: 1px solid #423B49; }
+.cyLegendaZnak[data-stan="okres"] { background-color: var(--cy-okres); border-color: var(--cy-okres); }
+.cyLegendaZnak[data-stan="okresPrzew"] { background-color: transparent; border: 2px dashed var(--cy-okres-jasny); }
+.cyLegendaZnak[data-stan="plamienie"] { background-color: #7F1D1D; border-color: var(--cy-okres-jasny); }
+.cyLegendaZnak[data-stan="okno"] { background-color: #123B38; border-color: var(--cy-okno); }
+.cyLegendaZnak[data-stan="owulacja"] { background-color: var(--cy-owulacja); border-color: var(--cy-okno); }
+.cyLegendaZnak[data-stan="serce"] { display: none; }
+.cyLegendaPozycja[data-stan] { color: #9CA3AF; }
+.cyLegendaZnak[data-stan="maWpis"] { background-color: #A7A7E1; width: 6px; height: 6px; border: 0; }
+
+/* Dziś: pierścień i skrót */
+.cyPierscienKolo { box-shadow: 0 0 0 1px #423B49; }
+.cyPierscienSrodek { background-color: #080A0F; color: #E5E7EB; }
+.cyPierscienDzien { color: #E5E7EB; font-size: 1.6em; font-weight: bold; margin: 0; }
+.cyPierscienFaza { color: #A7A7E1; font-size: .95em; }
+.cyPierscienOkres { color: #9CA3AF; font-size: .85em; }
+.cyKafel, .cySkrotDzis, #cyPodWskazowka, #cyPodDzis, .cyStaranie { border: 1px solid #423B49; border-radius: 8px; color: #E5E7EB; }
+.cyKafelTytul, .cySkrotTytul, .cyPodWskazowkaNaglowek { color: #A7A7E1; font-size: .85em; margin: 0; }
+.cyKafelWartosc { font-size: 1.15em; font-weight: bold; color: #E5E7EB; }
+.cyKafelOpis, .cySkrotTekst { color: #9CA3AF; font-size: .85em; }
+.cyKafel[data-kafel="okno"], .cyStaranieOwulacja { border-color: var(--cy-okno); }
+.cyKafel[data-kafel="okres"] { border-color: var(--cy-okres-jasny); }
+.cyStaranieOkno { color: var(--cy-okno); }
+.cyNowyWpis { margin: 6px 0; }
+
+/* pasek dni */
+.cyPasekDzien { background-color: #11131A; border: 1px solid #423B49; border-radius: 8px; color: #E5E7EB; padding: 3px 4px; }
+.cyPasekDzien.dzis { outline: 2px solid #A7A7E1; }
+.cyPasekDzien.wybrany { border-color: #A7A7E1; background-color: #1F2430; }
+.cyPasekTydzien { color: #9CA3AF; font-size: .75em; }
+.cyPasekNumer { font-weight: bold; }
+.cyPasekZnak { background-color: #9CA3AF; }
+.cyPasekZnak[data-stan="okres"] { background-color: var(--cy-okres); }
+.cyPasekZnak[data-stan="okresPrzew"] { background-color: transparent; border: 1px dashed var(--cy-okres-jasny); box-sizing: border-box; }
+.cyPasekZnak[data-stan="okno"] { background-color: var(--cy-okno); }
+.cyPasekZnak[data-stan="owulacja"] { background-color: var(--cy-owulacja); outline: 1px solid white; }
+.cyPasekZnak[data-stan="serce"] { background-color: var(--cy-serce); }
+.cyPasekZnak[data-stan="maWpis"] { background-color: #A7A7E1; }
+.cyPasekNast, .cyPasekPoprz { min-width: 30px; }
+
+/* okienko wpisu dnia */
+#cyOkno { background-color: #080A0F; color: #E5E7EB; border: 1px solid #A7A7E1; border-radius: 10px; }
+#cyOkno::backdrop { background: rgba(0, 0, 0, .6); }
+#cyOkno > * { margin: 10px 14px; }
+#cyPanelDnia { border: 1px solid #423B49; border-radius: 8px; padding: 4px 14px; }
+.cyWpis { color: #E5E7EB; }
+.cyWpisDzien { color: #A7A7E1; }
+.cyWpInfo { color: #A7A7E1; font-size: .9em; }
+.cyTag { background-color: #423B49; border: 1px solid #423B49; border-radius: 999px; color: #E5E7EB; padding: 2px 10px; cursor: pointer; font-size: .9em; }
+.cyTag[aria-pressed="true"], .cyTag.aktywna, .cyTag.wybrany { background-color: #A7A7E1; border-color: #A7A7E1; color: black; }
+.cyTestCiaza, .cyTestLh { color: #E5E7EB; }
+.cyOknoGora h3 { margin: 0; }
+.cyPole { color: #9CA3AF; }
+
+/* podgląd partnera */
+#cyPodWskazowka { border-color: var(--cy-serce); }
+.cyPodWskazowkaTekst { color: #E5E7EB; font-size: 1.05em; margin: 4px 0; }
+.cyPodNastroj, .cyPodObjawy, .cyPodTekst { color: #E5E7EB; }
+.cySerceDodal, .cySerceOkno { color: #9CA3AF; }
+
+/* powiadomienia */
+.cyPowiadomienieWpis { background-color: #0A1123; border: 1px solid #A7A7E1; border-radius: 8px; padding: 8px 12px; color: #E5E7EB; box-shadow: 0 6px 16px rgba(0, 0, 0, .5); }
+.cyPowiadomienieWpis * { background-color: transparent; }
+
+/* statystyki i raport */
+#cyStCykle, #cyStTemp, #cyStObjawy, #cyStRaport { border: 1px solid #423B49; border-radius: 8px; padding: 4px 14px 10px; margin: 12px 0; }
+.cyStKafel { border: 1px solid #423B49; border-radius: 8px; padding: 6px 10px; }
+.cyStKafelNazwa { color: #9CA3AF; font-size: .85em; }
+.cyStKafelWartosc { color: #E5E7EB; font-size: 1.2em; font-weight: bold; }
+#cyStTabela table, .cyRapLista table, #cyStObjawy table { border-collapse: collapse; width: 100%; color: #E5E7EB; }
+#cyStTabela th, #cyStTabela td, #cyStObjawy th, #cyStObjawy td { border-bottom: 1px solid #1F2430; padding: 4px 8px; text-align: left; font-size: .9em; }
+#cyStTabela th, #cyStObjawy th { color: #9CA3AF; font-weight: normal; }
+.cyStObjaw { padding: 3px 0; color: #E5E7EB; }
+#cyStTempPusto { color: #9CA3AF; }
+
+/* raport w oknie: biały papier jak na wydruku, żeby było widać, co się wydrukuje */
+.cyRaport { color: #E5E7EB; }
+.cyRapMeta, .cyRapStopka { color: #9CA3AF; font-size: .85em; }
+.cyRaport table { border-collapse: collapse; width: 100%; margin: 6px 0; }
+.cyRaport th, .cyRaport td { border: 1px solid #423B49; padding: 3px 8px; text-align: left; font-size: .9em; }
+
+/* globalne `* { background-color }` z style.css zamalowuje elementy zagnieżdżone: zerujemy je tam, gdzie tło ma pochodzić z rodzica */
+.cyPierscienZnacznik, .cyDzien *, .cyPasekDzien *, .cyPasekZnaki, .cyLegendaPozycja, .cyKalNaw, .cyLegenda, .cyKafel *, .cySkrotDzis *, .cyPowiadomienieWpis * { background-color: transparent; }
+.cyPierscienZnacznik::before { background-color: white; }
+.cyPasekZnak { background-color: #9CA3AF; }
+.cyDzien .cySerce, .cyPasekDzien .cySerce { background-color: transparent; }
+.cyDzien.maWpis::after { background-color: #A7A7E1; }
+.cyPowiadomienieWpis .btn { background-color: #423B49; }

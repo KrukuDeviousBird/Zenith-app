@@ -1,5 +1,5 @@
 // 'glowna' to strona główna (glowna.js), pokazywana zawsze po zalogowaniu; 'zasoby' to sekcja budowana przez zasoby.js (Resources)
-const ZAKLADKI = ['glowna', 'kalendarz', 'zadania', 'notatki', 'trening', 'kalorie', 'nauka', 'linki', 'uzytkownicy', 'hasla', 'admin', 'changelog', 'zasoby'];
+const ZAKLADKI = ['glowna', 'kalendarz', 'zadania', 'notatki', 'trening', 'kalorie', 'cykl', 'nauka', 'linki', 'uzytkownicy', 'hasla', 'admin', 'changelog', 'zasoby'];
 
 // pokazuje jedną zakładkę, chowa pozostałe (i ostrzega, gdy HTML jest źle ułożony)
 function pokaz(nazwa) {
@@ -51,7 +51,7 @@ async function start() {
   // (sejf z hasłami wczytuje się dopiero po odblokowaniu hasłem głównym,
   //  kalendarz od razu, bo przypomnienia działają w każdej sekcji;
   //  a trening sam się wczytuje, gdy #aplikacja staje się widoczna: patrz koniec trening.js)
-  ['gwWczytaj', 'wczytajZadania', 'wczytajNotatki', 'wczytajNauke', 'wczytajLinki', 'wczytajKalendarz', 'zalSprzatnij', 'arIle', 'arSprzatnij'].forEach((nazwa) => {
+  ['gwWczytaj', 'wczytajZadania', 'wczytajNotatki', 'wczytajNauke', 'wczytajLinki', 'wczytajKalendarz', 'cyStart', 'zalSprzatnij', 'arIle', 'arSprzatnij'].forEach((nazwa) => {
     if (typeof window[nazwa] !== 'function') {
       console.error('Brak funkcji ' + nazwa + ' (plik z js/ się nie wczytał albo ma błąd składni)');
       return;

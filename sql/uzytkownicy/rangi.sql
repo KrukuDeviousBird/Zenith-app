@@ -55,7 +55,7 @@ returns table (user_id uuid, sekcja text, sekundy bigint)
 language plpgsql stable security definer set search_path = public as $$
 begin
   if auth.uid() is null or czy_zablokowany() then return; end if;
-  return query select c.user_id, c.sekcja, sum(c.sekundy)::bigint from czas_sekcji c where c.sekcja <> 'kalorie' group by c.user_id, c.sekcja;
+  return query select c.user_id, c.sekcja, sum(c.sekundy)::bigint from czas_sekcji c where c.sekcja not in ('kalorie', 'cykl') group by c.user_id, c.sekcja;
 end $$;
 
 revoke all on function public.rangi_czas() from public, anon;

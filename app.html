@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="./css/trening.css">
   <link rel="stylesheet" href="./css/trprofil.css">
   <link rel="stylesheet" href="./css/kalorie.css">
+  <link rel="stylesheet" href="./css/cykl.css">
   <link rel="stylesheet" href="./css/hasla.css">
   <link rel="stylesheet" href="./css/nauka.css">
   <link rel="stylesheet" href="./css/linki.css">
@@ -76,6 +77,17 @@
             <li><button class="btn menu-podpozycja" data-pod="kcDzien">Dzień</button></li>
             <li><button class="btn menu-podpozycja" data-pod="kcCel">Cel i masa</button></li>
             <li><button class="btn menu-podpozycja" data-pod="kcProdukty">Moje produkty</button></li>
+          </ul>
+        </li>
+        <li id="menuCyklLi" hidden>
+          <!-- Cykl: tylko dla wybranych (włączenie w Moim profilu albo podgląd udostępniony przez partnerkę); js/cykl.js, pokazCy -->
+          <button id="menuCykl" class="btn menu-pozycja menu-grupa" data-sekcja="cykl"
+            aria-expanded="false" aria-controls="menuCyklPod">Cykl <span class="menu-strzalka">&#9656;</span></button>
+          <ul id="menuCyklPod" class="menu-podlista" hidden>
+            <li><button class="btn menu-podpozycja" data-pod="cyDzis">Dziś</button></li>
+            <li><button class="btn menu-podpozycja" data-pod="cyStaty">Statystyki</button></li>
+            <li><button class="btn menu-podpozycja" data-pod="cyUstawienia">Ustawienia</button></li>
+            <li><button class="btn menu-podpozycja" data-pod="cyPodglad">Podgląd</button></li>
           </ul>
         </li>
         <li>
@@ -894,6 +906,182 @@
       </form>
     </dialog>
 
+    <!-- ===================== CYKL ===================== -->
+    <!-- obsługa: js/cykl.js (+ listy w js/cykl-wskazowki.js); podstrony przełącza pokazCy() z podmenu Cykl.
+         Sekcja pojawia się w menu tylko dla wybranych (patrz cyStart). Zawartość podstron dopełniają kolejne zadania. -->
+    <div id="cykl" hidden>
+      <div id="cyNav"><h2>Cykl</h2></div>
+      <p id="cyBlad" hidden></p>
+      <div id="cyKreator" hidden>
+        <h3>Zacznijmy: kilka pytań</h3>
+        <div class="cyKrok" data-krok="tryb">
+          <label for="cyKrTryb">Co chcesz śledzić?</label>
+          <select id="cyKrTryb"></select>
+        </div>
+        <div class="cyKrok" data-krok="dlugosci" hidden>
+          <label for="cyKrDlugoscCyklu">Typowa długość cyklu (dni)</label>
+          <input type="number" id="cyKrDlugoscCyklu" min="15" max="60" value="28">
+          <label for="cyKrDlugoscOkresu">Typowa długość okresu (dni)</label>
+          <input type="number" id="cyKrDlugoscOkresu" min="1" max="14" value="5">
+        </div>
+        <div class="cyKrok" data-krok="okresy" hidden>
+          <p class="cyPomoc">Daty 2–3 ostatnich okresów (można pominąć). Koniec okresu też jest opcjonalny.</p>
+          <div class="cyKrOkres"><input type="date" id="cyKrOkresOd1" aria-label="Początek okresu 1"> <input type="date" id="cyKrOkresDo1" aria-label="Koniec okresu 1"></div>
+          <div class="cyKrOkres"><input type="date" id="cyKrOkresOd2" aria-label="Początek okresu 2"> <input type="date" id="cyKrOkresDo2" aria-label="Koniec okresu 2"></div>
+          <div class="cyKrOkres"><input type="date" id="cyKrOkresOd3" aria-label="Początek okresu 3"> <input type="date" id="cyKrOkresDo3" aria-label="Koniec okresu 3"></div>
+        </div>
+        <div class="cyKrok" data-krok="funkcje" hidden>
+          <p class="cyPomoc">Co ma być w sekcji (wszystko można zmienić potem w Ustawieniach).</p>
+          <div id="cyKrFunkcje"></div>
+        </div>
+        <p id="cyKreatorInfo" class="cyPomoc" hidden></p>
+        <div class="cyKreatorPrzyciski">
+          <button id="cyKreatorWstecz" class="btn" type="button" hidden>← Wstecz</button>
+          <button id="cyKreatorDalej" class="btn" type="button">Dalej →</button>
+          <button id="cyKreatorPomin" class="btn" type="button">Pomiń kreator</button>
+        </div>
+      </div>
+      <div id="cyDzis" data-widok="pierscien">
+        <div id="cyPasekGorny">
+          <h3>Dziś</h3>
+          <div id="cyWidok">
+            <button id="cyWidokBtn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="cyWidokMenu"><span id="cyWidokIkona" aria-hidden="true">◎</span> Widok ▾</button>
+            <div id="cyWidokMenu" role="menu" aria-label="Widok Dziś" hidden></div>
+          </div>
+        </div>
+        <div id="cyGlowa"></div>
+        <div id="cyPasekDni" hidden></div>
+        <div id="cyKalendarz"></div>
+        <div id="cyPanelDnia" hidden></div>
+      </div>
+      <div id="cyStaty" hidden>
+        <h3>Statystyki</h3>
+        <div id="cyStCykle">
+          <h4>Cykle</h4>
+          <div id="cyStKafle"></div>
+          <div class="cyStWykres"><canvas id="cyStWykresCykli"></canvas></div>
+          <div id="cyStTabela"></div>
+        </div>
+        <div id="cyStTemp">
+          <h4>Temperatura</h4>
+          <label>Porównaj z cyklem <select id="cyStTempCykl"></select></label>
+          <p id="cyStTempPusto" class="cyStPusto" hidden></p>
+          <div class="cyStWykres"><canvas id="cyStWykresTemp"></canvas></div>
+        </div>
+        <div id="cyStObjawy"></div>
+        <div id="cyStRaport">
+          <h4>Raport dla lekarza</h4>
+          <label>Liczba cykli
+            <select id="cyRapCykle"><option value="3">3 ostatnie</option><option value="6">6 ostatnich</option></select>
+          </label>
+          <button type="button" class="btn" id="cyRapDrukuj">Drukuj raport</button>
+          <p class="cyPomoc">Raport zawiera długości cykli, okresy, częste objawy, leki i temperatury. Notatek, życia intymnego i serduszek w nim nie ma.</p>
+        </div>
+        <div id="cyDoDruku"></div>
+      </div>
+      <div id="cyUstawienia" hidden>
+        <h3>Ustawienia</h3>
+        <p id="cyUstInfo" class="cyPomoc" role="status"></p>
+
+        <fieldset id="cyPodsekcje">
+          <legend>Podstrony sekcji</legend>
+          <label><input type="checkbox" data-podsekcja="dzis"> Dziś</label>
+          <label><input type="checkbox" data-podsekcja="staty"> Statystyki</label>
+          <label><input type="checkbox" data-podsekcja="podglad"> Podgląd (gdy ktoś udostępnił Ci swój cykl)</label>
+          <p class="cyPomoc">Ustawień nie da się wyłączyć. Wyłączenie Dziś nie zatrzymuje migawki dla partnera ani przypomnień.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Tryb</legend>
+          <select id="cyTryb" aria-label="Tryb sekcji"></select>
+          <div id="cyTerminWiersz" hidden>
+            <label>Data ostatniego okresu <input type="date" id="cyOstatniOkres"></label>
+            <label>albo termin porodu <input type="date" id="cyTermin"></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Typowa długość (używana, dopóki brak historii)</legend>
+          <label>Cykl (dni) <input type="number" id="cyDlugoscCyklu" min="15" max="60"></label>
+          <label>Okres (dni) <input type="number" id="cyDlugoscOkresu" min="1" max="14"></label>
+        </fieldset>
+
+        <fieldset id="cyFunkcje">
+          <legend>Funkcje</legend>
+        </fieldset>
+
+        <fieldset>
+          <legend>Własne objawy (maks. 30)</legend>
+          <ul id="cyWlasneLista"></ul>
+          <input type="text" id="cyWlasneNowy" maxlength="30" placeholder="Nowy objaw" aria-label="Nowy własny objaw">
+          <button id="cyWlasneDodaj" class="btn" type="button">Dodaj</button>
+        </fieldset>
+
+        <fieldset id="cyPrzypomnienia">
+          <legend>Przypomnienia</legend>
+          <label><input type="checkbox" data-przyp="okresPrzed"> Okres za <input type="number" data-przyp-dni="okresPrzed" min="1" max="14"> dni, o <input type="time" data-przyp-godz="okresPrzed"></label>
+          <label><input type="checkbox" data-przyp="spoznienie"> Okres spóźniony o <input type="number" data-przyp-dni="spoznienie" min="1" max="14"> dni</label>
+          <label><input type="checkbox" data-przyp="tabletka"> Tabletka, o <input type="time" data-przyp-godz="tabletka"></label>
+          <label><input type="checkbox" data-przyp="wpis"> Codzienny wpis, o <input type="time" data-przyp-godz="wpis"></label>
+          <label><input type="checkbox" data-przyp="temperatura"> Temperatura, o <input type="time" data-przyp-godz="temperatura"></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Partner (podgląd)</legend>
+          <p id="cyPartnerInfo" class="cyPomoc" role="status"></p>
+          <input type="text" id="cyPartnerNazwa" placeholder="Nazwa użytkownika" aria-label="Nazwa partnera">
+          <button id="cyPartnerDodaj" class="btn" type="button">Udostępnij</button>
+          <button id="cyPartnerUsun" class="btn btn-usun" type="button" hidden>Przestań udostępniać</button>
+          <fieldset id="cyZakres">
+            <legend>Co widzi partner</legend>
+            <label><input type="checkbox" data-zakres="faza"> Faza i dzień cyklu</label>
+            <label><input type="checkbox" data-zakres="okres"> Przewidywany okres</label>
+            <label><input type="checkbox" data-zakres="dzis"> Dzisiejszy nastrój i objawy</label>
+            <label><input type="checkbox" data-zakres="owulacja"> Okno płodne i owulacja</label>
+            <label><input type="checkbox" data-zakres="wskazowki"> Wskazówki</label>
+            <label><input type="checkbox" data-zakres="przypomnienia"> Przypomnienia dla partnera</label>
+          </fieldset>
+        </fieldset>
+
+        <fieldset>
+          <legend>Okresy</legend>
+          <ul id="cyOkresyLista"></ul>
+          <div>
+            <input type="date" id="cyOkresOd" aria-label="Początek okresu"> <input type="date" id="cyOkresDo" aria-label="Koniec okresu (opcjonalnie)">
+            <button id="cyOkresDodaj" class="btn" type="button">Dodaj okres</button>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Import z pliku (.csv, .txt, .json)</legend>
+          <p class="cyPomoc">Linie z jedną datą (początek okresu) albo dwiema (początek i koniec): RRRR-MM-DD, DD.MM.RRRR, DD/MM/RRRR; separatory ; , tabulator.</p>
+          <input type="file" id="cyImportPlik" accept=".csv,.txt,.json,text/plain,text/csv,application/json">
+          <div id="cyImportPodglad"></div>
+          <button id="cyImportZapisz" class="btn" type="button" hidden>Zapisz zaznaczone</button>
+        </fieldset>
+      </div>
+      <div id="cyPodglad" hidden>
+        <h3 id="cyPodTytul">Podgląd</h3>
+        <p id="cyPodPusto" hidden></p>
+        <div id="cyPodGlowa"></div>
+        <div id="cyPodWskazowka" hidden></div>
+        <div id="cyPodDzis" hidden></div>
+        <div id="cyPodKalendarz"></div>
+      </div>
+    </div>
+
+    <!-- okienko Cyklu (wpis dnia, serduszka, import); zawartość buduje js/cykl.js -->
+    <dialog id="cyOkno" aria-labelledby="cyOknoTytul">
+      <div class="cyOknoGora">
+        <h3 id="cyOknoTytul">Cykl</h3>
+        <button id="cyOknoZamknij" class="btn" type="button" aria-label="Zamknij">✕</button>
+      </div>
+      <div id="cyOknoTresc"></div>
+    </dialog>
+
+    <!-- dymki Cyklu (nowa wskazówka, przypomnienia); poza sekcjami, żeby było je widać wszędzie -->
+    <div id="cyPowiadomienie" role="status" aria-live="polite" hidden></div>
+
     <!-- ===================== NAUKA ===================== -->
     <!-- obsługa: js/nauka.js, fiszki.js, sciagi.js, sesje.js; zakładki przełącza pokazNa() z podmenu Nauka -->
     <div id="nauka" hidden>
@@ -1606,6 +1794,8 @@
   <script src="js/trprofil.js"></script>
   <script src="js/kalorie-produkty.js"></script> <!-- lista ~150 podstawowych produktów -->
   <script src="js/kalorie.js"></script>
+  <script src="js/cykl-wskazowki.js"></script> <!-- listy objawów, nastrojów i wskazówek dla partnera -->
+  <script src="js/cykl.js"></script>
   <script src="js/nauka.js"></script>
   <script src="js/fiszki.js"></script>
   <script src="js/sciagi.js"></script>

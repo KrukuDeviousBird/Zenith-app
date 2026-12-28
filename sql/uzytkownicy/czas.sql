@@ -10,7 +10,7 @@
 create table if not exists public.czas_sekcji (
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   dzien date not null,
-  sekcja text not null check (sekcja in ('glowna', 'kalendarz', 'zadania', 'notatki', 'trening', 'kalorie', 'nauka',
+  sekcja text not null check (sekcja in ('glowna', 'kalendarz', 'zadania', 'notatki', 'trening', 'kalorie', 'cykl', 'nauka',
                                          'linki', 'uzytkownicy', 'hasla', 'admin', 'changelog', 'zasoby')),
   sekundy integer not null default 0 check (sekundy between 0 and 86400),
   primary key (user_id, dzien, sekcja)
@@ -19,7 +19,7 @@ create table if not exists public.czas_sekcji (
 -- lista sekcji (tabela mogła powstać ze starszą listą, więc ograniczenie zakładane od nowa)
 alter table public.czas_sekcji drop constraint if exists czas_sekcji_sekcja_check;
 alter table public.czas_sekcji add constraint czas_sekcji_sekcja_check check (sekcja in ('glowna', 'kalendarz', 'zadania', 'notatki',
-  'trening', 'kalorie', 'nauka', 'linki', 'uzytkownicy', 'hasla', 'admin', 'changelog', 'zasoby'));
+  'trening', 'kalorie', 'cykl', 'nauka', 'linki', 'uzytkownicy', 'hasla', 'admin', 'changelog', 'zasoby'));
 
 alter table public.czas_sekcji enable row level security;
 
@@ -32,11 +32,13 @@ begin
   if exists (select 1 from information_schema.columns
              where table_schema = 'public' and table_name = 'profile_dodatki' and column_name = 'czas_kalorie') then
     execute $p$create policy "czas_czytaj" on public.czas_sekcji for select to authenticated
-      using (sekcja <> 'kalorie' or user_id = auth.uid()
-             or exists (select 1 from public.profile_dodatki p where p.user_id = czas_sekcji.user_id and p.czas_kalorie))$p$;
+      using ((sekcja <> 'kalorie' or user_id = auth.uid()
+             or exists (select 1 from public.profile_dodatki p where p.user_id = czas_sekcji.user_id and p.czas_kalorie))
+             and (sekcja <> 'cykl' or user_id = auth.uid()))$p$;
   else
     execute $p$create policy "czas_czytaj" on public.czas_sekcji for select to authenticated
-      using (sekcja <> 'kalorie' or user_id = auth.uid())$p$;
+      using ((sekcja <> 'kalorie' or user_id = auth.uid())
+             and (sekcja <> 'cykl' or user_id = auth.uid()))$p$;
   end if;
 end $$;
 
@@ -74,7 +76,7 @@ begin
     continue when dzien < current_date - 7 or dzien > current_date + 1;
     for s in select * from jsonb_each(d.value) loop
       continue when jsonb_typeof(s.value) <> 'number';
-      continue when s.key not in ('glowna', 'kalendarz', 'zadania', 'notatki', 'trening', 'kalorie', 'nauka',
+      continue when s.key not in ('glowna', 'kalendarz', 'zadania', 'notatki', 'trening', 'kalorie', 'cykl', 'nauka',
                                   'linki', 'uzytkownicy', 'hasla', 'admin', 'changelog', 'zasoby');
       ile := least(86400, greatest(0, floor((s.value)::text::numeric)))::integer;
       continue when ile = 0;

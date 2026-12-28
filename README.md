@@ -67,6 +67,14 @@ Osobista aplikacja webowa „wszystko w jednym": **strona główna** z planem dn
 - Cel i masa: zapotrzebowanie wyliczane krok po kroku ze wzoru Mifflin-St Jeor, aktywności i tempa chudnięcia/tycia (albo własny cel), dziennik masy z wykresem,
 - Moje produkty: lista z edycją i usuwaniem; dziennik i masa są prywatne, a czas w Kalorie domyślnie widzisz tylko Ty (można go pokazać innym w panelu czasu).
 
+### Cykl
+Sekcja **na próbę** („Cykl”), widoczna w menu tylko dla wybranych: włączasz ją przełącznikiem „Sekcja Cykl” w Moim profilu albo pojawia się sama, gdy ktoś udostępni Ci swój cykl (wtedy tylko podgląd).
+- dziennik cyklu: początek i koniec okresu, intensywność, plamienia, środki higieniczne, objawy i nastrój (plus własne objawy), śluz, temperatura, testy, życie intymne i leki, notatka; wszystko, co chcesz widzieć, włączasz w Ustawieniach (też każdą podstronę poza Ustawieniami),
+- 4 tryby: zwykłe śledzenie, staranie się o dziecko, ciąża, po porodzie / perimenopauza; przewidywany okres jako przedział, owulacja, okno płodne i fazy z informacją o niepewności („Przewidywanie, nie metoda antykoncepcji”),
+- jeden kalendarz z okresem, przewidywaniami, owulacją i serduszkami naraz oraz 4 układy ekranu Dziś (pierścień cyklu, kalendarz z panelem dnia, kafelki, pasek dni),
+- Statystyki: długość cykli i okresów, wykres temperatury, objawy na tle faz i **raport dla lekarza** do wydruku; przypomnienia (okres, spóźnienie, tabletka, wpis, temperatura), kreator pierwszego wejścia, przeszłe okresy i import z pliku,
+- podgląd dla jednego wybranego partnera: faza i dzień cyklu, przewidywany okres, dzisiejszy nastrój i objawy (tylko to, co partnerka udostępni), wspólne serduszka (partner widzi je od dnia, w którym został wybrany) oraz wskazówki, co może zrobić (z faz, objawów i słów z notatki); gdy wskazówka się zmieni, partner dostaje powiadomienie. Notatka nigdy nie opuszcza dziennika partnerki, ciąża i tryb trafiają do podglądu tylko razem z fazą, a wyłączenie sekcji kończy udostępnianie; wpisy chroni tylko RLS (administrator bazy w konsoli technicznie je widzi); czas w sekcji widzi tylko właściciel.
+
 ### Archiwum
 - usunięte zadania, notatki, linki, hasła, talie, ściągi, sesje nauki, przedmioty i wydarzenia nie znikają od razu, tylko trafiają do archiwum; zrobione zadanie możesz zarchiwizować przyciskiem 🗄 Archiwizuj,
 - przycisk 🗄 Archiwum (N) w pasku każdej z tych sekcji pokazuje archiwum z przyciskami Przywróć i Usuń na zawsze,
@@ -166,7 +174,8 @@ zenith-app/
 │   ├── trening/          # schema.sql (trening, osiągi, database_resources()), trening_profil.sql (partie ćwiczeń)
 │   ├── nauka/            # nauka.sql (moduł Nauka)
 │   ├── kalendarz/        # kalendarz.sql (wydarzenia i osoby), kalendarz_zadania.sql (zadania przypięte do wydarzeń)
-│   └── kalorie/          # kalorie.sql (tracker kalorii)
+│   ├── kalorie/          # kalorie.sql (tracker kalorii)
+│   └── cykl/             # cykl.sql (sekcja Cykl: dziennik, podgląd dla partnera)
 ├── index.html            # strona logowania
 ├── app.html              # aplikacja (dostępna po zalogowaniu)
 ├── css/
@@ -192,6 +201,7 @@ zenith-app/
 │   ├── rangi.css         # znaczki rang, panel w profilu, ustawienia admina
 │   ├── trprofil.css      # Trening → Profil: ludzik, lista partii, rangi treningowe
 │   ├── kalorie.css       # Kalorie: dziennik, pasek podsumowania, okienko, cel i masa
+│   ├── cykl.css          # Cykl: kalendarz, układy Dziś, podgląd, raport do druku
 │   ├── hasla.css         # sekcja Hasła
 │   └── zasoby.css        # paski w zakładce Resources
 ├── img/
@@ -209,6 +219,8 @@ zenith-app/
     ├── trprofil.js       # Trening → Profil: ludzik, rangi treningowe, partie ćwiczeń
     ├── kalorie-produkty.js # Kalorie: wbudowana baza 160 produktów
     ├── kalorie.js        # Kalorie: dziennik, wyszukiwarka i Open Food Facts, cel i masa, moje produkty
+    ├── cykl-wskazowki.js # Cykl: listy objawów, nastrojów i wskazówek dla partnera
+    ├── cykl.js           # Cykl: przewidywania, wpisy dni, kalendarz, statystyki, raport, podgląd partnera
     ├── zalaczniki.js     # pliki i zdjęcia w zadaniach, komentarzach i notatkach (Supabase Storage)
     ├── auth.js           # logowanie i rejestracja
     ├── app.js            # sprawdzenie sesji, wylogowanie, przełączanie sekcji (pokaz)
@@ -235,7 +247,7 @@ Kolejność skryptów w `app.html` ma znaczenie: najpierw biblioteki (Supabase, 
 ## Uruchomienie
 
 1. **Utwórz projekt w Supabase** (darmowy plan wystarczy).
-2. **Utwórz tabele** w SQL Editor (patrz sekcja „Baza danych"): wklej i uruchom po kolei pliki z folderu `sql/`: `trening/schema.sql` (trening, osiągi), `nauka/nauka.sql` (Nauka), `sekcje/linki.sql` (Linki) , `uzytkownicy/uzytkownicy.sql` (Użytkownicy; potem odkomentuj i uruchom jego ostatni fragment ze swoją nazwą, żeby zostać administratorem) `uzytkownicy/admin.sql` (konsola Admin; PIN-y ustawisz przy pierwszym wejściu do sekcji) `dodatki/changelog.sql` (Changelog), `kalendarz/kalendarz.sql` (Kalendarz), `kalendarz/kalendarz_zadania.sql` (zadania przypięte do wydarzeń; po `kalendarz/kalendarz.sql`) `dodatki/zalaczniki.sql` (pliki i zdjęcia; tworzy też prywatny kubełek Storage) `sekcje/hasla.sql` (kategorie w sejfie; wymaga istniejącej tabeli `passwords`), `sekcje/zadania.sql` (kategorie zadań; wymaga istniejącej tabeli `tasks`), `uzytkownicy/ustawienia.sql` (widoki i układy sekcji na koncie) i `uzytkownicy/motywy.sql` (własne motywy kolorów), `dodatki/gwiazdki.sql` (gwiazdki), `uzytkownicy/czas.sql` (czas w sekcjach), `dodatki/archiwum.sql` (archiwum; po tabelach Nauki, Linków, Kalendarza, Użytkowników i Ustawień), `uzytkownicy/rangi.sql` (rangi; po `uzytkownicy/uzytkownicy.sql` i `uzytkownicy/czas.sql`), `trening/trening_profil.sql` (partie ćwiczeń w Trening → Profil; po `uzytkownicy/uzytkownicy.sql`), `kalorie/kalorie.sql` (Kalorie; po `uzytkownicy/uzytkownicy.sql`, a potem uruchom jeszcze raz `uzytkownicy/czas.sql` i `uzytkownicy/rangi.sql`). Skrypty same włączają Row Level Security; dla pozostałych tabel włącz je ręcznie.
+2. **Utwórz tabele** w SQL Editor (patrz sekcja „Baza danych"): wklej i uruchom po kolei pliki z folderu `sql/`: `trening/schema.sql` (trening, osiągi), `nauka/nauka.sql` (Nauka), `sekcje/linki.sql` (Linki) , `uzytkownicy/uzytkownicy.sql` (Użytkownicy; potem odkomentuj i uruchom jego ostatni fragment ze swoją nazwą, żeby zostać administratorem) `uzytkownicy/admin.sql` (konsola Admin; PIN-y ustawisz przy pierwszym wejściu do sekcji) `dodatki/changelog.sql` (Changelog), `kalendarz/kalendarz.sql` (Kalendarz), `kalendarz/kalendarz_zadania.sql` (zadania przypięte do wydarzeń; po `kalendarz/kalendarz.sql`) `dodatki/zalaczniki.sql` (pliki i zdjęcia; tworzy też prywatny kubełek Storage) `sekcje/hasla.sql` (kategorie w sejfie; wymaga istniejącej tabeli `passwords`), `sekcje/zadania.sql` (kategorie zadań; wymaga istniejącej tabeli `tasks`), `uzytkownicy/ustawienia.sql` (widoki i układy sekcji na koncie) i `uzytkownicy/motywy.sql` (własne motywy kolorów), `dodatki/gwiazdki.sql` (gwiazdki), `uzytkownicy/czas.sql` (czas w sekcjach), `dodatki/archiwum.sql` (archiwum; po tabelach Nauki, Linków, Kalendarza, Użytkowników i Ustawień), `uzytkownicy/rangi.sql` (rangi; po `uzytkownicy/uzytkownicy.sql` i `uzytkownicy/czas.sql`), `trening/trening_profil.sql` (partie ćwiczeń w Trening → Profil; po `uzytkownicy/uzytkownicy.sql`), `kalorie/kalorie.sql` (Kalorie; po `uzytkownicy/uzytkownicy.sql`, a potem uruchom jeszcze raz `uzytkownicy/czas.sql` i `uzytkownicy/rangi.sql`), `cykl/cykl.sql` (sekcja Cykl; po `uzytkownicy/uzytkownicy.sql`, a potem znów uruchom `uzytkownicy/czas.sql` i `uzytkownicy/rangi.sql`, żeby czas w Cyklu widział tylko właściciel). Skrypty same włączają Row Level Security; dla pozostałych tabel włącz je ręcznie.
 3. **Wyłącz potwierdzanie e-maili**: *Authentication → Sign In / Providers → Email → Confirm email* (logowanie używa nazwy użytkownika zamiast prawdziwego adresu).
 4. **Wpisz dane projektu** w `js/baza.js`: adres projektu (Project URL) i klucz publiczny (`anon` / publishable key).
 5. **Otwórz `index.html`** (strona logowania) lokalnie (najlepiej przez prosty serwer, np. rozszerzenie Live Server w VS Code albo `python -m http.server`). Szyfrowanie haseł wymaga bezpiecznego kontekstu, więc działa na `localhost` i na HTTPS, ale nie z adresu `file://` w niektórych przeglądarkach.

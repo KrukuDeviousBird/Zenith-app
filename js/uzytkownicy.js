@@ -285,6 +285,7 @@ function rysujMojProfil() {
   if (typeof czPanel === 'function') kontener.append(czPanel(mojeId));   // czas w sekcjach (czas.js)
   if (typeof raPanel === 'function') kontener.append(raPanel(ja, true));   // rangi z przełącznikami (rangi.js)
   if (typeof arPanelUstawien === 'function') kontener.append(arPanelUstawien());   // po ilu dniach archiwum znika (archiwum.js)
+  if (typeof cyPrzelacznikProfilu === 'function') kontener.append(cyPrzelacznikProfilu());   // włączenie sekcji Cykl (cykl.js)
 }
 
 function edytujMojProfil() {

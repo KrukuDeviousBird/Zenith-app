@@ -21,7 +21,7 @@ const UST_KLUCZE = [
   'zenithWidokTreningu', 'zenithUkladTreningu',
   'zenithWidokLinkow', 'zenithWidokHasel', 'zenithWidokChangelog',
   'zenithAdminPrefiks', 'zenithAdminCzas', 'zenithAdminKolor',
-  'zenithMotyw', 'zenithWidokCzasu', 'zenithArchiwumDni'
+  'zenithMotyw', 'zenithWidokCzasu', 'zenithArchiwumDni', 'zenithWidokCyklu', 'zenithCyklWlaczony'
 ];
 const UST_NIEWYSLANE = 'zenithUstawieniaNiewyslane';     // localStorage: JSON z listą kluczy do wysłania
 const UST_PRZELADOWANO = 'zenithUstawieniaPrzeladowano'; // sessionStorage: chroni przed pętlą przeładowań
@@ -121,6 +121,11 @@ async function ustWyslij() {
 function ustOdswiezModul(klucz) {
   try {
     if (klucz === 'zenithMotyw' && typeof wygWczytajAktywny === 'function') wygWczytajAktywny();
+    if (klucz === 'zenithWidokCyklu' && typeof cyOdczytajWidok === 'function') {
+      cyWidok = cyOdczytajWidok();
+      if (typeof cyRysujDzis === 'function') cyRysujDzis(true);
+    }
+    if (klucz === 'zenithCyklWlaczony' && typeof cyStart === 'function') cyStart();
     if (klucz === 'zenithWidokTreningu' && typeof trWczytajWidoki === 'function') trWidoki = trWczytajWidoki();
     if (klucz === 'zenithUkladGlownej' && typeof glWczytajUklad === 'function') {
       glUklad = glWczytajUklad();
