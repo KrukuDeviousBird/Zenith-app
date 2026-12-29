@@ -54,7 +54,8 @@ function gwUstawPrzycisk(b, rodzaj, id) {
   b.classList.toggle('gwOznaczony', jest);
   b.dataset.gwRodzaj = rodzaj;
   b.dataset.gwId = String(id);
-  b.textContent = jest ? '★ Usuń gwiazdkę' : 'Oznacz gwiazdką';
+  b.textContent = '★';   // mały kwadratowy przycisk jak przy tworzeniu (.gwNowy); stan pokazuje kolor i aria-pressed
+  b.setAttribute('aria-label', jest ? 'Usuń gwiazdkę' : 'Oznacz gwiazdką');
   b.setAttribute('aria-pressed', jest ? 'true' : 'false');
   b.title = jest ? 'Usuń gwiazdkę z tego elementu' : 'Oznacz ' + GW_NAZWY[rodzaj] + ' gwiazdką';
 }

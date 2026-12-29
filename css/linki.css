@@ -1043,3 +1043,75 @@
     font-size: 0.85em;
     color: #9CA3AF;
 }
+
+/* ===== okienko „+ Dodaj link” na liście linków ===== */
+/* mechanika: formularz #linkDodawanie jest przenoszony do #linkNowyTresc na czas otwarcia */
+#linkNowyOkno {
+  padding: 0;
+  width: min(520px, 92vw);
+  max-height: 90vh;
+}
+
+#linkNowyOkno > * { padding: 1em; }
+
+.linkNowyGora {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5em;
+}
+
+.linkNowyGora h3 { margin: 0; }
+
+/* tytuł „Nowy link” jest już w nagłówku okienka */
+#linkNowyTresc #linkDodawanie > h3 { display: none; }
+
+/* pola na podstronie mają szerokość w vw (pod szeroki ekran); w okienku wypełniają jego szerokość */
+#linkNowyOkno { overflow-x: hidden; }
+
+#linkNowyTresc #linkUrl,
+#linkNowyTresc #linkKat,
+#linkNowyTresc #linkOpis {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* adres w pierwszym wierszu, pod nim nazwa rozciągnięta do przycisku ★ */
+#linkNowyTresc #linkDodawanie > p:first-of-type {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4em;
+}
+
+#linkNowyTresc #linkUrl { flex: 1 1 100%; }
+
+#linkNowyTresc #linkNazwa {
+  flex: 1 1 0;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* wygląd w kolorach aplikacji (jak okienko ⋮) */
+#linkNowyOkno {
+    background-color: #080A0F;
+    color: #E5E7EB;
+    border: 1px solid #A7A7E1;
+    border-radius: 10px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7);
+}
+
+#linkNowyOkno::backdrop {
+    background-color: rgba(0, 0, 0, 0.65);
+}
+
+#linkNowyOkno h3 {
+    color: #A7A7E1;
+}
+
+.linkNowyGora {
+    border-bottom: 1px solid #A7A7E1;
+    padding-bottom: 8px;
+}

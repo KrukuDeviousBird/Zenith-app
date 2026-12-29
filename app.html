@@ -450,7 +450,7 @@
         <p class="hasOknoPrzyciski">
           <button id="hasOknoKopiujLogin" class="btn" type="button">Kopiuj login</button>
           <button id="hasOknoKopiujHaslo" class="btn" type="button">Kopiuj hasło</button>
-          <button id="hasOknoGwiazdka" class="btn gwPrzycisk" type="button" aria-pressed="false">Oznacz gwiazdką</button>
+          <button id="hasOknoGwiazdka" class="btn gwPrzycisk" type="button" aria-pressed="false" aria-label="Oznacz gwiazdką">★</button>
           <button id="hasOknoEdytuj" class="btn" type="button">✎ Edytuj</button>
           <button id="hasOknoUsun" class="btn-usun" type="button">Usuń</button>
         </p>
@@ -534,7 +534,7 @@
           <button id="zamknijZadanie" class="btn" onclick="zamknijZadanie()">&larr; Wróć do listy</button>
           <button id="odswiezSzczegoly" class="btn" onclick="odswiezSzczegoly()">Odśwież</button>
           <button id="szEksportBtn" class="btn" type="button" aria-haspopup="dialog">⬇ Eksportuj to zadanie</button>
-          <button id="szGwiazdkaBtn" class="btn gwPrzycisk" type="button" aria-pressed="false">Oznacz gwiazdką</button>
+          <button id="szGwiazdkaBtn" class="btn gwPrzycisk" type="button" aria-pressed="false" aria-label="Oznacz gwiazdką">★</button>
           <button id="szArchiwizujBtn" class="btn" type="button" hidden>🗄 Archiwizuj</button>
         </p>
 
@@ -1344,6 +1344,7 @@
           <div id="linkPasek">
             <input id="linkSzukaj" type="search" placeholder="Szukaj po nazwie, adresie, opisie lub kategorii"
                    aria-label="Szukaj linków" autocomplete="off">
+            <button id="linkNowyBtn" class="btn" type="button" aria-haspopup="dialog">+ Dodaj link</button>
             <div id="linkWidok">
               <button id="linkWidokBtn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false"
                       aria-controls="linkWidokMenu"><span id="linkWidokIkona" aria-hidden="true">▦</span> Widok ▾</button>
@@ -1374,7 +1375,7 @@
           <p id="linkOknoKategorie" hidden></p>
           <div id="linkOknoOpis" hidden></div>
           <p class="linkOknoPrzyciski">
-            <button id="linkGwiazdka" class="btn gwPrzycisk" type="button" aria-pressed="false">Oznacz gwiazdką</button>
+            <button id="linkGwiazdka" class="btn gwPrzycisk" type="button" aria-pressed="false" aria-label="Oznacz gwiazdką">★</button>
             <button id="linkKopiuj" class="btn" onclick="kopiujLink()">Kopiuj link</button>
             <button id="linkEdytuj" class="btn" onclick="edytujLink()">Edytuj</button>
             <button id="linkUsun" class="btn-usun" onclick="usunLink()">Usuń</button>
@@ -1398,6 +1399,15 @@
             <button class="btn" onclick="anulujEdycjeLinku()">Anuluj</button>
           </p>
         </div>
+      </dialog>
+
+      <!-- okienko „+ Dodaj link” z listy: formularz #linkDodawanie jest tu przenoszony na czas otwarcia -->
+      <dialog id="linkNowyOkno" aria-labelledby="linkNowyTytul">
+        <div class="linkNowyGora">
+          <h3 id="linkNowyTytul">Nowy link</h3>
+          <button id="linkNowyZamknij" class="btn" type="button" aria-label="Zamknij">✕</button>
+        </div>
+        <div id="linkNowyTresc"></div>
       </dialog>
     </div>
 

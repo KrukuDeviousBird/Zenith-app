@@ -55,8 +55,9 @@
     gap: 6px;
 }
 
-/* ★ przy polu tytułu w formularzach tworzenia */
-#aplikacja .gwNowy {
+/* ★ przy polu tytułu w formularzach tworzenia i przycisk gwiazdki przy istniejących rzeczach */
+#aplikacja .gwNowy,
+#aplikacja .gwPrzycisk {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -71,12 +72,9 @@
     font-size: 1.05em;
 }
 
-.gwPrzycisk.gwOznaczony {
-    color: #A7A7E1;
-}
-
 /* przełącznik ★: szary bez gwiazdki, w kolorze akcentu z gwiazdką */
-#aplikacja .gwNowy {
+#aplikacja .gwNowy,
+#aplikacja .gwPrzycisk {
     width: 30px;
     height: 30px;
     padding: 0;
@@ -91,11 +89,14 @@
 }
 
 #aplikacja .gwNowy:hover,
-#aplikacja .gwNowy:focus-visible {
+#aplikacja .gwNowy:focus-visible,
+#aplikacja .gwPrzycisk:hover,
+#aplikacja .gwPrzycisk:focus-visible {
     border-color: #A7A7E1;
 }
 
-#aplikacja .gwNowy[aria-pressed="true"] {
+#aplikacja .gwNowy[aria-pressed="true"],
+#aplikacja .gwPrzycisk[aria-pressed="true"] {
     border-color: #A7A7E1;
     color: #A7A7E1;
 }

@@ -604,6 +604,36 @@ async function dodajLink() {
   el('linkDodanoInfo').textContent = 'Dodano ✓ ' + podpisLinku({ nazwa, url }) + ' (widać go w Lista linków)';
   el('linkUrl').focus();
   wczytajLinki();
+  linkZamknijNowe();   // dodane z okienka „+ Dodaj link” na liście: okienko się zamyka, link widać od razu
+}
+
+// ===== okienko „+ Dodaj link” na liście linków =====
+// Formularz #linkDodawanie jest jeden: na czas otwarcia okienka przenoszony do #linkNowyTresc,
+// po zamknięciu wraca do podstrony „Dodaj link” (tak jak formularz zadania w układzie okienka).
+
+function linkOtworzNowe() {
+  const okno = el('linkNowyOkno');
+  if (okno.open) return;
+  el('linkNowyTresc').append(el('linkDodawanie'));
+  el('linkDodanoInfo').textContent = '';
+  okno.showModal();
+  el('linkUrl').focus();
+}
+
+function linkZamknijNowe() {
+  const okno = el('linkNowyOkno');
+  if (!okno || !okno.open) return;
+  okno.close();
+  linkPoZamknieciuNowego();   // od razu, bo zdarzenie „close” przychodzi z opóźnieniem
+}
+
+// wołane z linkZamknijNowe i ze zdarzenia „close” (Esc); drugie wywołanie nic nie zmienia
+function linkPoZamknieciuNowego() {
+  const formularz = el('linkDodawanie');
+  if (formularz.parentElement === el('liDodaj')) return;
+  el('liDodaj').append(formularz);
+  el('linkDodanoInfo').textContent = '';
+  if (!el('liLista').hidden) el('linkNowyBtn').focus();
 }
 
 function usunNowaIkoneLinku() {
@@ -768,6 +798,13 @@ const linkArchiwum = el('linkPasek') ? arPodepnijSekcje({
   ['linkEdUrl', 'linkEdNazwa', 'linkEdKat'].forEach((id) => el(id).addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); zapiszLink(); }
   }));
+
+  // „+ Dodaj link” w pasku listy otwiera formularz w okienku; ✕, Esc i klik w tło zamykają
+  const nowyOkno = el('linkNowyOkno');
+  el('linkNowyBtn').addEventListener('click', linkOtworzNowe);
+  el('linkNowyZamknij').addEventListener('click', linkZamknijNowe);
+  nowyOkno.addEventListener('close', linkPoZamknieciuNowego);
+  nowyOkno.addEventListener('click', (e) => { if (e.target === nowyOkno) linkZamknijNowe(); });
 
   // lista istniejących kategorii pod polem (kategorie.js)
   katPodepnij('linkKat', wszystkieKategorieLinkow);
