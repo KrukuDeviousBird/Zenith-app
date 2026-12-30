@@ -1,5 +1,5 @@
 // 'glowna' to strona główna (glowna.js), pokazywana zawsze po zalogowaniu; 'zasoby' to sekcja budowana przez zasoby.js (Resources)
-const ZAKLADKI = ['glowna', 'kalendarz', 'zadania', 'notatki', 'trening', 'kalorie', 'cykl', 'nauka', 'linki', 'uzytkownicy', 'hasla', 'admin', 'changelog', 'zasoby'];
+const ZAKLADKI = ['glowna', 'kalendarz', 'zadania', 'notatki', 'trening', 'kalorie', 'finanse', 'cykl', 'nauka', 'linki', 'uzytkownicy', 'hasla', 'admin', 'changelog', 'zasoby'];
 
 // pokazuje jedną zakładkę, chowa pozostałe (i ostrzega, gdy HTML jest źle ułożony)
 function pokaz(nazwa) {

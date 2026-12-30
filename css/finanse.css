@@ -1,0 +1,269 @@
+/* ===== FINANSE (js/finanse.js) =====
+   Część 1: mechanika (układ, widoki, telefon). Część 2: wygląd w kolorach aplikacji (możesz go dowolnie zmieniać). */
+
+#finanse [hidden], #fiOkno [hidden] { display: none !important; }
+#finanse, #finanse * { box-sizing: border-box; }
+
+/* pasek miesiąca */
+#fiPasek { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.fiNawigacja, .fiAkcje { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#fiTytul { margin: 0; min-width: 8.5em; text-align: center; }
+.fiMenuBox { position: relative; flex-shrink: 0; }
+#fiWidokBtn { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+#fiWidokMenu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; list-style: none; margin: 0; padding: 4px; min-width: 210px; }
+.fiWidokOpcja { display: flex; width: 100%; gap: 8px; align-items: center; text-align: left; }
+.fiWidokWybrany { margin-left: auto; visibility: hidden; }
+.fiWidokOpcja.aktywna .fiWidokWybrany { visibility: visible; }
+
+/* podsumowanie, zarobki, przyciski miesiąca */
+#fiPodsumowanie { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+.fiSuma { display: flex; flex-direction: column; min-width: 0; }
+.fiSumaLiczba { overflow-wrap: anywhere; }
+#fiZarobkiLista, .fiWydatki, .fiLegenda { list-style: none; margin: 0; padding: 0; }
+.fiZarobek, .fiWydatek { display: grid; align-items: center; gap: 4px 8px; }
+.fiZarobek { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.fiWydatek { grid-template-columns: auto minmax(0, 1fr) auto auto auto; }
+.fiWydOpis, .fiZarOpis { min-width: 0; overflow-wrap: anywhere; }
+.fiWydKwota, .fiZarKwota, .fiWydData { white-space: nowrap; }
+.fiPrzyciskiMiesiaca { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.fiPrzyciskiMiesiaca:not(:has(button:not([hidden]))) { display: none; }
+
+/* lista z paskami */
+.fiLista { display: flex; flex-direction: column; gap: 6px; }
+.fiPozycja { display: grid; gap: 4px; cursor: pointer; min-width: 0; }
+.fiPozGora { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fiPozKolor, .fiCelKolor, .fiLegendaKolor { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.fiPozNazwa { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.fiPozKwoty { white-space: nowrap; }
+.fiPasekPoz { height: 8px; overflow: hidden; border-radius: 4px; }
+.fiPasekWyp { height: 100%; }
+.fiWydatki { padding-left: 14px; }
+
+/* tryb ✎ Plan */
+.fiPlanEd { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; cursor: default; }
+.fiPlanEd input[type="text"] { flex: 1 1 120px; min-width: 0; }
+.fiKatKolor { width: 44px; height: 34px; padding: 0; flex: none; }
+#fiPlanDol { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+#fiNowaKat { flex: 1 1 180px; min-width: 0; }
+#fiPlanBlad { flex-basis: 100%; }
+
+/* dwie kolumny (od 900 px; węziej jedna pod drugą) */
+.fiKolumny { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.fiKolPlan { display: flex; flex-direction: column; gap: 6px; }
+.fiKolGora { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+@media (min-width: 900px) {
+  .fiKolumny { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .fiKolWydatki { position: sticky; top: 10px; }
+}
+
+/* kafelki (2 kolumny na telefonie) */
+.fiKafelki { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+.fiKafel { display: flex; flex-direction: column; gap: 4px; cursor: pointer; min-width: 0; }
+.fiKafelNazwa, .fiKafelKwoty { overflow-wrap: anywhere; }
+.fiKafelSzczegoly { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.fiKafelDodaj { align-self: flex-start; }
+@media (max-width: 499px) { .fiKafelki { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* pierścień + lista (jedna kolumna poniżej 900 px) */
+.fiPierscienUklad { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; justify-items: center; align-items: center; margin-bottom: 14px; }
+.fiPierscien { width: min(220px, 70vw); aspect-ratio: 1 / 1; border-radius: 50%; display: grid; place-items: center; }
+.fiPierscienSrodek { width: 62%; aspect-ratio: 1 / 1; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.fiLegenda { width: 100%; max-width: 420px; }
+.fiLegendaPoz { display: flex; gap: 8px; align-items: center; }
+.fiLegendaNazwa { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+@media (min-width: 900px) { .fiPierscienUklad { grid-template-columns: auto minmax(0, 1fr); justify-items: start; } }
+
+/* okienko wpisu: pełna szerokość na telefonie (maks. 92vw), przyciski na dole */
+#fiOkno { padding: 0; width: min(480px, 92vw); max-width: 92vw; max-height: 90vh; overflow-x: hidden; box-sizing: border-box; }
+#fiOkno * { box-sizing: border-box; }
+.fiOknoGora { display: flex; align-items: center; gap: 8px; }
+#fiOknoZamknij { margin-left: auto; }
+.fiOknoTresc { display: grid; gap: 8px; }
+.fiPole { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.fiOknoTresc input, .fiOknoTresc select { width: 100%; min-width: 0; }
+.fiOknoPrzyciski { display: flex; justify-content: flex-end; gap: 8px; }
+#finanse input, #finanse select { max-width: 100%; min-width: 0; }
+
+/* cele */
+#fiCeleLista, #fiOsiagnieteLista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 12px; }
+.fiCel, .fiCelForm { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fiCelGora { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.fiCelNazwa { overflow-wrap: anywhere; }
+.fiCelAkcje, .fiCfPrzyciski, .fiCelePasek { display: flex; flex-wrap: wrap; gap: 6px; }
+.fiCelAkcje { margin-top: auto; }
+.fiCelForm input:not([type="color"]) { width: 100%; }
+#fiCelNowy:empty { display: none; }
+
+/* statystyki: tabela przewijana w poziomie */
+#fiStZakres { display: flex; flex-wrap: wrap; gap: 6px; }
+#fiStKafle { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 10px; margin: 12px 0; }
+.fiStKafel { display: flex; flex-direction: column; min-width: 0; }
+.fiStKafelLiczba { overflow-wrap: anywhere; }
+.fiStWykresy { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.fiStWykres { min-width: 0; }
+.fiStPudelko { position: relative; height: 260px; }
+.fiStTabelaPrzewijanie { overflow-x: auto; max-width: 100%; margin-top: 14px; }
+#fiStTabela { border-collapse: collapse; width: 100%; min-width: 520px; }
+.fiStLiczba { text-align: right; white-space: nowrap; }
+@media (min-width: 900px) { .fiStWykresy { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
+@media (max-width: 499px) {
+  #fiStKafle { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #fiPodsumowanie { gap: 4px; }
+}
+
+/* ===== Część 2: wygląd (kolory aplikacji; możesz go dowolnie zmieniać) ===== */
+#finanse h2, #finanse h3, #finanse h4 { color: #E5E7EB; }
+#finanse h4 { margin: 0; }
+#fiBlad { color: #F87171; }
+.fiBladPola { color: #F87171; font-size: .9em; margin: 0; }
+.fiPusto { color: #9CA3AF; font-size: .9em; }
+#finanse .btn, #fiOkno .btn { height: auto; min-height: 32px; padding: 4px 12px; }
+#finanse input[type="text"], #finanse input[type="month"], #finanse input[type="date"], #finanse select,
+#fiOkno input, #fiOkno select {
+  background-color: #423B49; border: 1px solid #A7A7E1; border-radius: 4px; color: #E5E7EB; padding: 4px 6px; min-height: 30px;
+}
+#finanse input.zly, #fiOkno input.zly { border-color: #F87171; outline: 1px solid #F87171; }
+#finanse label, #fiOkno label { color: #9CA3AF; font-size: .9em; }
+#fiPlanBtn[aria-pressed="true"] { border-color: #A7A7E1; color: #A7A7E1; }
+
+/* menu Widok ▾ */
+#fiWidokMenu { background-color: #0A1123; border: 1px solid #A7A7E1; border-radius: 8px; box-shadow: 0 8px 20px rgba(0, 0, 0, .5); }
+#fiWidokMenu li { background-color: transparent; }
+#fiWidokBtn * { background-color: transparent; }
+#fiWidokMenu .fiWidokOpcja { background-color: transparent; border: 1px solid transparent; color: #E5E7EB; }
+#fiWidokMenu .fiWidokOpcja * { background-color: transparent; }
+#fiWidokMenu .fiWidokOpcja:hover, #fiWidokMenu .fiWidokOpcja:focus-visible { border-color: #A7A7E1; }
+#fiWidokMenu .fiWidokOpcja.aktywna { color: #A7A7E1; }
+
+/* podsumowanie i zarobki */
+.fiSuma { border: 1px solid #423B49; border-radius: 8px; padding: 8px 12px; }
+.fiSuma * { background-color: transparent; }
+.fiSumaNazwa { color: #9CA3AF; font-size: .85em; }
+.fiSumaLiczba { color: #E5E7EB; font-size: 1.15em; font-weight: bold; }
+.fiSuma[data-rodzaj="zostaje"] .fiSumaLiczba { color: #A7A7E1; }
+.fiSuma.fiUjemne .fiSumaLiczba { color: #F87171; }
+#fiZarobki { border: 1px solid #423B49; border-radius: 8px; padding: 6px 12px; margin: 10px 0; }
+#fiZarobki summary { cursor: pointer; color: #A7A7E1; }
+.fiZarobek, .fiWydatek { padding: 5px 0; border-bottom: 1px solid #1F2430; color: #E5E7EB; }
+.fiZarobek *, .fiWydatek * { background-color: transparent; }
+.fiZarobek .btn, .fiWydatek .btn { background-color: #423B49; }
+.fiZarobek .btn-usun, .fiWydatek .btn-usun { background-color: #423B49; }
+.fiWydData { color: #9CA3AF; font-size: .85em; }
+.fiWydKat { color: #A7A7E1; margin-right: 6px; font-size: .85em; }
+.fiZarOpis { color: #9CA3AF; }
+
+/* pozycje (lista, kolumny, pierścień) */
+.fiPozycja { border: 1px solid #423B49; border-radius: 8px; padding: 8px 12px; color: #E5E7EB; }
+.fiPozycja * { background-color: transparent; }
+.fiPozycja:hover, .fiPozycja:focus-visible, .fiPozycja.aktywna { border-color: #A7A7E1; }
+.fiPozycja.aktywna { background-color: #11131A; }
+#finanse .fiPozKolor, #finanse .fiCelKolor, #finanse .fiLegendaKolor { background-color: var(--fi-kolor); }
+.fiPozKwoty { color: #9CA3AF; font-size: .9em; }
+#finanse .fiPasekPoz { background-color: #1F2430; }
+#finanse .fiPasekWyp { background-color: var(--fi-kolor, #A7A7E1); }
+#finanse [data-stan="blisko"] .fiPasekWyp { background-color: #F59E0B; }
+#finanse [data-stan="ponad"] .fiPasekWyp { background-color: #F87171; }
+.fiPozUwaga { font-size: .85em; color: #9CA3AF; }
+[data-stan="ponad"] .fiPozUwaga { color: #F87171; }
+.fiPlanEd .btn { background-color: #423B49; }
+.fiRataPodpowiedz { color: #A7A7E1; font-size: .85em; }
+#fiWidok.fiEdycja .fiPozycja { cursor: default; border-style: dashed; }
+
+/* kafelki */
+.fiKafel { border: 1px solid #423B49; border-top: 3px solid var(--fi-kolor); border-radius: 8px; padding: 10px 12px; color: #E5E7EB; }
+.fiKafel * { background-color: transparent; }
+.fiKafel:hover, .fiKafel:focus-visible, .fiKafel[aria-expanded="true"] { border-color: #A7A7E1; border-top-color: var(--fi-kolor); }
+.fiKafelProcent { font-size: 1.4em; font-weight: bold; color: #E5E7EB; }
+.fiKafel[data-stan="blisko"] .fiKafelProcent { color: #F59E0B; }
+.fiKafel[data-stan="ponad"] .fiKafelProcent { color: #F87171; }
+.fiKafel[data-stan="bezPlanu"] .fiKafelProcent { font-size: 1em; color: #9CA3AF; }
+.fiKafelKwoty { color: #9CA3AF; font-size: .85em; }
+.fiKafelSzczegoly { border: 1px solid #A7A7E1; border-radius: 8px; padding: 8px 12px; }
+
+/* pierścień */
+#finanse .fiPierscien.fiPierscienPusty { background-color: #423B49; }
+#finanse .fiPierscienSrodek { background-color: #080A0F; }
+.fiPierscienSrodek * { background-color: transparent; }
+.fiPierscienProcent { color: #E5E7EB; font-size: 1.6em; font-weight: bold; }
+.fiPierscienOpis { color: #9CA3AF; font-size: .8em; }
+.fiLegendaPoz { color: #E5E7EB; padding: 3px 0; }
+.fiLegendaPoz * { background-color: transparent; }
+.fiLegendaProcent { color: #9CA3AF; }
+
+/* okienko */
+#fiOkno { background-color: #080A0F; color: #E5E7EB; border: 1px solid #A7A7E1; border-radius: 10px; }
+#fiOkno::backdrop { background: rgba(0, 0, 0, .65); }
+#fiOkno > * { margin: 10px 14px; }
+.fiOknoGora { border-bottom: 1px solid #423B49; padding-bottom: 8px; }
+.fiOknoGora h3 { margin: 0; color: #A7A7E1; }
+
+/* cele */
+.fiCel, .fiCelForm { border: 1px solid #423B49; border-left: 4px solid var(--fi-kolor, #A7A7E1); border-radius: 8px; padding: 10px 12px; color: #E5E7EB; }
+.fiCel *, .fiCelForm * { background-color: transparent; }
+.fiCel .btn, .fiCelForm .btn { background-color: #423B49; }
+.fiCelForm input[type="text"], .fiCelForm input[type="month"] { background-color: #423B49; }
+.fiCelNazwa { font-weight: bold; }
+.fiCelKwoty { color: #E5E7EB; }
+.fiCelTermin, .fiCelPrognoza { color: #9CA3AF; font-size: .9em; }
+.fiCelRata { color: #A7A7E1; }
+.fiCelOstrzezenie { color: #F87171; font-size: .9em; }
+.fiCelPropozycja { color: #4ADE80; }
+.fiCelZrobiony { opacity: .8; }
+#fiOsiagniete { margin-top: 14px; }
+#fiOsiagniete summary { cursor: pointer; color: #A7A7E1; margin-bottom: 8px; }
+
+/* statystyki */
+.fiStZakresBtn[aria-pressed="true"] { border-color: #A7A7E1; color: #A7A7E1; }
+.fiStKafel { border: 1px solid #423B49; border-radius: 8px; padding: 10px 12px; }
+.fiStKafel * { background-color: transparent; }
+.fiStKafelLiczba { color: #E5E7EB; font-size: 1.2em; font-weight: bold; }
+.fiStKafelOpis { color: #9CA3AF; font-size: .85em; }
+.fiStWykres h3 { margin: 6px 0; font-size: 1em; color: #A7A7E1; }
+#fiStTabela th, #fiStTabela td { padding: 5px 8px; border-bottom: 1px solid #1F2430; color: #E5E7EB; text-align: left; }
+#fiStTabela thead th { color: #9CA3AF; font-weight: normal; }
+#fiStTabela .fiStLiczba { text-align: right; }
+#fiStTabela tfoot td, #fiStTabela tfoot th { font-weight: bold; border-top: 1px solid #423B49; }
+#fiStTabela tr.fiUjemne td:last-child { color: #F87171; }
+
+/* telefon i dotyk: przyciski i pola min. 40 px */
+@media (max-width: 899px), (pointer: coarse) {
+  #finanse .btn, #fiOkno .btn { min-height: 40px; }
+  #finanse input:not([type="color"]), #finanse select, #fiOkno input, #fiOkno select { min-height: 40px; }
+  .fiKatKolor { height: 40px; }
+}
+
+/* telefon: edycja planu w dwóch liniach — nazwa kategorii na całą szerokość,
+   pod nią kolor, kwota planu i ↑ ↓ ✕ w jednym rzędzie; kwota wyróżniona, żeby nie myliła się z nazwą */
+@media (max-width: 599px) {
+  .fiPlanEd { display: grid; grid-template-columns: 44px minmax(0, 1fr) 40px 40px 40px; gap: 6px; }
+  .fiPlanEd .fiKatNazwaPole { grid-column: 1 / -1; }
+  .fiPlanEd:not(:has(.fiKatNazwaPole)) { grid-template-columns: minmax(0, 1fr) auto; }
+  .fiPlanEd .btn { width: 40px; padding: 0; }
+  .fiPlanEd .fiKatKolor { width: 44px; }
+  .fiPlanEd .fiPlanPole { text-align: right; font-weight: bold; }
+  #fiPlanDol { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  #fiPlanDol .fiBladPola { grid-column: 1 / -1; margin: 0; }
+}
+
+/* ===== wydatek przypięty do wydarzenia: „📅 Wyjazd” przy opisie ===== */
+.fiWydatek .btn.fiWydWydarzenie {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+  margin-left: 4px;
+  padding: 1px 8px;
+  border: 1px solid #423B49;
+  border-radius: 10px;
+  background-color: transparent;
+  color: #A7A7E1;
+  font-size: 0.8em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.fiWydatek .btn.fiWydWydarzenie:hover, .fiWydatek .btn.fiWydWydarzenie:focus-visible { border-color: #A7A7E1; }
+
+/* niski ekran (telefon w poziomie): przyciski okienka zawsze widoczne na dole */
+#fiOkno .fiOknoPrzyciski { position: sticky; bottom: 0; z-index: 1; margin-bottom: 0; padding-bottom: 10px; background-color: #080A0F; }

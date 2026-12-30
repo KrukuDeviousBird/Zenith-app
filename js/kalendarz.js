@@ -30,6 +30,8 @@ let kalZadania = [];                 // zadania z terminem
 let kalZadaniaWszystkie = [];         // wszystkie widoczne zadania (do przypinania do wydarzeń)
 let kalPrzypiete = [];                // wiersze wydarzenia_zadania (zadania przypięte do wydarzeń)
 let kalBrakPrzypiec = false;          // brak tabeli wydarzenia_zadania (nie uruchomiono sql/kalendarz/kalendarz_zadania.sql)
+let kalWydatki = [];                  // moje wydatki z Finansów przypięte do wydarzeń (kwota w groszach)
+let kalBrakWydatkow = false;          // brak kolumny fi_wydatki.wydarzenie_id (nie uruchomiono sql/finanse/finanse_kalendarz.sql)
 let kalNazwy = {};                   // user_id -> nazwa
 let kalFiltr = null;                 // null = wszystko, '' = bez kategorii, inaczej nazwa kategorii
 let kalListaDni = 60;                // zasięg widoku listy
@@ -123,6 +125,214 @@ async function kalPobierzWszystko(budujZapytanie) {
   }
 }
 
+// ===== wydatki z Finansów przypięte do wydarzeń (sql/finanse/finanse_kalendarz.sql) =====
+
+let kalOstrzezenieWydatkow = false;
+
+// moje wydatki z wydarzenie_id; błąd (brak kolumny albo tabel Finansów) wyłącza funkcję bez psucia kalendarza
+async function kalWczytajWydatki() {
+  // każdy błąd (też wyjątek) wyłącza tylko wydatki, nigdy całego kalendarza
+  let r;
+  try {
+    r = await kalPobierzWszystko(() => db.from('fi_wydatki')
+      .select('id, dzien, kwota, kategoria_id, cel_id, opis, wydarzenie_id').not('wydarzenie_id', 'is', null).order('dzien').order('id'));
+  } catch (e) { r = { error: { message: e && e.message ? e.message : String(e) } }; }
+  if (!r || r.error) {
+    r = r || { error: { message: 'brak odpowiedzi' } };
+    kalBrakWydatkow = true;
+    kalWydatki = [];
+    if (!kalOstrzezenieWydatkow) { kalOstrzezenieWydatkow = true; console.warn('Kalendarz: wydatki przy wydarzeniach wyłączone (uruchom sql/finanse/finanse_kalendarz.sql):', r.error.message); }
+    return;
+  }
+  kalBrakWydatkow = false;
+  const naGrosze = (k) => (typeof fiZBazy === 'function' ? fiZBazy(k) : Math.round(Number(k) * 100));
+  kalWydatki = (r.data || []).map((x) => ({ ...x, kwota: naGrosze(x.kwota) }));
+}
+
+// wydatki wydarzenia: jednorazowe = wszystkie, powtarzane = z dnia wystąpienia + suma całej serii
+function kalWydatkiWydarzenia(w, data) {
+  const wszystkie = kalWydatki.filter((x) => String(x.wydarzenie_id) === String(w.id))
+    .sort((a, b) => a.dzien.localeCompare(b.dzien) || a.id - b.id);
+  if (!w.powtarzanie || w.powtarzanie === 'brak') return { lista: wszystkie, seria: null };
+  return {
+    lista: wszystkie.filter((x) => x.dzien === data),
+    seria: { suma: wszystkie.reduce((s, x) => s + x.kwota, 0), ile: wszystkie.length }
+  };
+}
+
+function kalSumaWydatkow(w, data) {
+  return kalWydatkiWydarzenia(w, data).lista.reduce((s, x) => s + x.kwota, 0);
+}
+
+const KAL_WYD_WYNIKOW = 20;           // maks. wyników przy przypinaniu wydatku
+const KAL_WYD_DNI = 30;               // kandydaci do przypięcia: ± tyle dni od dnia wystąpienia
+let kalWydDoPrzypiecia = [];          // moje nieprzypięte wydatki z okolic dnia (pobierane przy otwarciu formularza)
+const kalZl = (gr) => (typeof fiZl === 'function' ? fiZl(gr) : (gr / 100).toFixed(2).replace('.', ',') + ' zł');
+const kalNazwaWydatku = (x) => (typeof fiNazwaKlucza === 'function' ? fiNazwaKlucza(fiKluczWydatku(x)) : '');
+
+// sekcja „Wydatki” w okienku wydarzenia (każdy widzi tylko swoje, więc prawo edycji wydarzenia nie jest potrzebne)
+function kalRysujWydatkiWyd(w) {
+  const box = el('kalWydatkiWyd');
+  if (!box) return;
+  const lista = el('kalWydLista');
+  lista.replaceChildren();
+  box.hidden = false;
+  if (kalBrakWydatkow) {
+    el('kalWydSuma').textContent = '';
+    el('kalWydSeria').hidden = true;
+    el('kalWydInfo').textContent = 'Wydatki przy wydarzeniach wymagają jednego pliku SQL: uruchom sql/finanse/finanse_kalendarz.sql w Supabase (SQL Editor).';
+    el('kalWydInfo').hidden = false;
+    el('kalWydAkcje').hidden = true;
+    kalWydZamknijFormularz();
+    return;
+  }
+  el('kalWydInfo').hidden = true;
+  el('kalWydAkcje').hidden = false;
+  // nazwy kategorii z Finansów: gdy jeszcze nie wczytane, dociągnij i narysuj ponownie
+  if (typeof fiZapewnijSlowniki === 'function' && !fiSlownikiWczytane) fiZapewnijSlowniki().then(() => kalOdswiezOkno());
+  const data = (kalOtwarte && kalOtwarte.data) || w.data;
+  const { lista: wydatki, seria } = kalWydatkiWydarzenia(w, data);
+  const suma = wydatki.reduce((s, x) => s + x.kwota, 0);
+  el('kalWydSuma').textContent = wydatki.length ? '· ' + kalZl(suma) : '';
+  if (!wydatki.length) lista.append(kalEl('li', 'kalPusto', seria ? 'Brak wydatków tego dnia.' : 'Brak wydatków. Dodaj nowy albo przypnij istniejący.'));
+  wydatki.forEach((x) => {
+    const li = kalEl('li', 'kalWydatek');
+    li.dataset.id = x.id;
+    const ed = kalBtn('✎', 'kalWydEdytuj', () => kalWydEdytuj(x));
+    ed.setAttribute('aria-label', 'Edytuj wydatek ' + (x.opis || ''));
+    const od = kalBtn('✕', 'btn-usun kalWydOdepnij', () => kalWydOdepnij(x.id));
+    od.setAttribute('aria-label', 'Odepnij wydatek ' + (x.opis || ''));
+    od.title = 'Odepnij (wydatek zostaje w Finansach)';
+    li.append(kalEl('span', 'kalWydData', x.dzien.slice(8, 10) + '.' + x.dzien.slice(5, 7)),
+      kalEl('span', 'kalWydOpis', x.opis || '—'), kalEl('span', 'kalWydKat', kalNazwaWydatku(x)),
+      kalEl('span', 'kalWydKwota', kalZl(x.kwota)), ed, od);
+    lista.append(li);
+  });
+  el('kalWydSeria').hidden = !seria || !seria.ile;
+  if (seria) el('kalWydSeria').textContent = 'Cała seria: ' + kalZl(seria.suma) + ' (' + seria.ile + ')';
+  if (!el('kalWydPrzypnij').hidden) kalWydRysujWyniki();
+}
+
+// znaczek „💸 230,00 zł” przy wydarzeniu (suma moich wydatków tego wystąpienia)
+function kalZnaczekWydatkow(gr) {
+  const s = kalEl('span', 'kalWydZnaczek', '💸 ' + kalZl(gr));
+  s.setAttribute('aria-label', 'wydatki: ' + kalZl(gr));
+  return s;
+}
+
+// po każdej zmianie wydatków: dane, kalendarz, okienko, strona główna
+async function kalPoZmianieWydatkow() {
+  await kalWczytajWydatki();
+  kalRysuj();
+  kalOdswiezOkno();
+  if (typeof glRysujKalendarz === 'function') glRysujKalendarz();
+}
+
+async function kalWydOdepnij(id) {
+  const { error } = await db.from('fi_wydatki').update({ wydarzenie_id: null }).eq('id', id);
+  if (error) { kalInfoOkna('Nie udało się odpiąć wydatku: ' + error.message); return; }
+  await kalPoZmianieWydatkow();
+  if (typeof fiRysujMiesiac === 'function' && el('finanse') && !el('finanse').hidden) fiRysujMiesiac();
+}
+
+async function kalWydPrzypnij(id) {
+  if (!kalOtwarte) return;
+  const { error } = await db.from('fi_wydatki').update({ wydarzenie_id: kalOtwarte.id }).eq('id', id);
+  if (error) { kalInfoOkna('Nie udało się przypiąć wydatku: ' + error.message); return; }
+  kalWydZamknijFormularz();
+  await kalPoZmianieWydatkow();
+  if (typeof fiWczytajMiesiac === 'function' && el('finanse') && !el('finanse').hidden) fiWczytajMiesiac();
+  el('kalWydPrzypnijBtn').focus();
+}
+
+// okienko wydatku z Finansów nad okienkiem wydarzenia
+async function kalWydNowy() {
+  if (!kalOtwarte || typeof fiOtworzOkno !== 'function') return;
+  await fiZapewnijSlowniki();
+  fiOtworzOkno({ rodzaj: 'wydatek', dzien: kalOtwarte.data, wydarzenie: kalOtwarte.id });
+}
+
+async function kalWydEdytuj(x) {
+  if (typeof fiOtworzOkno !== 'function') return;
+  await fiZapewnijSlowniki();
+  fiOtworzOkno({ rodzaj: 'wydatek', wpis: x });
+}
+
+function kalWydZamknijFormularz() {
+  const f = el('kalWydPrzypnij');
+  if (!f) return;
+  f.hidden = true;
+  el('kalWydPrzypnijBtn').setAttribute('aria-expanded', 'false');
+}
+
+async function kalWydPokazFormularz() {
+  if (!kalOtwarte) return;
+  if (!el('kalWydPrzypnij').hidden) { kalWydZamknijFormularz(); return; }
+  el('kalWydPrzypnij').hidden = false;
+  el('kalWydPrzypnijBtn').setAttribute('aria-expanded', 'true');
+  el('kalWydSzukaj').value = '';
+  el('kalWydSzukaj').focus();
+  el('kalWydWyniki').replaceChildren(kalEl('li', 'kalPusto', 'Wczytuję…'));
+  const d = kalOtwarte.data;
+  let r;
+  try {
+    [r] = await Promise.all([
+      kalPobierzWszystko(() => db.from('fi_wydatki').select('id, dzien, kwota, kategoria_id, cel_id, opis, wydarzenie_id')
+        .is('wydarzenie_id', null).gte('dzien', kalDodajDni(d, -KAL_WYD_DNI)).lte('dzien', kalDodajDni(d, KAL_WYD_DNI)).order('dzien').order('id')),
+      typeof fiZapewnijSlowniki === 'function' ? fiZapewnijSlowniki() : null
+    ]);
+  } catch (e) { r = { error: { message: e && e.message ? e.message : String(e) } }; }
+  const naGrosze = (k) => (typeof fiZBazy === 'function' ? fiZBazy(k) : Math.round(Number(k) * 100));
+  kalWydDoPrzypiecia = r.error ? [] : (r.data || []).map((x) => ({ ...x, kwota: naGrosze(x.kwota) }));
+  if (r.error) { el('kalWydWyniki').replaceChildren(kalEl('li', 'kalPusto', 'Nie udało się wczytać wydatków: ' + r.error.message)); return; }
+  kalWydRysujWyniki();
+}
+
+// lista kandydatów: najbliżej dnia wystąpienia, filtr po opisie i kategorii (bez polskich znaków)
+function kalWydRysujWyniki() {
+  const ul = el('kalWydWyniki');
+  ul.replaceChildren();
+  if (!kalOtwarte) return;
+  const norm = typeof fiNormalizuj === 'function' ? fiNormalizuj : (t) => String(t || '').toLowerCase();
+  const slowa = norm(el('kalWydSzukaj').value).split(/\s+/).filter(Boolean);
+  const d = kalOtwarte.data;
+  const wyniki = kalWydDoPrzypiecia
+    .filter((x) => x.wydarzenie_id === null || x.wydarzenie_id === undefined)
+    .filter((x) => { const t = norm((x.opis || '') + ' ' + kalNazwaWydatku(x)); return slowa.every((s) => t.includes(s)); })
+    .sort((a, b) => Math.abs(kalRoznicaDni(d, a.dzien)) - Math.abs(kalRoznicaDni(d, b.dzien)) || a.id - b.id);
+  if (!wyniki.length) {
+    ul.append(kalEl('li', 'kalPusto', kalWydDoPrzypiecia.length ? 'Nic nie pasuje.' : 'Brak wolnych wydatków z ' + KAL_WYD_DNI + ' dni przed i po. Użyj „+ Nowy wydatek”.'));
+    return;
+  }
+  wyniki.slice(0, KAL_WYD_WYNIKOW).forEach((x, i) => {
+    const li = kalEl('li', 'kalWydWynik');
+    li.id = 'kalWydWynik-' + i;
+    li.setAttribute('role', 'option');
+    li.setAttribute('aria-selected', 'false');
+    li.dataset.id = x.id;
+    li.append(kalEl('span', 'kalWydWynikTytul', (x.opis || '—') + ' · ' + kalZl(x.kwota)),
+      kalEl('span', 'kalWydWynikMeta', kalKrotkaData(x.dzien) + (kalNazwaWydatku(x) ? ' · ' + kalNazwaWydatku(x) : '')));
+    li.addEventListener('mousedown', (e) => e.preventDefault());
+    li.addEventListener('click', () => kalWydPrzypnij(x.id));
+    ul.append(li);
+  });
+  if (wyniki.length > KAL_WYD_WYNIKOW) ul.append(kalEl('li', 'kalZadWiecej', 'i jeszcze ' + (wyniki.length - KAL_WYD_WYNIKOW) + '… (wpisz więcej liter)'));
+}
+
+// ↑/↓, Enter i Esc w wyszukiwarce wydatków
+function kalWydKlawisze(e) {
+  const opcje = [...el('kalWydWyniki').querySelectorAll('.kalWydWynik')];
+  const i = opcje.findIndex((o) => o.getAttribute('aria-selected') === 'true');
+  const ustaw = (n) => {
+    opcje.forEach((o, j) => { o.setAttribute('aria-selected', j === n ? 'true' : 'false'); o.classList.toggle('aktywna', j === n); });
+    if (opcje[n]) { el('kalWydSzukaj').setAttribute('aria-activedescendant', opcje[n].id); opcje[n].scrollIntoView({ block: 'nearest' }); }
+  };
+  if (e.key === 'ArrowDown' && opcje.length) { e.preventDefault(); ustaw((i + 1) % opcje.length); }
+  else if (e.key === 'ArrowUp' && opcje.length) { e.preventDefault(); ustaw(i <= 0 ? opcje.length - 1 : i - 1); }
+  else if (e.key === 'Enter') { e.preventDefault(); const cel = opcje[i >= 0 ? i : 0]; if (cel) cel.click(); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); kalWydZamknijFormularz(); el('kalWydPrzypnijBtn').focus(); }
+}
+
 // ===== uprawnienia =====
 
 const kalJestemWlascicielem = (w) => w.user_id === mojeId;
@@ -147,6 +357,7 @@ async function wczytajKalendarz() {
     kalPobierzWszystko(() => db.from('wydarzenia_osoby').select('wydarzenie_id, user_id, moze_edytowac, moze_zapraszac')),
     db.from('tasks').select('id, title, due_date, done, user_id'),
     kalPobierzWszystko(() => db.from('wydarzenia_zadania').select('wydarzenie_id, task_id, dodal')),
+    kalWczytajWydatki(),
   ]);
   kalWczytano = Date.now();
 
@@ -309,6 +520,11 @@ function kalChip(e) {
       b.append(' ', kalZnaczekZadan(licz));
       b.title += ' · zadania: ' + licz.zrobione + '/' + licz.razem;
     }
+    const wydane = kalSumaWydatkow(e.w, e.data);
+    if (wydane > 0) {
+      b.append(' ', kalZnaczekWydatkow(wydane));
+      b.title += ' · wydatki: ' + kalZl(wydane);
+    }
   }
   b.addEventListener('click', (ev) => { ev.stopPropagation(); kalOtworzElement(e); });
   return b;
@@ -342,6 +558,8 @@ function kalPozycja(e, zData) {
     if (osoby || !kalJestemWlascicielem(w)) czesci.push('👥 ' + (kalJestemWlascicielem(w) ? kalOdmiana(osoby, 'osoba', 'osoby', 'osób') : 'od: ' + kalNazwa(w.user_id)));
     const licz = kalLicznikZadan(w);
     if (licz) czesci.push('☑ ' + licz.zrobione + '/' + licz.razem);
+    const wydane = kalSumaWydatkow(w, e.data);
+    if (wydane > 0) czesci.push('💸 ' + kalZl(wydane));
     if (w.powtarzanie !== 'brak') czesci.push('↻ ' + KAL_POWTARZANIE[w.powtarzanie]);
     if (w.usun_prosba) czesci.push('prośba o usunięcie');
     meta.textContent = czesci.join(' · ');
@@ -626,6 +844,7 @@ function kalOtworzWydarzenie(id, data) {
   kalOtwarte = { id, data };
   kalEdytowane = null;
   kalZadZamknijFormularze();
+  kalWydZamknijFormularz();
   el('kalOknoInfo').textContent = '';
   kalRysujOkno();
   const okno = el('kalOkno');
@@ -717,6 +936,7 @@ function kalRysujOkno() {
   if (!kalMogeEdytowac(w)) el('kalOsobaEdycja').checked = false;
 
   kalRysujZadaniaWyd(w);
+  kalRysujWydatkiWyd(w);
 
   // przyciski
   const p = el('kalOknoPrzyciski');
@@ -1656,6 +1876,12 @@ function ustawWidokKalendarza(widok) {
     if (e.key === 'Enter') { e.preventDefault(); kalZadNowe(); }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); kalZadZamknijFormularze(); el('kalZadNoweBtn').focus(); }
   });
+
+  // wydatki przypięte do wydarzenia
+  el('kalWydNowyBtn').addEventListener('click', kalWydNowy);
+  el('kalWydPrzypnijBtn').addEventListener('click', kalWydPokazFormularz);
+  el('kalWydSzukaj').addEventListener('input', kalWydRysujWyniki);
+  el('kalWydSzukaj').addEventListener('keydown', kalWydKlawisze);
 
   // menu Widok ▾
   const menu = el('kalWidokMenu');

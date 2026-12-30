@@ -11,12 +11,12 @@
 
 const CZ_SEKCJE = {
   glowna: 'Strona główna', kalendarz: 'Kalendarz', zadania: 'Zadania', notatki: 'Notatki',
-  trening: 'Trening', kalorie: 'Kalorie', cykl: 'Cykl', nauka: 'Nauka', linki: 'Linki', hasla: 'Hasła', uzytkownicy: 'Użytkownicy',
+  trening: 'Trening', kalorie: 'Kalorie', finanse: 'Finanse', cykl: 'Cykl', nauka: 'Nauka', linki: 'Linki', hasla: 'Hasła', uzytkownicy: 'Użytkownicy',
   changelog: 'Changelog', admin: 'Admin', zasoby: 'Resources'
 };
 // kolory sekcji w wykresach (spoza palety motywu, więc stałe; ustawiane jako zmienna --cz-kolor)
 const CZ_KOLORY = {
-  glowna: '#A7A7E1', kalendarz: '#7272B0', zadania: '#60A5FA', notatki: '#F59E0B', trening: '#34D399', kalorie: '#FACC15', cykl: '#FB7185',
+  glowna: '#A7A7E1', kalendarz: '#7272B0', zadania: '#60A5FA', notatki: '#F59E0B', trening: '#34D399', kalorie: '#FACC15', finanse: '#22C55E', cykl: '#FB7185',
   nauka: '#F472B6', linki: '#22D3EE', hasla: '#F87171', uzytkownicy: '#C084FC', changelog: '#94A3B8',
   admin: '#FB923C', zasoby: '#84CC16'
 };

@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="./css/trening.css">
   <link rel="stylesheet" href="./css/trprofil.css">
   <link rel="stylesheet" href="./css/kalorie.css">
+  <link rel="stylesheet" href="./css/finanse.css">
   <link rel="stylesheet" href="./css/cykl.css">
   <link rel="stylesheet" href="./css/hasla.css">
   <link rel="stylesheet" href="./css/nauka.css">
@@ -77,6 +78,16 @@
             <li><button class="btn menu-podpozycja" data-pod="kcDzien">Dzień</button></li>
             <li><button class="btn menu-podpozycja" data-pod="kcCel">Cel i masa</button></li>
             <li><button class="btn menu-podpozycja" data-pod="kcProdukty">Moje produkty</button></li>
+          </ul>
+        </li>
+        <li>
+          <!-- Finanse: miesiąc (zarobki, plan, wydatki), cele, statystyki (js/finanse.js, pokazFi) -->
+          <button id="menuFinanse" class="btn menu-pozycja menu-grupa" data-sekcja="finanse"
+            aria-expanded="false" aria-controls="menuFinansePod">Finanse <span class="menu-strzalka">&#9656;</span></button>
+          <ul id="menuFinansePod" class="menu-podlista" hidden>
+            <li><button class="btn menu-podpozycja" data-pod="fiMiesiac">Miesiąc</button></li>
+            <li><button class="btn menu-podpozycja" data-pod="fiCele">Cele</button></li>
+            <li><button class="btn menu-podpozycja" data-pod="fiStaty">Statystyki</button></li>
           </ul>
         </li>
         <li id="menuCyklLi" hidden>
@@ -330,6 +341,21 @@
             <button id="kalZadNoweDodaj" class="btn" type="button">Dodaj i przypnij</button>
           </div>
           <label id="kalZadOsobyL" hidden><input id="kalZadOsoby" type="checkbox"> Dodaj też osoby z wydarzenia do zadania</label>
+        </div>
+        <!-- moje wydatki z Finansów przypięte do wydarzenia (sql/finanse/finanse_kalendarz.sql); inni ich nie widzą -->
+        <div id="kalWydatkiWyd">
+          <h4 class="kalWydTytul">Wydatki <span id="kalWydSuma"></span></h4>
+          <ul id="kalWydLista"></ul>
+          <p id="kalWydSeria" hidden></p>
+          <p id="kalWydInfo" hidden></p>
+          <div id="kalWydAkcje" hidden>
+            <button id="kalWydNowyBtn" class="btn" type="button">+ Nowy wydatek</button>
+            <button id="kalWydPrzypnijBtn" class="btn" type="button" aria-expanded="false" aria-controls="kalWydPrzypnij">+ Przypnij wydatek</button>
+          </div>
+          <div id="kalWydPrzypnij" hidden>
+            <input id="kalWydSzukaj" type="search" placeholder="Szukaj w moich wydatkach…" autocomplete="off" aria-label="Szukaj wydatku do przypięcia" aria-controls="kalWydWyniki">
+            <ul id="kalWydWyniki" role="listbox" aria-label="Wydatki do przypięcia"></ul>
+          </div>
         </div>
         <p id="kalOknoInfo" aria-live="polite"></p>
         <div id="kalOknoPrzyciski"></div>
@@ -906,6 +932,98 @@
       </form>
     </dialog>
 
+    <!-- ===================== FINANSE ===================== -->
+    <!-- obsługa: js/finanse.js; podstrony przełącza pokazFi() z podmenu Finanse. Dane widzi tylko właściciel. -->
+    <div id="finanse" hidden>
+      <div id="fiNav"><h2>Finanse</h2></div>
+      <p id="fiBlad" hidden></p>
+
+      <div id="fiMiesiac">
+        <div id="fiPasek">
+          <div class="fiNawigacja">
+            <button id="fiPoprzedni" class="btn" type="button" aria-label="Poprzedni miesiąc">◀</button>
+            <h3 id="fiTytul"></h3>
+            <button id="fiNastepny" class="btn" type="button" aria-label="Następny miesiąc">▶</button>
+            <button id="fiDzisBtn" class="btn" type="button">Dziś</button>
+          </div>
+          <div class="fiAkcje">
+            <button id="fiWydatekBtn" class="btn" type="button" aria-haspopup="dialog">+ Wydatek</button>
+            <button id="fiZarobekBtn" class="btn" type="button" aria-haspopup="dialog">+ Zarobek</button>
+            <button id="fiPlanBtn" class="btn" type="button" aria-pressed="false">✎ Plan</button>
+            <div class="fiMenuBox">
+              <button id="fiWidokBtn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false"
+                aria-controls="fiWidokMenu"><span id="fiWidokIkona" aria-hidden="true">≡</span> Widok ▾</button>
+              <ul id="fiWidokMenu" role="menu" aria-label="Widok miesiąca" hidden></ul>
+            </div>
+          </div>
+        </div>
+        <div id="fiPodsumowanie">
+          <div class="fiSuma" data-rodzaj="zarobek"><span class="fiSumaNazwa">Zarobek</span><span class="fiSumaLiczba"></span></div>
+          <div class="fiSuma" data-rodzaj="wydane"><span class="fiSumaNazwa">Wydane</span><span class="fiSumaLiczba"></span></div>
+          <div class="fiSuma" data-rodzaj="zostaje"><span class="fiSumaNazwa">Zostaje</span><span class="fiSumaLiczba"></span></div>
+        </div>
+        <details id="fiZarobki">
+          <summary>Zarobki (0)</summary>
+          <ul id="fiZarobkiLista"></ul>
+        </details>
+        <div class="fiPrzyciskiMiesiaca">
+          <button id="fiKopiujPlan" class="btn" type="button" hidden>Skopiuj plan z poprzedniego miesiąca</button>
+          <button id="fiPrzeniesBtn" class="btn" type="button" aria-haspopup="dialog" hidden>Przenieś resztę na cel</button>
+        </div>
+        <div id="fiWidok" data-widok="lista"></div>
+        <div id="fiPlanDol" hidden>
+          <input id="fiNowaKat" type="text" maxlength="30" placeholder="Nowa kategoria" aria-label="Nazwa nowej kategorii">
+          <button id="fiNowaKatBtn" class="btn" type="button">+ Kategoria</button>
+          <p id="fiPlanBlad" class="fiBladPola" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <div id="fiCele" hidden>
+        <div class="fiCelePasek"><button id="fiNowyCelBtn" class="btn" type="button">+ Nowy cel</button></div>
+        <div id="fiCelNowy"></div>
+        <p id="fiCeleBlad" class="fiBladPola" aria-live="polite"></p>
+        <div id="fiCeleLista"></div>
+        <details id="fiOsiagniete" hidden>
+          <summary>Osiągnięte (0)</summary>
+          <div id="fiOsiagnieteLista"></div>
+        </details>
+      </div>
+
+      <div id="fiStaty" hidden>
+        <div id="fiStZakres" role="group" aria-label="Zakres statystyk">
+          <button class="btn fiStZakresBtn" type="button" data-zakres="12" aria-pressed="true">Ostatnie 12 miesięcy</button>
+          <button class="btn fiStZakresBtn" type="button" data-zakres="rok" aria-pressed="false">Ten rok</button>
+          <button class="btn fiStZakresBtn" type="button" data-zakres="poprzedni" aria-pressed="false">Poprzedni rok</button>
+        </div>
+        <div id="fiStKafle"></div>
+        <div class="fiStWykresy">
+          <div class="fiStWykres"><h3>Zarobki i wydatki</h3><div class="fiStPudelko"><canvas id="fiStSlupki"></canvas></div></div>
+          <div class="fiStWykres"><h3>Wydatki w kategoriach</h3><div class="fiStPudelko"><canvas id="fiStKategorie"></canvas></div></div>
+        </div>
+        <div class="fiStTabelaPrzewijanie"><table id="fiStTabela"></table></div>
+      </div>
+    </div>
+
+    <!-- okienko wydatku, zarobku, wpłaty na cel i przeniesienia reszty (js/finanse.js) -->
+    <dialog id="fiOkno" aria-labelledby="fiOknoTytul">
+      <div class="fiOknoGora">
+        <h3 id="fiOknoTytul">Nowy wydatek</h3>
+        <button id="fiOknoZamknij" class="btn" type="button" aria-label="Zamknij">✕</button>
+      </div>
+      <div class="fiOknoTresc">
+        <label class="fiPole">Kwota (zł)<input id="fiOkKwota" type="text" inputmode="decimal" autocomplete="off"></label>
+        <label class="fiPole" id="fiOkCelWiersz">Na co<select id="fiOkKategoria"></select></label>
+        <label class="fiPole" id="fiOkDataWiersz">Data<input id="fiOkData" type="date"></label>
+        <label class="fiPole" id="fiOkWydWiersz" hidden>Wydarzenie<select id="fiOkWydarzenie"></select></label>
+        <label class="fiPole" id="fiOkOpisWiersz">Opis<input id="fiOkOpis" type="text" maxlength="100"></label>
+        <p id="fiOkBlad" class="fiBladPola" aria-live="polite"></p>
+      </div>
+      <div class="fiOknoPrzyciski">
+        <button id="fiOkAnuluj" class="btn" type="button">Anuluj</button>
+        <button id="fiOkZapisz" class="btn" type="button">Zapisz</button>
+      </div>
+    </dialog>
+
     <!-- ===================== CYKL ===================== -->
     <!-- obsługa: js/cykl.js (+ listy w js/cykl-wskazowki.js); podstrony przełącza pokazCy() z podmenu Cykl.
          Sekcja pojawia się w menu tylko dla wybranych (patrz cyStart). Zawartość podstron dopełniają kolejne zadania. -->
@@ -1323,6 +1441,8 @@
         <p class="linkIkonaWybor">
           <label for="linkIkonaPlik">Ikonka (opcjonalnie):</label>
           <input id="linkIkonaPlik" type="file" accept="image/*">
+          <button id="linkWklejIkone" class="btn linkWklejIkone" type="button" title="Wklej obrazek ze schowka jako ikonkę">📋 Wklej</button>
+          <span class="linkIkonaPomoc">albo Ctrl+V w formularzu</span>
           <img id="linkIkonaPodglad" class="linkPodglad" alt="Podgląd ikonki" hidden>
           <button id="linkUsunNowaIkone" class="btn-usun" onclick="usunNowaIkoneLinku()" hidden>Usuń ikonkę</button>
         </p>
@@ -1390,6 +1510,8 @@
           <p class="linkIkonaWybor">
             <label for="linkEdIkonaPlik">Ikonka:</label>
             <input id="linkEdIkonaPlik" type="file" accept="image/*">
+            <button id="linkEdWklejIkone" class="btn linkWklejIkone" type="button" title="Wklej obrazek ze schowka jako ikonkę">📋 Wklej</button>
+            <span class="linkIkonaPomoc">albo Ctrl+V w formularzu</span>
             <img id="linkEdIkonaPodglad" class="linkPodglad" alt="Podgląd ikonki" hidden>
             <button id="linkEdUsunIkone" class="btn-usun" onclick="usunIkoneLinku()" hidden>Usuń ikonkę</button>
           </p>
@@ -1804,6 +1926,7 @@
   <script src="js/trprofil.js"></script>
   <script src="js/kalorie-produkty.js"></script> <!-- lista ~150 podstawowych produktów -->
   <script src="js/kalorie.js"></script>
+  <script src="js/finanse.js"></script>
   <script src="js/cykl-wskazowki.js"></script> <!-- listy objawów, nastrojów i wskazówek dla partnera -->
   <script src="js/cykl.js"></script>
   <script src="js/nauka.js"></script>

@@ -1255,3 +1255,152 @@
   color: #45FD3E;
   opacity: 1;
 }
+
+/* ===================== WYDATKI PRZYPIĘTE DO WYDARZENIA (mechanika) ===================== */
+#kalWydatkiWyd[hidden],
+#kalWydAkcje[hidden],
+#kalWydPrzypnij[hidden],
+#kalWydSeria[hidden],
+#kalWydInfo[hidden] {
+  display: none;
+}
+
+#kalWydLista,
+#kalWydWyniki {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.kalWydatek {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  grid-template-areas: "data opis kwota ed od" ". kat kwota ed od";
+  align-items: center;
+  gap: 0 8px;
+}
+
+.kalWydData { grid-area: data; }
+.kalWydOpis { grid-area: opis; min-width: 0; overflow-wrap: anywhere; }
+.kalWydKat { grid-area: kat; min-width: 0; overflow-wrap: anywhere; }
+.kalWydKwota { grid-area: kwota; white-space: nowrap; }
+.kalWydEdytuj { grid-area: ed; }
+.kalWydOdepnij { grid-area: od; }
+
+.kalWydatek *:not(button),
+.kalWydWynik * {
+  background-color: transparent;
+}
+
+#kalWydAkcje {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#kalWydSzukaj {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+#kalWydWyniki {
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.kalWydWynik {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+  cursor: pointer;
+}
+
+/* ===================== WYDATKI PRZYPIĘTE DO WYDARZENIA (wygląd w kolorach aplikacji) ===================== */
+#kalWydatkiWyd {
+  margin-top: 12px;
+}
+
+.kalWydTytul {
+  margin: 0 0 6px;
+  color: #A7A7E1;
+  font-size: 0.95em;
+}
+
+#kalWydSuma {
+  color: #E5E7EB;
+}
+
+.kalWydatek {
+  padding: 3px 0;
+  border-bottom: 1px solid #1A1D26;
+}
+
+.kalWydData,
+.kalWydKat,
+.kalWydWynikMeta,
+#kalWydSeria,
+#kalWydInfo {
+  color: #9CA3AF;
+  font-size: 0.85em;
+}
+
+.kalWydKwota {
+  font-weight: bold;
+}
+
+.kalWydEdytuj.btn,
+.kalWydOdepnij.btn-usun {
+  width: 28px;
+  padding: 0;
+}
+
+#kalWydSeria,
+#kalWydInfo {
+  margin: 6px 0 0;
+}
+
+#kalWydAkcje {
+  margin-top: 8px;
+}
+
+#kalWydAkcje .btn {
+  padding: 0 12px;
+}
+
+#kalWydPrzypnij {
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid #423B49;
+  border-radius: 6px;
+}
+
+#kalWydWyniki {
+  margin-top: 6px;
+}
+
+.kalWydWynik {
+  padding: 4px 8px;
+  border-radius: 4px;
+  color: #E5E7EB;
+}
+
+.kalWydWynik:hover,
+.kalWydWynik.aktywna {
+  background-color: #423B49;
+}
+
+/* znaczek „💸 230,00 zł” przy wydarzeniu w kalendarzu */
+.kalWydZnaczek {
+  font-size: 0.85em;
+  opacity: 0.85;
+  white-space: nowrap;
+  background-color: transparent;
+}
+
+/* wydatki w okienku wydarzenia na telefonie: przyciski i pole do kliknięcia palcem */
+@media (max-width: 899px), (pointer: coarse) {
+  #kalWydatkiWyd .btn { height: auto; min-height: 40px; min-width: 40px; }
+  #kalWydSzukaj { min-height: 40px; box-sizing: border-box; }
+  .kalWydWynik { min-height: 40px; }
+}

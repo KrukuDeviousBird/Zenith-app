@@ -150,6 +150,61 @@ async function wybranoIkoneLinku(pole, podglad, ustaw) {
   }
 }
 
+// pola ikonki w formularzu dodawania ('nowa') i edycji ('edycja')
+const LINK_IKONA_POLA = {
+  nowa: { plik: 'linkIkonaPlik', podglad: 'linkIkonaPodglad', usun: 'linkUsunNowaIkone', ustaw: (d) => { linkNowaIkona = d; } },
+  edycja: { plik: 'linkEdIkonaPlik', podglad: 'linkEdIkonaPodglad', usun: 'linkEdUsunIkone', ustaw: (d) => { linkEdIkona = d; } },
+};
+
+// obrazek ze schowka (zdarzenie paste); null, gdy w schowku jest tekst albo brak obrazka
+function linkObrazZeSchowka(dane) {
+  if (!dane) return null;
+  if (dane.getData && dane.getData('text/plain').trim()) return null;   // zwykły tekst wkleja się jak zawsze
+  for (const it of Array.from(dane.items || [])) {
+    if (it.kind === 'file' && it.type.startsWith('image/')) { const f = it.getAsFile(); if (f) return f; }
+  }
+  for (const f of Array.from(dane.files || [])) if (f.type.startsWith('image/')) return f;
+  return null;
+}
+
+// ustawia ikonkę z pliku albo obrazka ze schowka (skalowanie jak przy wyborze pliku)
+async function linkUstawIkone(plik, tryb) {
+  const p = LINK_IKONA_POLA[tryb];
+  try {
+    const dataUrl = await przeskalujIkone(plik);
+    p.ustaw(dataUrl);
+    el(p.plik).value = '';
+    podgladIkonyLinku(el(p.podglad), dataUrl);
+    el(p.usun).hidden = false;
+    return true;
+  } catch (e) {
+    alert(e.message);
+    return false;
+  }
+}
+
+// przycisk „📋 Wklej”: czyta obrazek przez Clipboard API (przeglądarka może zapytać o zgodę)
+async function linkWklejIkone(tryb) {
+  if (!navigator.clipboard || !navigator.clipboard.read) {
+    alert('Ta przeglądarka nie pozwala czytać obrazków ze schowka przyciskiem. Kliknij w formularz i naciśnij Ctrl+V.');
+    return;
+  }
+  try {
+    const elementy = await navigator.clipboard.read();
+    for (const it of elementy) {
+      const typ = it.types.find((t) => t.startsWith('image/'));
+      if (typ) {
+        const blob = await it.getType(typ);
+        await linkUstawIkone(new File([blob], 'schowek', { type: typ }), tryb);
+        return;
+      }
+    }
+    alert('W schowku nie ma obrazka.');
+  } catch (e) {
+    alert('Nie udało się odczytać schowka. Kliknij w formularz i naciśnij Ctrl+V.');
+  }
+}
+
 // ikonka kafelka: obrazek albo pierwsza litera podpisu
 function ikonaLinku(link) {
   if (link.ikona) {
@@ -790,6 +845,31 @@ const linkArchiwum = el('linkPasek') ? arPodepnijSekcje({
       linkEdIkona = d;
       el('linkEdUsunIkone').hidden = false;
     }));
+
+  // obrazek wklejony (Ctrl+V) w formularzu dodawania albo edycji staje się ikonką
+  [['linkDodawanie', 'nowa'], ['linkOknoEdycja', 'edycja']].forEach(([id, tryb]) => {
+    el(id).addEventListener('paste', (e) => {
+      const plik = linkObrazZeSchowka(e.clipboardData);
+      if (!plik) return;
+      e.preventDefault();
+      linkUstawIkone(plik, tryb);
+    });
+  });
+  el('linkWklejIkone').addEventListener('click', () => linkWklejIkone('nowa'));
+  el('linkEdWklejIkone').addEventListener('click', () => linkWklejIkone('edycja'));
+
+  // obrazek wklejony na liście linków (poza polami i okienkami): otwiera „+ Dodaj link” z tą ikonką
+  document.addEventListener('paste', (e) => {
+    if (el('linki').hidden || el('liLista').hidden) return;
+    if (document.querySelector('dialog[open]')) return;
+    const cel = e.target;
+    if (cel && cel.closest && cel.closest('input, textarea, [contenteditable="true"]')) return;
+    const plik = linkObrazZeSchowka(e.clipboardData);
+    if (!plik) return;
+    e.preventDefault();
+    linkOtworzNowe();
+    linkUstawIkone(plik, 'nowa');
+  });
 
   // Enter w polach dodawania i edycji zapisuje
   ['linkUrl', 'linkNazwa', 'linkKat'].forEach((id) => el(id).addEventListener('keydown', (e) => {
